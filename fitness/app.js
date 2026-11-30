@@ -18,7 +18,6 @@
 (() => {
     const KEY = 'wdfit_state';
     const SESSION_KEY = 'wdfit_session';   // live workout timer, this device only
-    const CFG = window.WDFIT_CONFIG || {};
 
     // ── Helpers ────────────────────────────────────────────────
     const $ = s => document.querySelector(s);
@@ -634,7 +633,7 @@
         if (first) form.querySelector('[data-act=close]').addEventListener('click', () => setProfile({ setup: true }));
     }
 
-    function sheetAccount(mode) {
+    function sheetAccount() {
         if (!cloud.enabled) return openSheet('Account', '<p class="note">Accounts are switched off on this copy of WebDesks Fitness. Your log is saved in this browser.</p>', () => {});
         if (cloud.user) {
             const st = { syncing: 'Saving…', synced: `Saved ${cloud.lastSync ? 'at ' + timeLabel(cloud.lastSync) : ''}`, offline: 'Offline — will save when you reconnect', error: 'Couldn\'t save just now — will retry', setup: 'Cloud save isn\'t switched on for Fitness yet (database table missing). Your log is safe on this device.', idle: 'Ready' }[cloud.status] || '';
@@ -642,46 +641,20 @@
             return openSheet('Your account', `
                 <div class="acct"><span class="avatar big">${esc(pr.avatar_emoji || '💪')}</span><div><b>${esc(pr.display_name || P().name || 'WebDesks member')}</b><small>${esc(cloud.user.email || '')}</small></div></div>
                 <p class="sync ${cloud.status}">☁️ ${esc(st)}</p>
-                <p class="note">Your workouts, meals, tasks, sleep and weight are saved to your WebDesks account and follow you to any device.</p>
-                <a class="btn wide" href="${esc(CFG.mainSite || 'https://webdesks.app')}/tools/daily-planner" target="_blank" rel="noopener">Open WebDesks ↗</a>
+                <p class="note">Your workouts, meals, tasks, sleep and weight are saved to your WebDesks account and follow you to any device. Signing out also signs you out of WebDesks on this browser.</p>
+                <a class="btn wide" href="/tools/daily-planner">Open my Desk</a>
                 <button type="button" class="btn wide" data-act="syncnow">↻ Sync now</button>
                 <button class="btn ghost wide" name="do" value="out">Sign out</button>`, async fd => {
                 if (fd.do !== 'out') return false;
                 await cloud.signOut();
-                toast('Signed out. This browser\'s copy was cleared.');
-                render();
             });
         }
-        mode = mode || 'signin';
-        const up = mode === 'signup';
-        const form = openSheet(up ? 'Create your free account' : 'Sign in', `
-            <p class="note">${up ? 'One free WebDesks account saves your fitness progress and your Desk at webdesks.app.' : 'Use your <b>WebDesks</b> account — the same email and password as webdesks.app.'} ${all().length && !up ? 'What you\'ve logged on this device is kept and added to your account.' : ''}</p>
-            ${up ? field('Name', '<input name="name" maxlength="60" autocomplete="name" placeholder="Optional">') : ''}
-            ${field('Email', '<input name="email" type="email" autocomplete="email" required autofocus>')}
-            ${field('Password', `<input name="password" type="password" minlength="6" autocomplete="${up ? 'new-password' : 'current-password'}" required>`)}
-            <p class="form-msg" hidden></p>
-            <button class="btn primary wide">${up ? 'Create account' : 'Sign in'}</button>
-            <button type="button" class="link center" data-act="authmode" data-m="${up ? 'signin' : 'signup'}">${up ? 'Already have a WebDesks account? Sign in' : 'New here? Create a free account'}</button>
-            ${!up && cloud.emailEnabled ? `<a class="link center" href="${esc(CFG.mainSite)}/login?mode=forgot" target="_blank" rel="noopener">Forgot password?</a>` : ''}
-            <p class="fine">By continuing you agree to the WebDesks <a href="${esc(CFG.mainSite)}/terms" target="_blank" rel="noopener">Terms</a> and <a href="${esc(CFG.mainSite)}/privacy" target="_blank" rel="noopener">Privacy Policy</a>.</p>`, async (fd, f) => {
-            const email = (fd.email || '').trim(), pw = fd.password || '';
-            if (!/^\S+@\S+\.\S+$/.test(email)) throw new Error('Enter a valid email address.');
-            if (pw.length < 6) throw new Error('Use a password of at least 6 characters.');
-            const b = f.querySelector('.btn.primary'); b.disabled = true; b.textContent = up ? 'Creating…' : 'Signing in…';
-            try {
-                if (up) {
-                    const r = await cloud.signUp((fd.name || '').trim(), email, pw);
-                    if (r === 'confirm') { toast('Check your email to confirm your account, then sign in.'); return; }
-                    if (fd.name && !P().name) setProfile({ name: fd.name.trim().slice(0, 40) });
-                    toast('Account created — your progress is now saved.');
-                } else {
-                    await cloud.signIn(email, pw);
-                    toast('Signed in — syncing your progress…');
-                }
-                render();
-            } finally { b.disabled = false; b.textContent = up ? 'Create account' : 'Sign in'; }
-        });
-        return form;
+        const next = encodeURIComponent('/fitness/');
+        return openSheet('Save your progress', `
+            <p class="note">Sign in with your free <b>WebDesks</b> account to save your workouts, meals, tasks, sleep and weight and pick up on any device. ${all().length ? 'What you\'ve logged on this device is kept and added to your account.' : ''}</p>
+            <a class="btn primary wide" href="/login?next=${next}">Sign in</a>
+            <a class="btn wide" href="/login?mode=signup&amp;next=${next}">Create a free account</a>
+            <p class="fine">One account for WebDesks and Fitness. By continuing you agree to the <a href="/terms">Terms</a> and <a href="/privacy">Privacy Policy</a>.</p>`, () => false);
     }
 
     // ── Live workout session ───────────────────────────────────
@@ -742,7 +715,6 @@
             sleep: () => sheetSleep(),
             profile: () => sheetProfile(false),
             account: () => sheetAccount(),
-            authmode: () => sheetAccount(b.dataset.m),
             syncnow: () => { cloud.sync().then(() => { closeSheet(); toast(cloud.status === 'synced' ? 'Up to date' : 'Couldn\'t sync just now'); render(); }); },
             water: () => { const d = today(); put({ id: 'water-' + d, kind: 'water', day: d, glasses: waterOn(d) + 1 }); toast(`💧 ${waterOn(d)} / ${targets().water} glasses`); render(); },
             setwater: () => { put({ id: 'water-' + ui.day, kind: 'water', day: ui.day, glasses: +b.dataset.n }); render(); },
@@ -846,8 +818,13 @@
         render();
         if (!P().setup && !all().length) sheetProfile(true);
     });
+    // Back from /login: say so and tidy the URL.
     const params = new URLSearchParams(location.search);
-    if (params.has('signin') || params.has('signup')) setTimeout(() => sheetAccount(params.has('signup') ? 'signup' : 'signin'), 300);
+    if (params.has('signedin')) {
+        params.delete('signedin');
+        history.replaceState(null, '', location.pathname + (params.toString() ? '?' + params : '') + location.hash);
+        setTimeout(() => toast('Signed in — syncing your progress…'), 400);
+    }
     if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 
     window.wdFitness = { computeStats, targets, challenges, state: () => S };

@@ -16,7 +16,7 @@ file operation done locally.
 | Work | Scratchpad, Task Manager, Project Board, Whiteboard, Time Zones |
 | Files & media | PDF Merger, Screen Recorder, Media Converter (WebM → MP4, image resize) |
 | Utilities | Calculator, Unit Converter, Colour Picker, **Dev Toolkit**, **Image to Text (OCR)** |
-| **Fitness** (`/fitness/`, fitness.webdesks.app) | Strength / Cardio / Focus levels, workout windows, routines, meals, water, sleep, weight, daily challenges — see v0.36 |
+| **Fitness** (`/fitness/`) | Strength / Cardio / Focus levels, workout windows, routines, meals, water, sleep, weight, daily challenges — see v0.36 |
 | **Group Games** (`/games/`) | **Survey Says** — a survey game show: collect answers with one link, then play the board live in a call or on the TV · **Magic 8 Ball** — funny answers in Classic, Cat, Dog, Office and Random themes |
 
 Press <kbd>⌘K</kbd> / <kbd>Ctrl</kbd>+<kbd>K</kbd> anywhere to open the command
@@ -168,7 +168,7 @@ environment variables `SUPABASE_URL` / `SUPABASE_ANON_KEY` override
 
 Test locally exactly as Cloudflare serves it: `npx wrangler pages dev .`
 
-## v0.36: WebDesks Fitness (`fitness/` → fitness.webdesks.app)
+## v0.36: WebDesks Fitness (`/fitness/`)
 
 A real-world fitness tracker that plays like an open-world game's phone
 fitness app: the same loop (train → recover → level up, with food and sleep
@@ -207,42 +207,33 @@ design, not affiliated with any game publisher.
 
 ### Accounts and saving
 
-The app uses the normal WebDesks accounts (same Supabase project, same
-email + password). It is local-first (`localStorage` key `wdfit_state`); when
-signed in, the whole log mirrors into one row of `public.fitness_data`
-(`supabase/migrations/20261130120000_fitness.sql`, row-level security: own row
-only). Every item carries a timestamp, so devices merge per item (newest
-wins, deletions as tombstones), with optimistic concurrency on `version`.
+Fitness lives at **webdesks.app/fitness/**, on the same site as WebDesks, so
+it uses the same accounts and the same session (`sb-webdesks-auth`): anyone
+signed in to WebDesks is already signed in. Supabase settings come from
+`/supabase-config.js` (`fitness/config.js` only maps them).
 
-- On **webdesks.app/fitness/** it shares the main app's session key
-  (`sb-webdesks-auth`), so anyone signed in to WebDesks is already signed in.
-- On **fitness.webdesks.app** (a different origin) people sign in once with
-  the same WebDesks email and password, or create an account there. Sessions
-  are not handed across origins on purpose: two origins sharing one refresh
-  token would trip Supabase's refresh-token reuse detection and sign both out.
-- Guest entries are kept and added to the account at sign-in. Signing out
-  (here or in WebDesks) saves first, then clears this browser's copy.
+- It is local-first (`localStorage` key `wdfit_state`, which Desk sync ignores
+  because it doesn't start with `wd_`). When signed in, the whole log mirrors
+  into one row of `public.fitness_data`
+  (`supabase/migrations/20261130120000_fitness.sql`, row-level security: own
+  row only). Every item carries a timestamp, so devices merge per item (newest
+  wins, deletions as tombstones), with optimistic concurrency on `version`.
+- **Sign in / Create account** go to `/login?next=/fitness/`, which comes back
+  with `?signedin=1`. Guest entries are kept and added to the account.
+- **Sign out** saves the log, clears this browser's copy, then hands off to
+  WebDesks' sign-out (`/tools/daily-planner?signout`), which saves and clears
+  the Desk. Signing out of WebDesks anywhere also clears the fitness copy on
+  the next visit.
 - Until the migration has been run, the app works locally and the account
   sheet says cloud save isn't switched on yet.
 
-### Setting up fitness.webdesks.app
+### Setup
 
-1. **Database**: run `supabase/migrations/20261130120000_fitness.sql` in the
-   Supabase SQL editor (safe to run twice).
-2. **Cloudflare Pages**: create a second Pages project from this repository
-   with *Framework preset: None*, *Build command: (empty)* and *Build output
-   directory: `fitness`*. Then add the custom domain `fitness.webdesks.app`
-   under the project's *Custom domains* (Cloudflare adds the DNS record when
-   webdesks.app is on Cloudflare). `fitness/_headers`, `robots.txt` and
-   `sitemap.xml` apply there.
-3. **Supabase Auth**: add `https://fitness.webdesks.app` to *Authentication →
-   URL Configuration → Redirect URLs* (needed once email links or social
-   logins are switched on).
-
-The folder is plain static files with relative paths, so the same deploy also
-serves `webdesks.app/fitness/`, which the WebDesks sidebar, dashboard tile,
-⌘K and the phone More sheet link to. `fitness/config.js` repeats the public
-values from `/supabase-config.js`; keep the two in step.
+Run `supabase/migrations/20261130120000_fitness.sql` in the Supabase SQL
+editor (safe to run twice). Nothing else: `fitness/` is plain static files
+with relative paths, deployed with the rest of the site. The WebDesks sidebar,
+dashboard tile, ⌘K and the phone More sheet link to it, and it is in
+`sitemap.xml`.
 
 ## v0.35: talk to the 8 Ball, nothing hidden under the dock
 

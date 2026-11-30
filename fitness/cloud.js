@@ -8,12 +8,11 @@
 // - Every item and the profile carry `t` (epoch ms). A sync merges local and
 //   cloud per item, newest wins; deletions are tombstones.
 // - Writes use optimistic concurrency on `version`, retrying on a clash.
-// - On webdesks.app/fitness/ the auth storage key is the main app's
-//   (`sb-webdesks-auth`), so someone signed in to WebDesks is already signed
-//   in here. On fitness.webdesks.app (another origin) they sign in once with
-//   the same email and password.
-// - Signing out (here or in WebDesks) saves first, then clears this
-//   browser's copy so a shared computer doesn't keep the log.
+// - It runs on webdesks.app/fitness/ and shares the main app's session key
+//   (`sb-webdesks-auth`): anyone signed in to WebDesks is signed in here.
+//   Sign-in and sign-up happen on /login, which sends people back here.
+// - Signing out saves the log, clears this browser's copy, then hands off to
+//   WebDesks' own sign-out so the Desk is saved and cleared too.
 // ═══════════════════════════════════════════════════════════════
 
 (() => {
@@ -51,16 +50,6 @@
         document.head.appendChild(s);
     });
 
-    const friendly = err => {
-        const m = String((err && (err.message || err.error_description)) || err || '');
-        if (/invalid login credentials/i.test(m)) return 'That email and password don\'t match a WebDesks account.';
-        if (/already registered|already exists/i.test(m)) return 'There\'s already a WebDesks account with that email. Sign in instead.';
-        if (/password should be|at least 6/i.test(m)) return 'Use a password of at least 6 characters.';
-        if (/email not confirmed/i.test(m)) return 'Confirm your email first (check your inbox), then sign in.';
-        if (/rate limit|too many/i.test(m)) return 'Too many tries. Wait a minute and try again.';
-        if (/failed to fetch|network/i.test(m)) return 'You seem to be offline. Try again when you\'re connected.';
-        return m || 'Something went wrong. Please try again.';
-    };
     const missingTable = e => e && (e.code === 'PGRST205' || e.code === '42P01' || /fitness_data/.test(e.message || '') && /not find|does not exist/i.test(e.message || ''));
 
     // `store` is provided by app.js: get(), replace(data, {remote}), wipe(), onStatus(), toast().
@@ -179,35 +168,18 @@
             pushTimer = setTimeout(sync, PUSH_DELAY);
         }
 
-        async function signIn(email, password) {
-            await client();
-            const { data, error } = await sb.auth.signInWithPassword({ email, password });
-            if (error) throw new Error(friendly(error));
-            await claim(data.user);
-        }
-
-        async function signUp(name, email, password) {
-            await client();
-            const { data, error } = await sb.auth.signUp({ email, password, options: { data: { display_name: name || undefined } } });
-            if (error) throw new Error(friendly(error));
-            if (!data.session) return 'confirm';
-            await claim(data.user);
-            return 'ok';
-        }
-
         async function signOut() {
             if (!sb || !user) return;
             try { await sync(); } catch (e) {}
-            await sb.auth.signOut({ scope: 'local' });
-            user = null; profile = null; version = null; hasRow = false;
+            // Clear the fitness copy, then let WebDesks save the Desk and sign out.
+            user = null;
             store.wipe();
-            setStatus('idle');
+            location.href = '/tools/daily-planner?signout';
         }
 
         return {
             enabled: ENABLED,
-            emailEnabled: !!CFG.emailEnabled,
-            init, sync, schedule, signIn, signUp, signOut,
+            init, sync, schedule, signOut,
             get user() { return user; },
             get profile() { return profile; },
             get status() { return status; },

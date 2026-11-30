@@ -1,4 +1,4 @@
--- WebDesks Fitness (fitness.webdesks.app and webdesks.app/fitness/).
+-- WebDesks Fitness (webdesks.app/fitness/).
 --
 -- One row per user holding their whole fitness log as JSON:
 --   { "profile": { ..., "t": <epoch ms> },

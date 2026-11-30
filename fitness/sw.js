@@ -1,6 +1,6 @@
 // WebDesks Fitness service worker: network first, cache as the offline
 // fallback, so a deploy is live on the next load. Scope is this folder
-// (/fitness/ on webdesks.app, / on fitness.webdesks.app).
+// (/fitness/).
 const CACHE = 'wdfit-v1';
 const FILES = ['./', 'index.html', 'styles.css', 'app.js', 'cloud.js', 'config.js', 'icon.svg', 'icon-192.png', 'manifest.webmanifest'];
 const CDN = ['cdn.jsdelivr.net', 'fonts.googleapis.com', 'fonts.gstatic.com'];
