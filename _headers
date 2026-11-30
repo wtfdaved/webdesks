@@ -57,7 +57,7 @@
 # Spotify / YouTube players.
 /u
   X-Frame-Options: DENY
-  Content-Security-Policy: default-src 'none'; script-src 'self' 'unsafe-inline'; connect-src https://aggqjzjmiyrbrnuenhvu.supabase.co; img-src 'self' data: https://aggqjzjmiyrbrnuenhvu.supabase.co; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; frame-src https://open.spotify.com https://www.youtube-nocookie.com; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'none'; script-src 'self' 'unsafe-inline'; connect-src https://aggqjzjmiyrbrnuenhvu.supabase.co; img-src 'self' data: https://aggqjzjmiyrbrnuenhvu.supabase.co; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; frame-src https://open.spotify.com https://www.youtube-nocookie.com https://w.soundcloud.com https://embed.music.apple.com https://player.vimeo.com; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
 /u/*
   X-Frame-Options: DENY
-  Content-Security-Policy: default-src 'none'; script-src 'self' 'unsafe-inline'; connect-src https://aggqjzjmiyrbrnuenhvu.supabase.co; img-src 'self' data: https://aggqjzjmiyrbrnuenhvu.supabase.co; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; frame-src https://open.spotify.com https://www.youtube-nocookie.com; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'none'; script-src 'self' 'unsafe-inline'; connect-src https://aggqjzjmiyrbrnuenhvu.supabase.co; img-src 'self' data: https://aggqjzjmiyrbrnuenhvu.supabase.co; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; frame-src https://open.spotify.com https://www.youtube-nocookie.com https://w.soundcloud.com https://embed.music.apple.com https://player.vimeo.com; base-uri 'none'; form-action 'none'; frame-ancestors 'none'

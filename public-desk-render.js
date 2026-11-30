@@ -38,7 +38,8 @@
         avatar_frame: ['none', 'ring', 'glow', 'polaroid', 'double'],
         buttons: ['pill', 'rounded', 'square', 'outline', 'retro', 'glass'],
         cards: ['solid', 'glass', 'outline', 'retro'],
-        align: ['center', 'left']
+        align: ['center', 'left'],
+        motion: ['on', 'off']
     };
     const PRESETS = {
         sunset:    { label: '🌅 Sunset', bg: '#14081f', card: '#1f0d2e', text: '#fff5fa', accent: '#ff3d8b', accent2: '#ffb02e', font: 'barlow', pattern: 'none', header: 'sunset', buttons: 'pill', cards: 'glass', avatar_shape: 'circle', avatar_frame: 'glow' },
@@ -58,13 +59,17 @@
         focus:   { label: '🏙️ Focus Town & streaks', one: true },
         badges:  { label: '🏅 Badges', one: true },
         sounds:  { label: '🎧 Favourite focus sounds', one: true },
-        embed:   { label: '🎵 Song or video (Spotify / YouTube)' },
+        embed:   { label: '🎵 Song or video (Spotify, YouTube, SoundCloud, Apple Music, Vimeo)' },
+        countdown: { label: '⏳ Countdown (launch, drop, event)' },
         top8:    { label: '⭐ Top 8 friends', one: true },
         note:    { label: '📝 Text box' }
     };
 
     // ── Sanitizing (defence in depth) ───────────────────────────
     const str = (v, max) => typeof v === 'string' ? v.slice(0, max) : '';
+    const realDay = v => { if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return ''; const d = new Date(v + 'T00:00:00Z'); return !isNaN(d) && d.toISOString().slice(0, 10) === v ? v : ''; };
+    // Is a link inside its show-from / show-until dates? (UTC days, like the database.)
+    const liveOn = (l, day) => (!l.from || l.from <= day) && (!l.until || l.until >= day);
     function safeUrl(u) {
         if (typeof u !== 'string' || u.length > 500 || /[\s<>"'`\\]/.test(u)) return '';
         if (/^mailto:[^@/]+@[A-Za-z0-9.-]+$/.test(u)) return u;
@@ -86,14 +91,17 @@
         Object.entries(PICK).forEach(([k, list]) => { t[k] = list.includes(t0[k]) ? t0[k] : (base[k] && list.includes(base[k]) ? base[k] : list[0]); });
         if (!PICK.header_size.includes(t0.header_size)) t.header_size = 'md';
         if (!PICK.align.includes(t0.align)) t.align = 'center';
+        if (!PICK.motion.includes(t0.motion)) t.motion = 'on';
         const out = {
             theme: t,
             avatar_url: IMG.test(p.avatar_url || '') ? p.avatar_url : '',
             header_url: IMG.test(p.header_url || '') ? p.header_url : '',
             tagline: str(p.tagline, 80), bio: str(p.bio, 500), mood: str(p.mood, 40), mood_emoji: str(p.mood_emoji, 8),
             location: str(p.location, 40), pronouns: str(p.pronouns, 20),
+            noindex: p.noindex === true,
             links: (Array.isArray(p.links) ? p.links : []).slice(0, 24)
-                .map(l => l && ({ id: ID.test(l.id) ? l.id : 'l' + Math.random().toString(36).slice(2, 8), title: str(l.title, 60), url: safeUrl(l.url), emoji: str(l.emoji, 8) }))
+                .map(l => l && ({ id: ID.test(l.id) ? l.id : 'l' + Math.random().toString(36).slice(2, 8), title: str(l.title, 60), url: safeUrl(l.url), emoji: str(l.emoji, 8),
+                    featured: l.featured === true, style: l.style === 'icon' ? 'icon' : 'button', from: realDay(l.from), until: realDay(l.until) }))
                 .filter(l => l && l.title && l.url),
             widgets: (Array.isArray(p.widgets) ? p.widgets : []).slice(0, 12).map(w => {
                 if (!w || !WIDGETS[w.type] || !ID.test(w.id || '')) return null;
@@ -101,7 +109,15 @@
                 if (w.type === 'embed') {
                     if (w.provider === 'spotify' && ['track', 'album', 'playlist', 'episode', 'show', 'artist'].includes(w.kind) && /^[A-Za-z0-9]{22}$/.test(w.eid || '')) Object.assign(x, { provider: 'spotify', kind: w.kind, eid: w.eid });
                     else if (w.provider === 'youtube' && /^[A-Za-z0-9_-]{11}$/.test(w.eid || '')) Object.assign(x, { provider: 'youtube', kind: 'video', eid: w.eid });
+                    else if (w.provider === 'soundcloud' && ['track', 'set'].includes(w.kind) && /^[a-z0-9_-]{1,60}\/(sets\/)?[a-z0-9_-]{1,120}$/.test(w.eid || '')) Object.assign(x, { provider: 'soundcloud', kind: w.kind, eid: w.eid });
+                    else if (w.provider === 'applemusic' && ['album', 'playlist'].includes(w.kind) && /^[a-z]{2}\/(album|playlist)\/[a-z0-9-]{1,100}\/([0-9]{1,15}|pl\.[A-Za-z0-9-]{8,60})$/.test(w.eid || '')) Object.assign(x, { provider: 'applemusic', kind: w.kind, eid: w.eid });
+                    else if (w.provider === 'vimeo' && /^[0-9]{6,12}$/.test(w.eid || '')) Object.assign(x, { provider: 'vimeo', kind: 'video', eid: w.eid });
                     else return null;
+                }
+                if (w.type === 'countdown') {
+                    const d = typeof w.date === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?Z$/.test(w.date) ? new Date(w.date) : null;
+                    if (!d || isNaN(d)) return null;
+                    x.date = d.toISOString();
                 }
                 if (w.type === 'top8') x.users = (Array.isArray(w.users) ? w.users : []).filter(u => USER.test(u)).slice(0, 8);
                 return x;
@@ -121,6 +137,12 @@
         if (m) return { provider: 'spotify', kind: m[1], eid: m[2] };
         m = s.match(/^https:\/\/(?:www\.|m\.|music\.)?(?:youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/);
         if (m) return { provider: 'youtube', kind: 'video', eid: m[1] };
+        m = s.match(/^https:\/\/(?:www\.|m\.)?soundcloud\.com\/([a-z0-9_-]{1,60})\/(sets\/)?([a-z0-9_-]{1,120})\/?(?:[?#].*)?$/i);
+        if (m && !['you', 'discover', 'stream', 'upload', 'search'].includes(m[1].toLowerCase())) return { provider: 'soundcloud', kind: m[2] ? 'set' : 'track', eid: `${m[1]}/${m[2] || ''}${m[3]}`.toLowerCase() };
+        m = s.match(/^https:\/\/(?:embed\.)?music\.apple\.com\/([a-z]{2})\/(album|playlist)\/([^/?#]*)\/([0-9]{1,15}|pl\.[A-Za-z0-9-]{8,60})/);
+        if (m) return { provider: 'applemusic', kind: m[2], eid: `${m[1]}/${m[2]}/${(m[3].toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 100) || 'music')}/${m[4]}` };
+        m = s.match(/^https:\/\/(?:www\.|player\.)?vimeo\.com\/(?:video\/)?([0-9]{6,12})(?:[/?#]|$)/);
+        if (m) return { provider: 'vimeo', kind: 'video', eid: m[1] };
         return null;
     }
 
@@ -250,7 +272,47 @@ body{margin:0;min-height:100vh;font-family:Inter,system-ui,-apple-system,'Segoe 
 .pp-foot a{color:var(--muted)}
 .pp-empty{color:var(--muted);font-size:.9rem;margin:0}
 .loading{text-align:center;padding:3rem 1rem;opacity:.7}
-@media (max-width:420px){.pp-name{font-size:1.65rem}.pp-top8{grid-template-columns:repeat(4,1fr);gap:.4rem}}`;
+/* v0.39: social row, featured links, share, countdown, motion */
+.pp-banner{position:relative}
+.pp-share{position:absolute;right:.9rem;top:.8rem;display:inline-flex;align-items:center;gap:.35rem;padding:.45rem .8rem;border-radius:999px;border:1px solid rgba(255,255,255,.35);background:rgba(0,0,0,.28);color:#fff;font:700 .82rem/1 Inter,system-ui,sans-serif;cursor:pointer;backdrop-filter:blur(6px)}
+.pp-share:hover{background:rgba(0,0,0,.42)}
+.pp-socials{display:flex;flex-wrap:wrap;gap:.55rem;margin-top:.9rem}
+.pp-center .pp-socials{justify-content:center}
+.pp-social{width:2.75rem;height:2.75rem;border-radius:50%;display:grid;place-items:center;color:var(--text);background:var(--line);text-decoration:none;transition:transform .15s cubic-bezier(.2,.8,.2,1),background .15s,color .15s}
+.pp-social:hover{transform:translateY(-3px) scale(1.06);background:var(--accent);color:var(--on-accent)}
+.pp-link{position:relative;overflow:hidden;-webkit-tap-highlight-color:transparent}
+.pp-link:active{transform:scale(.97);transition-duration:.05s}
+.pp-link .star{margin-left:auto;font-size:1rem;opacity:.85}
+.pp-link.featured{padding:1.25rem 1.2rem;font-size:1.1rem;box-shadow:0 0 0 3px var(--accent2),0 14px 30px -14px var(--accent2)}
+.pp-link.featured::after{content:'';position:absolute;inset:0;background:linear-gradient(110deg,transparent 30%,rgba(255,255,255,.35) 50%,transparent 70%);transform:translateX(-100%);pointer-events:none}
+.pp-link.off,.pp-social.off{opacity:.45;outline:2px dashed var(--line);outline-offset:2px}
+.pp-cd{display:grid;grid-template-columns:repeat(4,1fr);gap:.5rem;text-align:center}
+.pp-cd span{padding:.6rem 0;border-radius:12px;background:var(--line)}
+.pp-cd b{display:block;font-size:1.7rem;font-weight:900;font-variant-numeric:tabular-nums;line-height:1.1;font-family:var(--head)}
+.pp-cd small{font-size:.68rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.pp-cd[data-done]{display:block}.pp-cd-done{font-size:1.4rem}
+.pp-cd-when{margin:.6rem 0 0;font-size:.8rem;color:var(--muted);text-align:center}
+.pp-sheet{position:fixed;inset:0;z-index:50;display:grid;place-items:end center;background:rgba(0,0,0,.5);animation:pp-fade .18s ease both}
+.pp-sheet>div{width:min(26rem,100%);background:var(--card);color:var(--text);border-radius:22px 22px 0 0;padding:1.3rem 1.2rem calc(1.3rem + env(safe-area-inset-bottom));text-align:center;animation:pp-up .25s cubic-bezier(.2,.8,.2,1) both}
+@media (min-width:600px){.pp-sheet{place-items:center}.pp-sheet>div{border-radius:22px}}
+.pp-sheet h2{margin:0 0 .2rem;font-size:1.2rem}
+.pp-qr{display:inline-block;background:#fff;padding:12px;border-radius:16px;margin:.8rem 0}
+.pp-qr svg{display:block;width:200px;height:200px}
+.pp-sheet-btns{display:grid;grid-template-columns:1fr 1fr;gap:.5rem}
+.pp-sheet button{padding:.8rem;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--text);font-weight:700;cursor:pointer}
+.pp-sheet button.main{background:var(--accent);color:var(--on-accent);border-color:transparent}
+@keyframes pp-fade{from{opacity:0}}
+@keyframes pp-up{from{opacity:0;transform:translateY(24px)}}
+@keyframes pp-rise{from{opacity:0;transform:translateY(14px)}}
+@keyframes pp-shine{0%,70%{transform:translateX(-100%)}100%{transform:translateX(100%)}}
+@media (prefers-reduced-motion:no-preference){
+  .pp-anim .pp-id,.pp-anim .pp-links>*,.pp-anim .pp-card,.pp-anim .pp-socials>*{animation:pp-rise .5s cubic-bezier(.2,.8,.2,1) both}
+  .pp-anim .pp-links>*:nth-child(1){animation-delay:.08s}.pp-anim .pp-links>*:nth-child(2){animation-delay:.13s}.pp-anim .pp-links>*:nth-child(3){animation-delay:.18s}.pp-anim .pp-links>*:nth-child(4){animation-delay:.23s}.pp-anim .pp-links>*:nth-child(n+5){animation-delay:.28s}
+  .pp-anim .pp-socials>*:nth-child(2){animation-delay:.05s}.pp-anim .pp-socials>*:nth-child(3){animation-delay:.1s}.pp-anim .pp-socials>*:nth-child(n+4){animation-delay:.15s}
+  .pp-anim .pp-card{animation-delay:.3s}
+  .pp-anim .pp-link.featured::after{animation:pp-shine 3.2s ease-in-out 1s infinite}
+}
+@media (max-width:420px){.pp-name{font-size:1.65rem}.pp-top8{grid-template-columns:repeat(4,1fr);gap:.4rem}.pp-cd b{font-size:1.35rem}}`;
 
     const ICONS = [
         [/(^|\.)instagram\.com$/, '📸'], [/(^|\.)tiktok\.com$/, '🎵'], [/(^|\.)(youtube\.com|youtu\.be)$/, '▶️'], [/(^|\.)(x\.com|twitter\.com)$/, '𝕏'],
@@ -259,20 +321,71 @@ body{margin:0;min-height:100vh;font-family:Inter,system-ui,-apple-system,'Segoe 
         [/(^|\.)patreon\.com$/, '❤️'], [/(^|\.)(venmo\.com|paypal\.me|paypal\.com|cash\.app|ko-fi\.com|buymeacoffee\.com)$/, '💸'], [/(^|\.)pinterest\.com$/, '📌'],
         [/(^|\.)soundcloud\.com$/, '☁️'], [/(^|\.)webdesks\.app$/, '🗂️'], [/(^|\.)strava\.com$/, '🏃']
     ];
+    // Social icon row glyphs (24×24, stroke = currentColor). Simple outlines, no brand artwork.
+    const G = {
+        instagram: '<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor"/>',
+        tiktok: '<path d="M14 3v11.5a3.5 3.5 0 1 1-3.5-3.5"/><path d="M14 3c.6 2.6 2.4 4.4 5 4.8"/>',
+        youtube: '<rect x="2" y="5" width="20" height="14" rx="4"/><path d="M10 9l5 3-5 3z" fill="currentColor"/>',
+        x: '<path d="M4 4l16 16M20 4L4 20"/>',
+        github: '<path d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21"/>',
+        linkedin: '<path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-4 0v7h-4v-7a6 6 0 0 1 6-6z"/><rect x="2" y="9" width="4" height="12"/><circle cx="4" cy="4" r="2"/>',
+        spotify: '<circle cx="12" cy="12" r="10"/><path d="M7 9.6c3.4-1 7-.7 10 1M7.6 12.9c2.9-.8 5.6-.5 8 .8M8.2 15.9c2.2-.5 4.2-.3 5.9.6"/>',
+        twitch: '<path d="M21 2H3v16h5v4l4-4h5l4-4V2zM11 11V7M16 11V7"/>',
+        facebook: '<path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"/>',
+        chat: '<path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 8.5 8.5 0 0 1-3.8-.9L3 21l1.9-5.7A8.5 8.5 0 1 1 21 11.5z"/>',
+        at: '<circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-3.9 7.9"/>',
+        butterfly: '<path d="M12 11C10 7 6 4 4 5s0 6 3 7c-3 1-3 4 0 5s4-2 5-6c1 4 2 7 5 6s3-4 0-5c3-1 5-6 3-7s-6 2-8 6z"/>',
+        music: '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
+        bag: '<path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18M16 10a4 4 0 0 1-8 0"/>',
+        money: '<path d="M12 1v22M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>',
+        heart: '<path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21.2l8.8-8.8a5.5 5.5 0 0 0 0-7.8z"/>',
+        pen: '<path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+        run: '<circle cx="14" cy="4" r="2"/><path d="M6 21l3-6 3 2v4M8 12l2-4 4 1 3 3 3 1M10 8l-3 2"/>',
+        mail: '<rect x="2" y="4" width="20" height="16" rx="2"/><path d="M22 6l-10 7L2 6"/>',
+        web: '<circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20 15 15 0 0 1 0-20"/>'
+    };
+    const GLYPH_HOSTS = [
+        [/(^|\.)instagram\.com$/, 'instagram'], [/(^|\.)tiktok\.com$/, 'tiktok'], [/(^|\.)(youtube\.com|youtu\.be)$/, 'youtube'], [/(^|\.)(x\.com|twitter\.com)$/, 'x'],
+        [/(^|\.)github\.com$/, 'github'], [/(^|\.)linkedin\.com$/, 'linkedin'], [/(^|\.)spotify\.com$/, 'spotify'], [/(^|\.)twitch\.tv$/, 'twitch'], [/(^|\.)facebook\.com$/, 'facebook'],
+        [/(^|\.)discord\.(gg|com)$/, 'chat'], [/(^|\.)threads\.net$/, 'at'], [/(^|\.)bsky\.app$/, 'butterfly'], [/(^|\.)(soundcloud\.com|music\.apple\.com|bandcamp\.com)$/, 'music'],
+        [/(^|\.)(etsy\.com|depop\.com|shopify\.com|amazon\.[a-z.]+)$/, 'bag'], [/(^|\.)(venmo\.com|paypal\.me|paypal\.com|cash\.app|ko-fi\.com|buymeacoffee\.com)$/, 'money'],
+        [/(^|\.)patreon\.com$/, 'heart'], [/(^|\.)(substack\.com|medium\.com)$/, 'pen'], [/(^|\.)strava\.com$/, 'run']
+    ];
+    const glyph = url => {
+        if (url.startsWith('mailto:')) return 'mail';
+        try { const h = new URL(url).hostname.replace(/^www\./, ''); return (GLYPH_HOSTS.find(([re]) => re.test(h)) || [0, 'web'])[1]; } catch (e) { return 'web'; }
+    };
+    const svg = k => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${G[k] || G.web}</svg>`;
+
     const linkMeta = url => {
         if (url.startsWith('mailto:')) return { icon: '✉️', host: url.slice(7) };
         try { const h = new URL(url).hostname.replace(/^www\./, ''); return { icon: (ICONS.find(([re]) => re.test(h)) || [0, '🔗'])[1], host: h }; } catch (e) { return { icon: '🔗', host: '' }; }
     };
 
     // ── Widgets ─────────────────────────────────────────────────
+    // Players are built from validated ids only — never from pasted embed code.
+    const EMBEDS = {
+        spotify:    { label: '🎧 Spotify', src: w => `https://open.spotify.com/embed/${w.kind}/${w.eid}?utm_source=webdesks`, height: k => (k === 'track' || k === 'episode' ? 152 : 352) },
+        youtube:    { label: '▶️ YouTube', src: w => `https://www.youtube-nocookie.com/embed/${w.eid}`, height: () => 0 },
+        soundcloud: { label: '☁️ SoundCloud', src: w => `https://w.soundcloud.com/player/?url=${encodeURIComponent('https://soundcloud.com/' + w.eid)}&color=%23ff5500&visual=${w.kind === 'set' ? 'true' : 'false'}&show_comments=false`, height: k => (k === 'set' ? 300 : 166) },
+        applemusic: { label: '🎵 Apple Music', src: w => `https://embed.music.apple.com/${w.eid}`, height: k => (k === 'playlist' ? 450 : 450) },
+        vimeo:      { label: '🎬 Vimeo', src: w => `https://player.vimeo.com/video/${w.eid}?dnt=1`, height: () => 0 }
+    };
+    const cdParts = ms => {
+        const d = Math.floor(ms / 864e5), h = Math.floor(ms / 36e5) % 24, m = Math.floor(ms / 6e4) % 60, sec = Math.floor(ms / 1e3) % 60;
+        const box = (n, l) => `<span><b>${n}</b><small>${l}</small></span>`;
+        return box(d, 'days') + box(String(h).padStart(2, '0'), 'hrs') + box(String(m).padStart(2, '0'), 'min') + box(String(sec).padStart(2, '0'), 'sec');
+    };
     const TRACK_COLORS = { strength: '#ff4f6d', cardio: '#ffb02e', focus: '#38d6ff' };
     function widgetHtml(w, desk, page, ctx) {
         const s = desk.stats || {};
         const title = (def) => `<h2>${esc(w.title || def)}</h2>`;
         switch (w.type) {
-            case 'links':
-                if (!page.links.length) return ctx.preview ? `<div class="pp-links"><p class="pp-empty">Your links show up here.</p></div>` : '';
-                return `<nav class="pp-links" aria-label="Links">${page.links.map(l => { const m = linkMeta(l.url); return `<a class="pp-link" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer nofollow ugc"><span class="ic" aria-hidden="true">${esc(l.emoji || m.icon)}</span><span class="tx">${esc(l.title)}<small>${esc(m.host)}</small></span></a>`; }).join('')}</nav>`;
+            case 'links': {
+                const list = ctx.links.filter(l => l.style !== 'icon');
+                if (!list.length) return ctx.preview ? `<div class="pp-links"><p class="pp-empty">Your links show up here.</p></div>` : '';
+                return `<nav class="pp-links" aria-label="Links">${list.map(l => { const m = linkMeta(l.url); return `<a class="pp-link${l.featured ? ' featured' : ''}${l.off ? ' off' : ''}" href="${esc(ctx.href(l))}" target="_blank" rel="noopener noreferrer nofollow ugc"><span class="ic" aria-hidden="true">${esc(l.emoji || m.icon)}</span><span class="tx">${esc(l.title)}<small>${esc(m.host)}${l.off ? ' · scheduled' : ''}</small></span>${l.featured ? '<span class="star" aria-hidden="true">★</span>' : ''}</a>`; }).join('')}</nav>`;
+            }
             case 'about':
                 if (!page.bio && !ctx.preview) return '';
                 return `<section class="pp-card">${title('About me')}<p class="pp-bio">${esc(page.bio || 'Write a little about yourself.')}</p></section>`;
@@ -305,10 +418,16 @@ body{margin:0;min-height:100vh;font-family:Inter,system-ui,-apple-system,'Segoe 
                 if (!s.favoriteMix) return ctx.preview ? `<section class="pp-card">${title('Favourite focus sounds')}<p class="pp-empty">Play a Sounds mix and your favourite shows here.</p></section>` : '';
                 return `<section class="pp-card">${title('Favourite focus sounds')}<div class="pp-mix"><span class="e" aria-hidden="true">${esc(s.favoriteMix.emoji || '🎧')}</span><span>${esc(s.favoriteMix.name)}<br><a href="https://webdesks.app/tools/ambient-sounds" style="font-size:.85rem">Play it on WebDesks →</a></span></div></section>`;
             case 'embed': {
-                if (ctx.preview) return `<section class="pp-card">${w.title ? title('') : ''}<div class="pp-empty" style="padding:1.4rem;text-align:center;border:1px dashed var(--line);border-radius:12px">${w.provider === 'spotify' ? '🎧 Spotify' : '▶️ YouTube'} player — plays on your live page</div></section>`;
-                const src = w.provider === 'spotify' ? `https://open.spotify.com/embed/${w.kind}/${w.eid}?utm_source=webdesks` : `https://www.youtube-nocookie.com/embed/${w.eid}`;
-                const h = w.provider === 'spotify' ? (w.kind === 'track' || w.kind === 'episode' ? 152 : 352) : 0;
-                return `<section class="pp-card">${w.title ? title('') : ''}<iframe class="pp-embed${w.provider === 'youtube' ? ' yt' : ''}" src="${esc(src)}" ${h ? `height="${h}"` : ''} loading="lazy" title="${esc(w.title || (w.provider === 'spotify' ? 'Spotify player' : 'YouTube video'))}" sandbox="allow-scripts allow-same-origin allow-popups allow-presentation" allow="encrypted-media; picture-in-picture; fullscreen" referrerpolicy="strict-origin-when-cross-origin"></iframe></section>`;
+                const E = EMBEDS[w.provider];
+                if (!E) return '';
+                if (ctx.preview) return `<section class="pp-card">${w.title ? title('') : ''}<div class="pp-empty" style="padding:1.4rem;text-align:center;border:1px dashed var(--line);border-radius:12px">${E.label} player — plays on your live page</div></section>`;
+                const h = E.height(w.kind);
+                return `<section class="pp-card">${w.title ? title('') : ''}<iframe class="pp-embed${h ? '' : ' yt'}" src="${esc(E.src(w))}" ${h ? `height="${h}"` : ''} loading="lazy" title="${esc(w.title || E.label + ' player')}" sandbox="allow-scripts allow-same-origin allow-popups allow-presentation" allow="encrypted-media; picture-in-picture; fullscreen; autoplay" referrerpolicy="strict-origin-when-cross-origin"></iframe></section>`;
+            }
+            case 'countdown': {
+                const left = new Date(w.date) - ctx.now;
+                return `<section class="pp-card pp-count">${title('Countdown')}<div class="pp-cd" data-countdown="${esc(w.date)}" ${left <= 0 ? 'data-done' : ''}>${left > 0 ? cdParts(left) : `<b class="pp-cd-done">${esc(w.text || "It's here! 🎉")}</b>`}</div>
+                    <p class="pp-cd-when">${esc(new Date(w.date).toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'UTC', timeZoneName: 'short' }))}</p>${w.text && left > 0 ? '' : ''}</section>`;
             }
             case 'top8':
                 return `<section class="pp-card">${title(`${ctx.first}'s Top 8`)}${(w.users || []).length ? `<div class="pp-top8">${w.users.map(u => `<a class="pp-friend" href="/u/${esc(u)}"><span>${esc(u[0].toUpperCase())}</span>${esc(u)}</a>`).join('')}</div>` : '<p class="pp-empty">Add your favourite WebDesks people.</p>'}</section>`;
@@ -327,7 +446,14 @@ body{margin:0;min-height:100vh;font-family:Inter,system-ui,-apple-system,'Segoe 
         const s = desk.stats || {};
         const name = desk.display_name || desk.username;
         const first = String(name).split(/\s+/)[0];
-        const ctx = { preview: !!opts.preview, first };
+        const now = opts.now instanceof Date ? opts.now : new Date();
+        const today = now.toISOString().slice(0, 10);
+        const track = !!desk.insights && !opts.preview;
+        // Scheduled links: hidden outside their dates; the editor preview shows them dimmed.
+        const links = page.links.map(l => ({ ...l, off: !liveOn(l, today) })).filter(l => opts.preview || !l.off);
+        const ctx = { preview: !!opts.preview, first, now, links,
+            href: l => track ? `/u/${desk.username}/go/${l.id}` : l.url };
+        const icons = links.filter(l => l.style === 'icon');
         const avatar = page.avatar_url
             ? `<img class="pp-avatar" src="${esc(page.avatar_url)}" alt="" width="112" height="112">`
             : `<div class="pp-avatar emoji" aria-hidden="true">${desk.avatar_emoji ? esc(desk.avatar_emoji) : esc(String(name)[0] || '?').toUpperCase()}</div>`;
@@ -338,14 +464,15 @@ body{margin:0;min-height:100vh;font-family:Inter,system-ui,-apple-system,'Segoe 
             s.desk && DESK_NAMES[s.desk] ? `<span class="pp-chip">${esc(DESK_NAMES[s.desk])}</span>` : ''
         ].join('');
         const body = `
-<div class="pp ${page.theme.align === 'center' ? 'pp-center' : ''}">
-  <div class="pp-banner" role="presentation"></div>
+<div class="pp ${page.theme.align === 'center' ? 'pp-center' : ''} ${page.theme.motion === 'off' ? '' : 'pp-anim'}">
+  <div class="pp-banner" role="presentation"><button type="button" class="pp-share" data-share="${esc(desk.username)}" hidden aria-label="Share this page"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8M16 6l-4-4-4 4M12 2v13"/></svg><span>Share</span></button></div>
   <div class="pp-id">
     <div class="pp-avatar-wrap">${avatar}</div>
     <h1 class="pp-name">${esc(name)}</h1>
     <div class="pp-handle">@${esc(desk.username)}${page.pronouns ? ` · ${esc(page.pronouns)}` : ''}</div>
     ${page.tagline ? `<p class="pp-tagline">${esc(page.tagline)}</p>` : ''}
     ${chips ? `<div class="pp-chips">${chips}</div>` : ''}
+    ${icons.length ? `<nav class="pp-socials" aria-label="Social links">${icons.map(l => `<a class="pp-social${l.off ? ' off' : ''}" href="${esc(ctx.href(l))}" target="_blank" rel="noopener noreferrer nofollow ugc" title="${esc(l.title)}" aria-label="${esc(l.title)}">${svg(glyph(l.url))}</a>`).join('')}</nav>` : ''}
   </div>
   ${page.widgets.map(w => widgetHtml(w, desk, page, ctx)).join('\n  ')}
   <a class="pp-cta" href="https://webdesks.app/login?mode=signup&amp;ref=u-${esc(desk.username)}">Make your own page — free</a>
@@ -359,7 +486,14 @@ body{margin:0;min-height:100vh;font-family:Inter,system-ui,-apple-system,'Segoe 
             css: themeCss(page),
             fonts: FAMILIES(page),
             hasEmbeds: page.widgets.some(w => w.type === 'embed'),
-            image: page.avatar_url || ''
+            image: page.avatar_url || '',
+            noindex: page.noindex,
+            // schema.org ProfilePage for search results (rendered as JSON-LD, never executed).
+            ld: {
+                '@context': 'https://schema.org', '@type': 'ProfilePage', dateModified: desk.updated_at || undefined,
+                mainEntity: { '@type': 'Person', name: String(name), alternateName: '@' + desk.username, description: page.tagline || page.bio.slice(0, 200) || undefined, image: page.avatar_url || undefined,
+                    sameAs: links.filter(l => /^https:/.test(l.url)).slice(0, 12).map(l => l.url) }
+            }
         };
     }
 
@@ -399,6 +533,7 @@ body{margin:0;min-height:100vh;font-family:Inter,system-ui,-apple-system,'Segoe 
             if (data && data.username) desk = data;
         } catch (e) { /* show the private page */ }
         apply(desk ? render(desk) : notFound(), mount);
+        if (root.WDPageInit) root.WDPageInit();
     }
 
     const api = { STYLES, render, notFound, esc, loadInBrowser, apply, cleanPage, parseEmbed, safeUrl, PRESETS, FONTS, PATTERNS, PICK, WIDGETS, themeCss };

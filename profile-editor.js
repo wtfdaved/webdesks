@@ -61,8 +61,11 @@
             };
             if (!r.page || !Object.keys(r.page).length) st.page.links = [];
             saved = snapshot();
+            lastState = stateJson();
             $('#app').hidden = false; $('#savebar').hidden = false;
-            renderEditor(); refresh(); updateSaveState();
+            renderEditor(); refresh(); updateSaveState(); paintHistory();
+            offerDraft();
+            loadInsights();
         } catch (e) {
             console.error(e);
             gate('Couldn\'t load your page', /page|column/.test(e.message || '') ? 'Profile pages are being switched on — try again in a little while.' : 'Check your connection and try again.');
@@ -90,27 +93,36 @@
         changed(); renderEditor();
     }
     let refreshT;
-    function changed() { clearTimeout(refreshT); refreshT = setTimeout(refresh, 120); updateSaveState(); }
+    function changed() { clearTimeout(refreshT); refreshT = setTimeout(refresh, 120); updateSaveState(); checkpoint(); saveDraft(); }
 
     // What gets saved: only known fields, trimmed to the database limits.
     function buildPage() {
         const p = st.page, t = p.theme;
         const theme = {};
-        ['preset', 'bg', 'card', 'text', 'accent', 'accent2', 'font', 'pattern', 'header', 'header_size', 'avatar_shape', 'avatar_frame', 'buttons', 'cards', 'align'].forEach(k => { if (t[k]) theme[k] = t[k]; });
+        ['preset', 'bg', 'card', 'text', 'accent', 'accent2', 'font', 'pattern', 'header', 'header_size', 'avatar_shape', 'avatar_frame', 'buttons', 'cards', 'align', 'motion'].forEach(k => { if (t[k]) theme[k] = t[k]; });
         return {
             v: 1, theme,
             avatar_url: p.avatar_url || '', header_url: p.header_url || '',
             tagline: p.tagline.trim(), bio: p.bio.trim(), mood: p.mood.trim(), mood_emoji: cp(p.mood_emoji).slice(0, 8).join(''),
             location: p.location.trim(), pronouns: p.pronouns.trim(),
-            links: p.links.map(l => ({ id: l.id, title: l.title.trim(), url: normUrl(l.url), emoji: cp(l.emoji).slice(0, 8).join('') })).filter(l => l.title || l.url),
+            noindex: !!p.noindex,
+            links: p.links.map(l => {
+                const x = { id: l.id, title: l.title.trim(), url: normUrl(l.url), emoji: cp(l.emoji).slice(0, 8).join('') };
+                if (l.featured) x.featured = true;
+                if (l.style === 'icon') x.style = 'icon';
+                if (/^\d{4}-\d{2}-\d{2}$/.test(l.from || '')) x.from = l.from;
+                if (/^\d{4}-\d{2}-\d{2}$/.test(l.until || '')) x.until = l.until;
+                return x;
+            }).filter(l => l.title || l.url),
             widgets: p.widgets.map(w => {
                 const x = { id: w.id, type: w.type };
                 if (w.title) x.title = w.title.trim();
                 if (w.type === 'note') x.text = (w.text || '').trim();
                 if (w.type === 'embed') Object.assign(x, { provider: w.provider, kind: w.kind, eid: w.eid });
                 if (w.type === 'top8') x.users = w.users || [];
+                if (w.type === 'countdown') { x.date = w.date || ''; if (w.text) x.text = w.text.trim(); }
                 return x;
-            }).filter(w => w.type !== 'embed' || w.eid)
+            }).filter(w => (w.type !== 'embed' || w.eid) && (w.type !== 'countdown' || w.date))
         };
     }
     const snapshot = () => JSON.stringify({ u: st.username, p: st.is_public, n: st.display_name, a: st.avatar_emoji, g: buildPage() });
@@ -174,7 +186,8 @@
                     ${field('Mood', `<input data-p="mood" maxlength="40" value="${esc(p.mood)}" placeholder="chillin'">`)}
                 </div>
                 <div class="emojis" data-mood-emojis>${MOODS.map(e => `<button type="button" data-mood="${e}" aria-pressed="${p.mood_emoji === e}" title="Mood emoji">${e}</button>`).join('')}</div>
-                <label class="switch"><input type="checkbox" data-k="is_public" ${st.is_public ? 'checked' : ''}> Make my page public</label>`, isOpen('basics')),
+                <label class="switch"><input type="checkbox" data-k="is_public" ${st.is_public ? 'checked' : ''}> Make my page public</label>
+                <label class="switch"><input type="checkbox" data-k="noindex" ${p.noindex ? 'checked' : ''}> Hide my page from search engines <small style="color:var(--muted);font-weight:500">(people with the link can still open it)</small></label>`, isOpen('basics')),
 
             section('look', 'Picture & header', 'Make it yours', `
                 <div class="f"><span>Profile picture</span>
@@ -207,34 +220,56 @@
                 ${field('Background pattern', chips('pattern', R.PATTERNS, t.pattern))}
                 ${field('Link buttons', chips('buttons', R.PICK.buttons, t.buttons))}
                 ${field('Boxes', chips('cards', R.PICK.cards, t.cards, { retro: 'Retro (2006)' }))}
-                ${field('Alignment', chips('align', R.PICK.align, t.align))}`, isOpen('theme')),
+                ${field('Alignment', chips('align', R.PICK.align, t.align))}
+                ${field('Animations', chips('motion', R.PICK.motion, t.motion, { on: '✨ Smooth entrance', off: 'Off' }))}`, isOpen('theme')),
 
-            section('links', 'Links', `${p.links.length}/24`, `
+            section('links', 'Links', `${p.links.length}/24 · ★ feature · ◉ icon · 🗓 schedule`, `
                 <div class="items" id="links">${p.links.map((l, i) => linkRow(l, i)).join('') || '<p class="hint">No links yet. Add your socials, shop, portfolio, playlist…</p>'}</div>
                 <div class="add-row"><button type="button" class="btn" data-add-link ${p.links.length >= 24 ? 'disabled' : ''}>＋ Add link</button></div>
                 <p class="hint">Links open in a new tab and show their web address, so visitors always know where they're going. Only web (https://) and email links are allowed.</p>`, isOpen('links')),
 
-            section('widgets', 'Widgets', `${p.widgets.length}/12 · drag order with ↑ ↓`, `
+            section('widgets', 'Widgets', `${p.widgets.length}/12 · drag ⋮⋮ to reorder`, `
                 <div class="items" id="widgets">${p.widgets.map((w, i) => widgetRow(w, i)).join('')}</div>
                 <div class="add-row">
                     <select id="add-widget" aria-label="Widget to add">${Object.entries(R.WIDGETS).map(([k, x]) => `<option value="${k}" ${x.one && p.widgets.some(w => w.type === k) ? 'disabled' : ''}>${esc(x.label)}</option>`).join('')}</select>
                     <button type="button" class="btn" data-add-widget ${p.widgets.length >= 12 ? 'disabled' : ''}>＋ Add widget</button>
-                </div>`, isOpen('widgets'))
+                </div>`, isOpen('widgets')),
+
+            section('share', 'Share & QR', 'Put it in your bio', `
+                <div class="share-row"><input readonly value="${esc(pageUrl())}" aria-label="Your page link"><button type="button" class="btn" data-copy-link>Copy link</button></div>
+                <div class="qr-box"><div id="qr" aria-label="QR code for your page" role="img">${qrSvg()}</div>
+                <div><p class="hint" style="margin-top:0">Print it on a flyer, a business card or your merch table — it opens your page.</p><button type="button" class="btn" data-qr-download>⬇ Download QR</button></div></div>
+                ${st.is_public ? '' : '<p class="hint err">Your page is private — switch it on in Basics so the link works.</p>'}`, isOpen('share')),
+
+            section('insights', 'Insights', 'Private to you · last 30 days', `<div id="insights">${insightsHtml()}</div>`, isOpen('insights'))
         ].join('');
     }
 
     function linkRow(l, i) {
         const ok = !l.url || normUrl(l.url);
-        return `<div class="item" data-link="${i}">
+        const sched = l._sched || l.from || l.until;
+        return `<div class="item${l.featured ? ' is-featured' : ''}" data-link="${i}">
             <div class="link-grid">
+                <button type="button" class="drag" data-drag aria-label="Drag to reorder" title="Drag to reorder">⋮⋮</button>
                 <input class="emo" data-l="emoji" value="${esc(l.emoji)}" placeholder="🔗" aria-label="Emoji" maxlength="8">
                 <input data-l="title" value="${esc(l.title)}" placeholder="Title" maxlength="60" aria-label="Link title">
                 <input class="url ${ok ? '' : 'bad'}" data-l="url" value="${esc(l.url)}" placeholder="instagram.com/you" maxlength="500" aria-label="Link address" inputmode="url" autocapitalize="off" spellcheck="false">
                 <span style="display:flex;gap:.3rem"><button type="button" class="ib" data-move="-1" aria-label="Move up">↑</button><button type="button" class="ib" data-move="1" aria-label="Move down">↓</button><button type="button" class="ib" data-del aria-label="Delete link">✕</button></span>
             </div>
+            <div class="link-opts">
+                <button type="button" class="tog" data-lt="featured" aria-pressed="${!!l.featured}" title="Make it stand out">★ Featured</button>
+                <button type="button" class="tog" data-lt="style" aria-pressed="${l.style === 'icon'}" title="Show as a round icon under your name">◉ Icon</button>
+                <button type="button" class="tog" data-lt="sched" aria-pressed="${!!sched}" title="Only show between dates">🗓 Schedule</button>
+                ${l.from || l.until ? `<span class="hint" style="margin:0">${l.from ? 'from ' + esc(l.from) : ''}${l.from && l.until ? ' ' : ''}${l.until ? 'until ' + esc(l.until) : ''}</span>` : ''}
+            </div>
+            ${sched ? `<div class="row2 sched"><label class="f"><span>Show from</span><input type="date" data-l="from" value="${esc(l.from || '')}"></label><label class="f"><span>Show until</span><input type="date" data-l="until" value="${esc(l.until || '')}"></label></div>` : ''}
             ${ok ? '' : '<p class="hint err">That isn\'t a web or email address.</p>'}
         </div>`;
     }
+
+    const EMBED_NAMES = { spotify: 'Spotify', youtube: 'YouTube video', soundcloud: 'SoundCloud', applemusic: 'Apple Music', vimeo: 'Vimeo video' };
+    const embedLabel = w => `✓ ${EMBED_NAMES[w.provider] || ''}${w.kind && !/video/.test(w.kind) ? ' ' + w.kind : ''}`;
+    const embedUrl = w => !w.eid ? '' : ({ spotify: `https://open.spotify.com/${w.kind}/${w.eid}`, youtube: `https://youtu.be/${w.eid}`, soundcloud: `https://soundcloud.com/${w.eid}`, applemusic: `https://music.apple.com/${w.eid}`, vimeo: `https://vimeo.com/${w.eid}` })[w.provider] || '';
 
     function widgetRow(w, i) {
         const x = R.WIDGETS[w.type];
@@ -244,10 +279,170 @@
         if (w.type === 'focus' || w.type === 'badges' || w.type === 'sounds') body = '<p class="hint">From your Desk — kept up to date automatically when you use WebDesks.</p>';
         if (w.type === 'fitness') { const f = localFitness(); body = `<p class="hint ${f ? 'ok' : ''}">${f ? `Shares your Strength / Cardio / Focus levels, streak and weekly workout minutes (not meals, weight or sleep). Updated when you save.` : 'Log a workout in <a href="/fitness/">Fitness</a> on this device, then save again to share your levels.'}</p>`; }
         if (w.type === 'note') body = `${field('Title', `<input data-w="title" maxlength="40" value="${esc(w.title || '')}" placeholder="Now / Currently / Favourite things">`)}${field('Text', `<textarea data-w="text" maxlength="600">${esc(w.text || '')}</textarea>`)}`;
-        if (w.type === 'embed') body = `${field('Spotify or YouTube link', `<input data-w="src" value="${esc(w._src || (w.eid ? (w.provider === 'spotify' ? `https://open.spotify.com/${w.kind}/${w.eid}` : `https://youtu.be/${w.eid}`) : ''))}" placeholder="https://open.spotify.com/track/… or https://youtu.be/…" autocapitalize="off" spellcheck="false">`)}<p class="hint ${w.eid ? 'ok' : 'err'}" data-embed-hint>${w.eid ? `✓ ${w.provider === 'spotify' ? 'Spotify ' + w.kind : 'YouTube video'}` : 'Paste a Spotify or YouTube link.'}</p>${field('Title (optional)', `<input data-w="title" maxlength="40" value="${esc(w.title || '')}" placeholder="Profile song">`)}`;
+        if (w.type === 'countdown') {
+            const local = w.date ? (() => { const d = new Date(w.date); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); })() : '';
+            body = `${field('Title', `<input data-w="title" maxlength="40" value="${esc(w.title || '')}" placeholder="New album drops in…">`)}
+                <div class="row2">${field('Date & time (your time zone)', `<input type="datetime-local" data-w="date" value="${esc(local)}">`)}${field('When it ends, show', `<input data-w="text" maxlength="60" value="${esc(w.text || '')}" placeholder="Out now! 🎉">`)}</div>
+                ${w.date ? '' : '<p class="hint err">Pick a date and time.</p>'}`;
+        }
+        if (w.type === 'embed') body = `${field('Link to a song, album, playlist or video', `<input data-w="src" value="${esc(w._src || embedUrl(w))}" placeholder="Spotify, YouTube, SoundCloud, Apple Music or Vimeo link" autocapitalize="off" spellcheck="false">`)}<p class="hint ${w.eid ? 'ok' : 'err'}" data-embed-hint>${w.eid ? embedLabel(w) : 'Paste a Spotify, YouTube, SoundCloud, Apple Music or Vimeo link.'}</p>${field('Title (optional)', `<input data-w="title" maxlength="40" value="${esc(w.title || '')}" placeholder="Profile song">`)}`;
         if (w.type === 'top8') body = `${field('Usernames', `<input data-w="users" value="${esc((w.users || []).join(', '))}" placeholder="sam, priya_k, jordan" autocapitalize="off" spellcheck="false">`, 'Up to 8 WebDesks usernames, separated by commas.')}${field('Title (optional)', `<input data-w="title" maxlength="40" value="${esc(w.title || '')}" placeholder="Top 8">`)}`;
-        return `<div class="item" data-widget="${i}"><div class="item-top"><b>${esc(x.label)}</b><button type="button" class="ib" data-move="-1" aria-label="Move up">↑</button><button type="button" class="ib" data-move="1" aria-label="Move down">↓</button><button type="button" class="ib" data-del aria-label="Remove widget">✕</button></div>${body}</div>`;
+        return `<div class="item" data-widget="${i}"><div class="item-top"><button type="button" class="drag" data-drag aria-label="Drag to reorder" title="Drag to reorder">⋮⋮</button><b>${esc(x.label)}</b><button type="button" class="ib" data-move="-1" aria-label="Move up">↑</button><button type="button" class="ib" data-move="1" aria-label="Move down">↓</button><button type="button" class="ib" data-del aria-label="Remove widget">✕</button></div>${body}</div>`;
     }
+
+
+    // ── Share & QR ─────────────────────────────────────────────
+    const pageUrl = () => `https://webdesks.app/u/${USERNAME.test(st.username) ? st.username : 'you'}`;
+    function qrSvg() {
+        if (typeof window.qrcode !== 'function') return '';
+        const q = window.qrcode(0, 'M'); q.addData(pageUrl()); q.make();
+        return q.createSvgTag({ cellSize: 4, margin: 2, scalable: true });
+    }
+    function downloadQr() {
+        const svg = qrSvg(); if (!svg) return;
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([svg.replace('<svg ', '<svg style="background:#fff" ')], { type: 'image/svg+xml' }));
+        a.download = `webdesks-${st.username}-qr.svg`; document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    }
+
+    // ── Insights (owner-only rows in profile_stats_daily) ──────
+    let ins = { state: 'idle', rows: [] };
+    async function loadInsights(force) {
+        if (!sb || !user || (ins.state === 'loading') || (ins.state === 'ok' && !force)) return;
+        ins = { state: 'loading', rows: [] }; paintInsights();
+        try {
+            const since = new Date(Date.now() - 29 * 864e5).toISOString().slice(0, 10);
+            const { data, error } = await sb.from('profile_stats_daily').select('day, link_id, views, clicks').eq('profile_id', user.id).gte('day', since).limit(2000);
+            if (error) throw error;
+            ins = { state: 'ok', rows: data || [] };
+        } catch (e) {
+            ins = { state: /profile_stats_daily|schema cache|does not exist/i.test(e.message || '') ? 'missing' : 'error', rows: [] };
+        }
+        paintInsights();
+    }
+    function paintInsights() { const el = $('#insights'); if (el) el.innerHTML = insightsHtml(); }
+    function insightsHtml() {
+        if (ins.state === 'idle' || ins.state === 'loading') return '<p class="hint">Loading your numbers…</p>';
+        if (ins.state === 'missing') return '<p class="hint">Insights switch on with the latest WebDesks update — check back soon.</p>';
+        if (ins.state === 'error') return '<p class="hint err">Couldn\'t load insights. <button type="button" class="btn small" data-insights-reload>Try again</button></p>';
+        const days = [...Array(30)].map((_, i) => new Date(Date.now() - (29 - i) * 864e5).toISOString().slice(0, 10));
+        const v = Object.fromEntries(days.map(d => [d, 0])), c = Object.fromEntries(days.map(d => [d, 0]));
+        const per = {};
+        ins.rows.forEach(r => { if (r.link_id === '') { if (r.day in v) v[r.day] += r.views; } else { if (r.day in c) c[r.day] += r.clicks; per[r.link_id] = (per[r.link_id] || 0) + r.clicks; } });
+        const sum = o => Object.values(o).reduce((a, b) => a + b, 0);
+        const views = sum(v), clicks = sum(c), last7 = days.slice(-7).reduce((a, d) => a + v[d], 0);
+        const max = Math.max(1, ...days.map(d => v[d]));
+        const bars = days.map(d => `<i title="${d}: ${v[d]} views, ${c[d]} clicks" style="height:${Math.max(3, Math.round(v[d] / max * 100))}%"></i>`).join('');
+        const names = Object.fromEntries(st.page.links.map(l => [l.id, l.title || l.url]));
+        const top = Object.entries(per).sort((a, b) => b[1] - a[1]).slice(0, 8);
+        const topMax = Math.max(1, ...top.map(t => t[1]));
+        return `<div class="ins-kpis"><div><b>${views.toLocaleString()}</b><span>views</span></div><div><b>${clicks.toLocaleString()}</b><span>link clicks</span></div><div><b>${views ? Math.round(clicks / views * 100) : 0}%</b><span>click rate</span></div><div><b>${last7.toLocaleString()}</b><span>views, 7 days</span></div></div>
+            <div class="ins-bars" role="img" aria-label="Page views per day for the last 30 days">${bars}</div>
+            ${top.length ? `<p class="lbl-sm">Top links</p><div class="ins-links">${top.map(([id, n]) => `<div><span>${esc(names[id] || 'Removed link')}</span><i style="width:${Math.round(n / topMax * 100)}%"></i><b>${n}</b></div>`).join('')}</div>` : '<p class="hint">No link clicks yet — share your page to get started.</p>'}
+            <p class="hint">Counted without cookies or any visitor details. Bots and link previews are left out, so numbers are approximate. <button type="button" class="btn small" data-insights-reload>↻ Refresh</button></p>`;
+    }
+
+    // ── Undo / redo ────────────────────────────────────────────
+    const stateJson = () => JSON.stringify({ username: st.username, is_public: st.is_public, display_name: st.display_name, avatar_emoji: st.avatar_emoji, page: st.page });
+    let past = [], future = [], lastState = '', lastPush = 0;
+    function checkpoint() {
+        const now = Date.now(), cur = stateJson();
+        if (cur === lastState) return;
+        if (lastState && now - lastPush > 700) { past.push(lastState); if (past.length > 60) past.shift(); future = []; lastPush = now; }
+        lastState = cur;
+        paintHistory();
+    }
+    function restore(json) {
+        const x = JSON.parse(json);
+        Object.assign(st, { username: x.username, is_public: x.is_public, display_name: x.display_name, avatar_emoji: x.avatar_emoji, page: x.page });
+        lastState = json; lastPush = 0;
+        renderEditor(); refresh(); updateSaveState(); saveDraft(); paintHistory();
+    }
+    function undo() { if (!past.length) return; future.push(stateJson()); restore(past.pop()); }
+    function redo() { if (!future.length) return; past.push(stateJson()); restore(future.pop()); }
+    function paintHistory() { const u = $('#undo-btn'), r = $('#redo-btn'); if (u) u.disabled = !past.length; if (r) r.disabled = !future.length; }
+
+    // ── Draft autosave (this device only: wdl_ keys never sync) ─
+    const draftKey = () => `wdl_profile_draft:${user.id}`;
+    let draftT;
+    function saveDraft() {
+        clearTimeout(draftT);
+        draftT = setTimeout(() => {
+            try {
+                if (snapshot() === saved) localStorage.removeItem(draftKey());
+                else localStorage.setItem(draftKey(), JSON.stringify({ t: Date.now(), base: saved, state: stateJson() }));
+            } catch (e) {}
+        }, 500);
+    }
+    function dropDraft() { try { localStorage.removeItem(draftKey()); } catch (e) {} }
+    function offerDraft() {
+        let d = null;
+        try { d = JSON.parse(localStorage.getItem(draftKey())); } catch (e) {}
+        if (!d || !d.state || Date.now() - d.t > 30 * 864e5) return;
+        const bar = $('#draft-bar');
+        bar.querySelector('span').textContent = `You have unsaved changes from ${new Date(d.t).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' })}${d.base !== saved ? ' (your page was changed since)' : ''}.`;
+        bar.hidden = false;
+        bar._draft = d;
+    }
+    function restoreDraft() {
+        const d = $('#draft-bar')._draft; $('#draft-bar').hidden = true;
+        if (!d) return;
+        past.push(stateJson());
+        restore(d.state);
+        msg('Restored your unsaved changes — press Save & publish to keep them.');
+    }
+
+    // ── Drag to reorder (mouse, pen and touch) ─────────────────
+    let drag = null;
+    document.addEventListener('pointerdown', e => {
+        const h = e.target.closest('[data-drag]');
+        if (!h || !st) return;
+        const item = h.closest('[data-link], [data-widget]');
+        const list = item.parentElement;
+        e.preventDefault();
+        h.setPointerCapture(e.pointerId);
+        drag = { h, item, list, kind: item.dataset.link !== undefined ? 'link' : 'widget', y: e.clientY, from: [...list.children].indexOf(item) };
+        item.classList.add('dragging');
+    });
+    document.addEventListener('pointermove', e => {
+        if (!drag) return;
+        const { item, list } = drag;
+        item.style.transform = `translateY(${e.clientY - drag.y}px)`;
+        const sibs = [...list.children].filter(x => x !== item);
+        const before = sibs.find(x => { const r = x.getBoundingClientRect(); return e.clientY < r.top + r.height / 2; });
+        const ref = before || null;
+        if (item.nextElementSibling !== ref && !(ref === null && list.lastElementChild === item)) {
+            const r0 = item.getBoundingClientRect().top;
+            list.insertBefore(item, ref);
+            drag.y += item.getBoundingClientRect().top - r0;
+            item.style.transform = `translateY(${e.clientY - drag.y}px)`;
+        }
+    });
+    const endDrag = () => {
+        if (!drag) return;
+        const { item, list, kind } = drag;
+        const order = [...list.children].map(x => +(x.dataset.link ?? x.dataset.widget));
+        drag = null;
+        item.classList.remove('dragging'); item.style.transform = '';
+        const arr = kind === 'link' ? st.page.links : st.page.widgets;
+        const next = order.map(i => arr[i]);
+        if (next.some((x, i) => x !== arr[i])) { arr.splice(0, arr.length, ...next); changed(); }
+        renderEditor();
+    };
+    document.addEventListener('pointerup', endDrag);
+    document.addEventListener('pointercancel', endDrag);
+
+    // ── Keyboard: ⌘/Ctrl+S saves, ⌘/Ctrl+Z undoes (outside text boxes) ─
+    document.addEventListener('keydown', e => {
+        if (!st || !(e.metaKey || e.ctrlKey)) return;
+        const k = e.key.toLowerCase();
+        if (k === 's') { e.preventDefault(); $('#save-btn').click(); return; }
+        const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement && document.activeElement.tagName || '');
+        if (typing) return;
+        if (k === 'z' && !e.shiftKey) { e.preventDefault(); undo(); }
+        else if ((k === 'z' && e.shiftKey) || k === 'y') { e.preventDefault(); redo(); }
+    });
 
     // ── Events ─────────────────────────────────────────────────
     document.addEventListener('input', e => {
@@ -270,7 +465,10 @@
                 Object.assign(w, m || { provider: '', kind: '', eid: '' });
                 const h = el.closest('.item').querySelector('[data-embed-hint]');
                 h.className = 'hint ' + (m ? 'ok' : 'err');
-                h.textContent = m ? `✓ ${m.provider === 'spotify' ? 'Spotify ' + m.kind : 'YouTube video'}` : 'Paste a Spotify or YouTube link (open.spotify.com/… or youtube.com/…).';
+                h.textContent = m ? embedLabel(m) : 'Paste a Spotify, YouTube, SoundCloud, Apple Music or Vimeo link.';
+            } else if (el.dataset.w === 'date') {
+                const d = el.value ? new Date(el.value) : null;
+                w.date = d && !isNaN(d) ? d.toISOString() : '';
             } else if (el.dataset.w === 'users') {
                 w.users = el.value.toLowerCase().split(/[\s,]+/).map(s => s.replace(/^@/, '')).filter(s => USERNAME.test(s)).slice(0, 8);
             } else w[el.dataset.w] = el.value;
@@ -280,6 +478,7 @@
     document.addEventListener('change', e => {
         const el = e.target;
         if (el.dataset.k === 'is_public') { st.is_public = el.checked; changed(); }
+        if (el.dataset.k === 'noindex') { st.page.noindex = el.checked; changed(); }
         if (el.dataset.upload && el.files[0]) upload(el.dataset.upload, el.files[0]).finally(() => { el.value = ''; });
         if (el.dataset.l === 'url' && el.value) { const n = normUrl(el.value); if (n && n !== el.value) { el.value = n; st.page.links[+el.closest('[data-link]').dataset.link].url = n; changed(); } }
     });
@@ -299,6 +498,20 @@
             st.page.widgets.push({ id: type.slice(0, 6) + '-' + uid(), type, users: type === 'top8' ? [] : undefined });
             changed(); renderEditor(); return;
         }
+        if (b.dataset.lt) {
+            const l = st.page.links[+b.closest('[data-link]').dataset.link];
+            if (b.dataset.lt === 'featured') l.featured = !l.featured;
+            if (b.dataset.lt === 'style') l.style = l.style === 'icon' ? 'button' : 'icon';
+            if (b.dataset.lt === 'sched') { if (l._sched || l.from || l.until) { l._sched = false; l.from = ''; l.until = ''; } else l._sched = true; }
+            changed(); renderEditor(); return;
+        }
+        if (b.hasAttribute('data-undo')) return undo();
+        if (b.hasAttribute('data-redo')) return redo();
+        if (b.hasAttribute('data-draft-restore')) return restoreDraft();
+        if (b.hasAttribute('data-draft-discard')) { dropDraft(); $('#draft-bar').hidden = true; return; }
+        if (b.hasAttribute('data-copy-link')) { navigator.clipboard && navigator.clipboard.writeText(pageUrl()).then(() => { b.textContent = 'Copied ✓'; setTimeout(() => { b.textContent = 'Copy link'; }, 1500); }); return; }
+        if (b.hasAttribute('data-qr-download')) return downloadQr();
+        if (b.hasAttribute('data-insights-reload')) return loadInsights(true);
         const item = b.closest('[data-link], [data-widget]');
         if (item && (b.dataset.move || b.hasAttribute('data-del'))) {
             const list = item.dataset.link !== undefined ? st.page.links : st.page.widgets;
@@ -400,6 +613,8 @@
             if (error) throw error;
             st.stats = row.public_stats;
             saved = snapshot();
+            dropDraft();
+            const qr = $('#qr'); if (qr) qr.innerHTML = qrSvg();
             msg(st.is_public ? `Live at webdesks.app/u/${u} 🎉` : 'Saved. Your page is private.', 'ok');
             cleanup(page);
         } catch (e) {
