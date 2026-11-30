@@ -168,6 +168,75 @@ environment variables `SUPABASE_URL` / `SUPABASE_ANON_KEY` override
 
 Test locally exactly as Cloudflare serves it: `npx wrangler pages dev .`
 
+## v0.39: profile pages, part two — the main link in bio
+
+Eight upgrades so a WebDesks page can be someone's only link in bio:
+
+1. **Smoother pages:** staggered entrance animations, tactile link presses
+   and a shimmer on featured links, all CSS. They're off under
+   `prefers-reduced-motion`, or when the member sets *Animations: Off*
+   (`theme.motion`).
+2. **Social icon row:** any link can be shown as a round icon under the
+   name (`style: "icon"`) instead of a button. The glyphs are simple
+   outlines chosen by domain (Instagram, TikTok, YouTube, X, GitHub,
+   LinkedIn, Spotify, Twitch, Facebook, Discord, Threads, Bluesky, shops,
+   tips, Patreon, Substack, Strava, email, web), not brand artwork.
+3. **Featured and scheduled links:** `featured: true` makes a link bigger,
+   with an accent ring and a shimmer. `from` / `until` (UTC days) hide a link
+   outside its dates. The page, the click endpoint and the database all
+   enforce them, and the editor preview shows scheduled links dimmed.
+4. **Private insights:**
+   - Page views are logged by the `/u/<name>` function after the page is
+     sent (people only: bots, link-preview fetchers and prefetches are
+     skipped).
+   - Links point at `/u/<name>/go/<link id>`
+     (`functions/u/[username]/go/[link].js`), which calls
+     `profile_link_target()`: that counts the click and returns the saved
+     URL, only for public pages, existing links and live dates, so it can't
+     be used as an open redirect. The function re-checks the URL before its
+     302.
+   - Counts live in `profile_stats_daily` (one row per day and link, no
+     visitor identifiers, 90 days, readable only by the owner). The
+     editor's *Insights* shows 30-day views, clicks, click rate, a daily
+     chart and the top links.
+   - Tracked links are used only when `get_public_desk()` says
+     `insights: true` (the new migration), so links keep working before it
+     runs.
+5. **Share kit:** a *Share* button on every page (the native share sheet on
+   phones; elsewhere a panel with a QR code, Copy link and Download QR) and
+   a *Share & QR* section in the editor. QR codes come from
+   `vendor/qrcode.js` (qrcode-generator 1.4.4, MIT) and are verified in tests
+   by decoding them.
+6. **More embeds:** SoundCloud (tracks and sets), Apple Music (albums,
+   playlists) and Vimeo, alongside Spotify and YouTube. Each is rebuilt from a
+   validated ID, and the CSP `frame-src` lists exactly these hosts.
+7. **Countdown widget:** for launches, drops or events. The server renders
+   the time left; `u-page.js` ticks it each second, shows the moment in the
+   visitor's time zone and swaps in "When it ends, show" text at zero.
+8. **Smoother editor:**
+   - drag ⋮⋮ to reorder links and widgets (mouse, pen and touch);
+   - undo/redo (buttons and ⌘/Ctrl+Z, ⇧⌘/Ctrl+Z);
+   - automatic drafts in `wdl_profile_draft:<user>` (device only) with a
+     *Restore / Discard* bar after a reload;
+   - ⌘/Ctrl+S saves.
+
+Also: **Hide my page from search engines** (`page.noindex` → `noindex`), and
+`ProfilePage` JSON-LD on every page.
+
+**Security notes:**
+- The server-rendered page now allows `script-src 'self'`: only
+  `u-page.js` and `vendor/qrcode.js`, never inline script. `u-page.js`
+  builds the share panel with `textContent` and reads only the validated
+  username and countdown dates.
+- The JSON-LD is serialized with `<` escaped.
+- The validator (`profile_page_check`, replaced by
+  `20261202120000_profile_pages_v2.sql`) checks the new link options
+  (booleans, a fixed `style` list, real dates), the countdown date, the
+  embed IDs for each provider and `noindex`.
+
+**Setup:** run `supabase/migrations/20261202120000_profile_pages_v2.sql` after
+the v0.38 migration (safe to run twice).
+
 ## v0.38: profile pages — your own link in bio (`/profile`, `/u/<username>`)
 
 Members design their public page like an old-school MySpace profile, built

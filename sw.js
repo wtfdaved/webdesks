@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'webdesks-v38.0';
+const CACHE_VERSION = 'webdesks-v39.0';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -17,6 +17,8 @@ const STATIC_ASSETS = [
   '/brand.css',
   '/profile',
   '/profile-editor.js',
+  '/u-page.js',
+  '/vendor/qrcode.js',
   '/polish.js',
   '/essentials.js',
   '/adhd.js',

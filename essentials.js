@@ -12,7 +12,7 @@
 //  (5. Security & caching headers live in _headers.)
 // ═══════════════════════════════════════════════════════════════
 (() => {
-    const VERSION = '0.38';
+    const VERSION = '0.39';
     const $ = id => document.getElementById(id);
     const esc = s => app.escapeHtml(String(s ?? ''));
     const pad = n => String(n).padStart(2, '0');
@@ -21,6 +21,12 @@
 
     // Newest first. Keep each item short and in plain words.
     const CHANGELOG = [
+        { v: '0.39', title: 'Your page, now your main link in bio', items: [
+            '◉ <b>Social icons</b> under your name, ★ <b>featured</b> links that shine, and 🗓 links that <b>show only between dates</b>.',
+            '📈 <b>Insights</b> — private page views and link clicks for the last 30 days, with no cookies.',
+            '📲 <b>Share & QR</b> on every page, ⏳ a <b>countdown</b> widget, and SoundCloud, Apple Music and Vimeo players.',
+            '🧲 A smoother editor: <b>drag to reorder</b>, undo/redo, automatic drafts and ⌘/Ctrl+S.'
+        ] },
         { v: '0.38', title: 'Your own page, your way', items: [
             '🎨 <b><a href="/profile" style="color:inherit;text-decoration:underline">Design your profile page</a></b> — a link-in-bio page at webdesks.app/u/you with your links, colours, fonts, patterns, header and profile picture.',
             '🧩 <b>Widgets</b> — fitness levels and weekly workouts, Focus Town, badges, a Spotify song or YouTube video, a Top 8 and text boxes.',
