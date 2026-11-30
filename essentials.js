@@ -12,7 +12,7 @@
 //  (5. Security & caching headers live in _headers.)
 // ═══════════════════════════════════════════════════════════════
 (() => {
-    const VERSION = '0.39';
+    const VERSION = '0.40';
     const $ = id => document.getElementById(id);
     const esc = s => app.escapeHtml(String(s ?? ''));
     const pad = n => String(n).padStart(2, '0');
@@ -21,6 +21,12 @@
 
     // Newest first. Keep each item short and in plain words.
     const CHANGELOG = [
+        { v: '0.40', title: 'Fitness, in depth', items: [
+            '🖥️ <b><a href="/fitness/" style="color:inherit;text-decoration:underline">Fitness</a></b> is now a full desktop app: sidebar, wide dashboards and a live “Today” panel.',
+            '📈 New <b>Progress</b> tab: XP history, a 26-week training calendar, lifting records, nutrition and sleep trends, and this week vs last week.',
+            '🏋️ Log <b>sets, reps and weight</b> — personal records, estimated 1-rep max and weekly volume.',
+            '🧭 A <b>coach</b> with what to do next, a weekly plan, macros, goal weight projections and CSV export.'
+        ] },
         { v: '0.39', title: 'Your page, now your main link in bio', items: [
             '◉ <b>Social icons</b> under your name, ★ <b>featured</b> links that shine, and 🗓 links that <b>show only between dates</b>.',
             '📈 <b>Insights</b> — private page views and link clicks for the last 30 days, with no cookies.',
