@@ -168,6 +168,71 @@ environment variables `SUPABASE_URL` / `SUPABASE_ANON_KEY` override
 
 Test locally exactly as Cloudflare serves it: `npx wrangler pages dev .`
 
+## v0.40: Fitness, in depth (`fitness/`)
+
+On desktop Fitness is no longer a phone in a box: from 960px wide it's a full
+app, and phones get the same new depth. Ten enhancements:
+
+1. **Desktop layout:**
+   - 960px and up: a sidebar for the six sections, the dashboard in two
+     columns (stats ×3, routines ×4, challenges ×2), and sheets as centred
+     dialogs.
+   - 1280px and up: also a right rail with *Today* (calorie ring, protein,
+     water, steps, sleep), the weekly plan, the coach and keyboard shortcuts.
+   - Below 960px it's the full-screen phone app (now with six tabs).
+2. **Progress tab:**
+   - XP per track for the last 90 days, replayed with
+     `computeStats(asOf)`, which now ignores workouts and meals after that
+     moment. It's cached per log change and hour.
+   - Level lines and a level-up / level-down timeline.
+   - Lifetime totals.
+3. **Training calendar:** a 26-week heatmap of minutes per day, with active
+   days, current and longest streak, and best weekday.
+4. **Sets, reps and records:**
+   - Log sets during a live workout (Enter adds a set) or type them in the
+     save sheet: `Bench press 8 x 60`, `Squat 3x5x100` (sets × reps ×
+     weight), `Pull-up 10`. Weight is in kg or lb, following the profile.
+   - Stored as `workout.sets` (≤ 60).
+   - Per exercise: best estimated 1-rep max (Epley), heaviest set, set count
+     and a 1RM trend. Weekly volume for 8 weeks.
+   - New records are announced with a 🏆 PR toast.
+5. **Macros and nutrition trends:**
+   - Optional carbs and fat on meals, already filled in for the quick-add
+     foods.
+   - A day macro bar, and a 30-day chart of calories against budget.
+   - 7- and 30-day averages, days on budget, protein-target consistency,
+     and a 7-day macro split.
+6. **Body trend and goal:**
+   - A 7-day moving average drawn over the weigh-ins, and the rate per week
+     from a least-squares fit over 28 days.
+   - A goal weight (profile), with a goal line and a projected date when
+     the trend is heading that way.
+7. **Sleep analysis:**
+   - 30-day average, share of 7h+ nights, 7-day sleep debt, best night,
+     and usual bedtime.
+   - A consistency score (100 minus the bedtime standard deviation in
+     minutes), and how often you trained after good vs short nights.
+8. **Weekly review:**
+   - Last 7 days vs the 7 before: sessions, minutes, burned, average eaten,
+     protein days, sleep, steps and challenges, with coloured deltas.
+   - *Export CSV* of the whole log.
+9. **Weekly plan:** target sessions per track (`profile.plan`, default
+   3 / 2 / 3), counted Monday to Sunday (15+ min sessions, 5+ for Focus),
+   with rings on Home and in the rail.
+10. **Coach:** ranked, rule-based tips, each with a one-tap action, e.g.:
+    - XP decay soon or under way;
+    - a protein meal to halve recovery;
+    - an open window when the plan is behind (it suggests a routine);
+    - short sleep, low protein days, water, calories over budget;
+    - a stalled lift;
+    - the weight trend moving away from the goal.
+
+    Also on desktop: keyboard shortcuts `1`–`6` (tabs), `M` (meal),
+    `W` (workout), `S` (sleep), `+` (water).
+
+All new data lives in the same items/profile JSON, so cloud sync and the
+per-item merge are unchanged, and no migration is needed.
+
 ## v0.39: profile pages, part two — the main link in bio
 
 Eight upgrades so a WebDesks page can be someone's only link in bio:
