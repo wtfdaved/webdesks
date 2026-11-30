@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://fitness.webdesks.app/sitemap.xml

@@ -17,6 +17,7 @@
         'Group Games': ['#ec4899', '#f43f5e'],
     };
     const LINKS = {
+        fitness: { label: 'Fitness', icon: 'dumbbell', href: '/fitness/' },
         feud: { label: 'Survey Says', icon: 'trophy', href: '/family-feud' },
         eightball: { label: 'Magic 8 Ball', icon: 'circle-help', href: '/games/magic-8-ball' },
         games: { label: 'All games', icon: 'party-popper', href: '/games/' },

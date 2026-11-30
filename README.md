@@ -16,6 +16,7 @@ file operation done locally.
 | Work | Scratchpad, Task Manager, Project Board, Whiteboard, Time Zones |
 | Files & media | PDF Merger, Screen Recorder, Media Converter (WebM → MP4, image resize) |
 | Utilities | Calculator, Unit Converter, Colour Picker, **Dev Toolkit**, **Image to Text (OCR)** |
+| **Fitness** (`/fitness/`, fitness.webdesks.app) | Strength / Cardio / Focus levels, workout windows, routines, meals, water, sleep, weight, daily challenges — see v0.36 |
 | **Group Games** (`/games/`) | **Survey Says** — a survey game show: collect answers with one link, then play the board live in a call or on the TV · **Magic 8 Ball** — funny answers in Classic, Cat, Dog, Office and Random themes |
 
 Press <kbd>⌘K</kbd> / <kbd>Ctrl</kbd>+<kbd>K</kbd> anywhere to open the command
@@ -166,6 +167,82 @@ environment variables `SUPABASE_URL` / `SUPABASE_ANON_KEY` override
 `supabase-config.js` for the Public Desk function.
 
 Test locally exactly as Cloudflare serves it: `npx wrangler pages dev .`
+
+## v0.36: WebDesks Fitness (`fitness/` → fitness.webdesks.app)
+
+A real-world fitness tracker that plays like an open-world game's phone
+fitness app: the same loop (train → recover → level up, with food and sleep
+feeding back in), mapped onto actual training science. It's an original
+design, not affiliated with any game publisher.
+
+- **Stats HUD** — **Strength** (max health), **Cardio** (max stamina) and
+  **Focus** (calm & control), each with levels 1–4 shown as four skewed
+  segments (level 2 at 400 XP, 3 at 1,200, 4 at 2,600). XP = minutes ×
+  intensity (Light 1 / Moderate 1.5 / Hard 2) × 2.
+- **Workout windows** — a 15-minute-plus session (5+ for Focus) starts
+  recovery: strength 48h, cardio 20h, focus 12h. Training inside an open window
+  earns full XP; training while recovering earns 35%. A meal with 25 g+ protein
+  after a strength or cardio session halves the wait; a night under 6h
+  stretches it by 25%.
+- **Rest** — log sleep (hours or bed/wake times). 7h+ = *Well rested* (+15%
+  XP that day), under 6h = *Tired* (−20%). Weekly sleep chart and sleep debt.
+- **Decay** — after 7 days without training a track loses 30 XP a day, so
+  levels reflect current fitness. Warnings show 2 days ahead.
+- **Train** — 10 guided routines (push / pull / legs, no-gym full body, 5K,
+  HIIT, punching-bag rounds, zone-2 ride, meditation, mobility) with a live
+  timer and step checklist that survives reloads, 27 activities with MET
+  values, past-workout logging, a 7-day minutes chart and XP history.
+- **Food** — calorie budget from Mifflin-St Jeor × activity (−500 to lose,
+  +300 to gain, or a manual target), exercise calories added back, protein
+  target (1.6 g/kg), 24 quick-add foods plus your recent ones, water glasses.
+- **Tasks** — six automatic daily challenges (train, water, steps, protein,
+  calorie budget, sleep), steps entry and your own once / daily / weekday
+  habit tasks.
+- **Body** — weigh-ins with optional body fat %, 90-day trend chart, 7/30-day
+  change, BMI and lean mass; profile, units (kg/cm or lb/ft) and targets;
+  JSON export/import.
+- **Look** — a neon-sunset phone HUD (Barlow Condensed italics, glowing
+  stat bars, level-up banner). On desktop the app sits in a phone frame over
+  a synthwave horizon; on phones it is full-screen and installable (PWA).
+
+### Accounts and saving
+
+The app uses the normal WebDesks accounts (same Supabase project, same
+email + password). It is local-first (`localStorage` key `wdfit_state`); when
+signed in, the whole log mirrors into one row of `public.fitness_data`
+(`supabase/migrations/20261130120000_fitness.sql`, row-level security: own row
+only). Every item carries a timestamp, so devices merge per item (newest
+wins, deletions as tombstones), with optimistic concurrency on `version`.
+
+- On **webdesks.app/fitness/** it shares the main app's session key
+  (`sb-webdesks-auth`), so anyone signed in to WebDesks is already signed in.
+- On **fitness.webdesks.app** (a different origin) people sign in once with
+  the same WebDesks email and password, or create an account there. Sessions
+  are not handed across origins on purpose: two origins sharing one refresh
+  token would trip Supabase's refresh-token reuse detection and sign both out.
+- Guest entries are kept and added to the account at sign-in. Signing out
+  (here or in WebDesks) saves first, then clears this browser's copy.
+- Until the migration has been run, the app works locally and the account
+  sheet says cloud save isn't switched on yet.
+
+### Setting up fitness.webdesks.app
+
+1. **Database**: run `supabase/migrations/20261130120000_fitness.sql` in the
+   Supabase SQL editor (safe to run twice).
+2. **Cloudflare Pages**: create a second Pages project from this repository
+   with *Framework preset: None*, *Build command: (empty)* and *Build output
+   directory: `fitness`*. Then add the custom domain `fitness.webdesks.app`
+   under the project's *Custom domains* (Cloudflare adds the DNS record when
+   webdesks.app is on Cloudflare). `fitness/_headers`, `robots.txt` and
+   `sitemap.xml` apply there.
+3. **Supabase Auth**: add `https://fitness.webdesks.app` to *Authentication →
+   URL Configuration → Redirect URLs* (needed once email links or social
+   logins are switched on).
+
+The folder is plain static files with relative paths, so the same deploy also
+serves `webdesks.app/fitness/`, which the WebDesks sidebar, dashboard tile,
+⌘K and the phone More sheet link to. `fitness/config.js` repeats the public
+values from `/supabase-config.js`; keep the two in step.
 
 ## v0.35: talk to the 8 Ball, nothing hidden under the dock
 

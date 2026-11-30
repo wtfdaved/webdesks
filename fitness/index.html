@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <script>
+        // Inside webdesks.app the folder must end in "/" so relative files resolve.
+        if (/\/fitness$/.test(location.pathname)) location.replace(location.pathname + '/' + location.search + location.hash);
+    </script>
+    <title>WebDesks Fitness — Level Up Strength, Cardio &amp; Focus | Free Workout, Meal &amp; Habit Tracker</title>
+    <meta name="description" content="A free fitness tracker that plays like a game: level up Strength, Cardio and Focus, train inside workout windows, log meals, protein, water, sleep, weight and daily tasks. Saves to your free WebDesks account.">
+    <meta name="robots" content="index, follow, max-image-preview:large">
+    <link rel="canonical" href="https://fitness.webdesks.app/">
+    <meta name="theme-color" content="#14081f">
+    <meta name="color-scheme" content="dark">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="WebDesks">
+    <meta property="og:url" content="https://fitness.webdesks.app/">
+    <meta property="og:title" content="WebDesks Fitness — level up your real-life stats">
+    <meta property="og:description" content="Strength, Cardio and Focus levels, workout windows, meals, sleep and daily challenges. Free, in your browser.">
+    <meta property="og:image" content="https://webdesks.app/og-image.png">
+    <meta name="twitter:card" content="summary_large_image">
+    <link rel="icon" type="image/svg+xml" href="icon.svg">
+    <link rel="apple-touch-icon" href="icon-192.png">
+    <link rel="manifest" href="manifest.webmanifest">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Fitness">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;1,800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="styles.css">
+    <script type="application/ld+json">
+    {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "WebDesks Fitness",
+        "url": "https://fitness.webdesks.app/",
+        "applicationCategory": "HealthApplication",
+        "operatingSystem": "Any (web browser)",
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+        "description": "A gamified fitness tracker: level up Strength, Cardio and Focus, train inside workout windows, and track meals, protein, water, sleep, weight and daily tasks.",
+        "featureList": ["Strength, Cardio and Focus levels 1–4", "Workout windows and recovery timers", "Guided routines with a live workout timer", "Calorie budget and protein target", "Water, steps and sleep tracking", "Weight and body composition trend", "Daily challenges and habit tasks", "Free account sync across devices"],
+        "isPartOf": { "@type": "WebSite", "name": "WebDesks", "url": "https://webdesks.app/" }
+    }
+    </script>
+</head>
+<body>
+    <div class="scene" aria-hidden="true"><div class="sun"></div><div class="grid"></div></div>
+
+    <aside class="pitch">
+        <p class="kicker">WebDesks · Fitness</p>
+        <h2>Level up your<br><span>real-life stats.</span></h2>
+        <ul>
+            <li><b>💪 Strength · 🫀 Cardio · 🎯 Focus</b> — four levels each, earned by actually training.</li>
+            <li><b>Workout windows</b> — recover, then train inside the window for full XP.</li>
+            <li><b>Fuel &amp; rest</b> — protein speeds recovery, good sleep boosts gains.</li>
+            <li><b>Meals, water, steps, weight &amp; tasks</b> in one place.</li>
+        </ul>
+        <p class="small">Free. Saves to your <a href="https://webdesks.app" target="_blank" rel="noopener">WebDesks</a> account. Works on your phone — add it to your Home Screen.</p>
+    </aside>
+
+    <div class="phone" id="phone">
+        <div class="statusbar" aria-hidden="true">
+            <span id="sb-time">9:41</span>
+            <span class="sb-right"><svg viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5" width="3" height="7" rx="1"/><rect x="10" y="2" width="3" height="10" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg><svg viewBox="0 0 26 12"><rect x=".5" y=".5" width="22" height="11" rx="3" fill="none" stroke="currentColor"/><rect x="2" y="2" width="16" height="8" rx="2"/><rect x="23.5" y="4" width="2" height="4" rx="1"/></svg></span>
+        </div>
+        <header class="appbar">
+            <a class="brand" href="./" aria-label="WebDesks Fitness home"><span class="logo">FIT</span><span class="brand-txt">Fitness<small>by WebDesks</small></span></a>
+            <button id="avatar" class="avatar" data-act="account" aria-label="Sign in to save progress"></button>
+        </header>
+        <main id="view" class="view" tabindex="-1">
+            <noscript><p class="note" style="padding:2rem">WebDesks Fitness needs JavaScript to run.</p></noscript>
+        </main>
+        <nav id="tabs" class="tabbar" aria-label="Sections"></nav>
+        <div id="sheet" class="sheet" hidden></div>
+        <div id="levelup" class="levelup" hidden aria-live="assertive"></div>
+        <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+    </div>
+
+    <script src="config.js"></script>
+    <script src="cloud.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>

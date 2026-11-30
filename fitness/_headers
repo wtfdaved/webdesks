@@ -1,0 +1,16 @@
+# Used only by the fitness.webdesks.app Cloudflare Pages project (root
+# directory: fitness). On webdesks.app the site-wide /_headers applies.
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Strict-Transport-Security: max-age=31536000
+  X-Frame-Options: DENY
+  Content-Security-Policy: frame-ancestors 'none'
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+
+/config.js
+  Cache-Control: no-cache
+/sw.js
+  Cache-Control: no-cache
+/icon-*
+  Cache-Control: public, max-age=2592000

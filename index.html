@@ -1570,6 +1570,11 @@
                 <span class="hidden lg:block ml-3 font-medium text-sm">Bills</span>
             </a>
 
+            <a href="/fitness/" class="nav-btn flex-shrink-0 w-12 md:w-full flex items-center justify-center md:justify-start p-3 rounded-xl transition-all hover:bg-white/40 dark:hover:bg-slate-800/50 group" data-link="fitness" title="Fitness — level up Strength, Cardio and Focus; track workouts, meals, sleep and weight">
+                <i data-lucide="dumbbell" class="w-5 h-5 transition-transform group-hover:scale-110"></i>
+                <span class="hidden lg:block ml-3 font-medium text-sm">Fitness</span>
+            </a>
+
             <div class="hidden lg:block text-[10px] font-bold text-slate-400 uppercase px-3 py-2 mt-4 tracking-widest">Workspace</div>
             
             <a href="/" onclick="return app.navLink(event, 'dashboard')" class="nav-btn active flex-shrink-0 w-12 md:w-full flex items-center justify-center md:justify-start p-3 rounded-xl transition-all hover:bg-white/40 dark:hover:bg-slate-800/50 group" data-tab="dashboard">
@@ -1808,6 +1813,10 @@
                         <a href="/tools/pomodoro-timer" onclick="return app.navLink(event, 'timer')" class="app-tile group">
                             <span class="app-icon bg-gradient-to-br from-indigo-500 to-purple-600"><i data-lucide="hourglass" class="w-5 h-5 text-white"></i></span>
                             <span class="min-w-0"><span class="app-title">Focus timer</span><span class="app-sub">Pomodoro & Focus Town</span></span>
+                        </a>
+                        <a href="/fitness/" class="app-tile group">
+                            <span class="app-icon bg-gradient-to-br from-pink-500 to-orange-400"><i data-lucide="dumbbell" class="w-5 h-5 text-white"></i></span>
+                            <span class="min-w-0"><span class="app-title">Fitness <span class="new-badge">New</span></span><span class="app-sub">Level up workouts, meals &amp; sleep</span></span>
                         </a>
                         <a href="/games/magic-8-ball" class="app-tile group">
                             <span class="app-icon bg-gradient-to-br from-fuchsia-500 to-violet-700"><span class="text-white text-lg leading-none" aria-hidden="true">🎱</span></span>
@@ -3173,6 +3182,7 @@
                 { id: 'board', label: 'Project Board', icon: 'columns', keywords: 'kanban agile trello' },
                 { id: 'whiteboard', label: 'Whiteboard', icon: 'pencil', keywords: 'draw sketch paint' },
                 { id: 'feud', label: 'Survey Says', icon: 'trophy', link: '/family-feud', keywords: 'survey says party game survey voting team game streaming group game family feud teams zoom tv' },
+                { id: 'fitness', label: 'Fitness', icon: 'dumbbell', link: '/fitness/', keywords: 'fitness workout gym exercise strength cardio stamina focus meals calories protein diet water sleep weight steps health tracker' },
                 { id: 'eightball', label: 'Magic 8 Ball', icon: 'circle-help', link: '/games/magic-8-ball', keywords: 'magic 8 ball eight ball fortune ask question yes no decide cat dog funny answer' },
                 { id: 'games', label: 'Group Games', icon: 'party-popper', link: '/games/', keywords: 'group games party games play with friends game night team building icebreaker' },
                 { id: 'clock', label: 'Desk Clock', icon: 'clock', keywords: 'time alarm watch' },
