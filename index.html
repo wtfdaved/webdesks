@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="wd-app">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
@@ -21,8 +21,8 @@
     <meta name="keywords" content="online daily planner, calendar planner month week day, adhd chore chart, adhd task organizer, bill tracker, notion alternative free, mood tracker, free online ocr, image to text online free, json formatter online, base64 encode decode online, sha256 hash generator, jwt decoder online, uuid generator online, qr code generator free, password generator, regex tester online, unix timestamp converter, text diff online, online alarm clock, pomodoro timer online, free stopwatch online, PDF merger online free, screen recorder no install, convert webm to mp4 free no upload, webm to mp4 browser, bulk image resizer online free, image compressor online, multi channel audio mixer online, lofi music online, ambient noise mixer, markdown editor online, code scratchpad browser, online whiteboard free, kanban board browser, unit converter online, hex color picker, white noise generator online, breathing exercises online, online calculator, world clock time zones, task manager browser, online notepad, focus timer, browser productivity suite, webdesks">
     <meta name="author" content="WebDesks">
     <meta name="application-name" content="WebDesks">
-    <meta name="generator" content="WebDesks v0.35.0">
-    <meta name="theme-color" content="#4f46e5">
+    <meta name="generator" content="WebDesks v0.37.0">
+    <meta name="theme-color" content="#1b0a2e">
     <meta name="robots" content="index, follow">
     <link rel="canonical" href="https://webdesks.app/">
 
@@ -1482,6 +1482,7 @@
         .wd-sheet .wd-perks div { text-align: center; font-size: .75rem; font-weight: 700; color: var(--muted); padding: .6rem .3rem; border-radius: .9rem; background: var(--bg); }
         .wd-sheet .wd-perks div span { display: block; font-size: 1.3rem; margin-bottom: .2rem; }
     </style>
+    <link rel="stylesheet" href="/brand.css">
 </head>
 <body class="text-slate-800 dark:text-slate-100 flex flex-col overflow-hidden selection:bg-indigo-500 selection:text-white">
     <a href="#main-content" class="skip-link" onclick="setTimeout(() => { const t = document.querySelector('.tab-content.active'); if (t) { t.setAttribute('tabindex', '-1'); t.focus(); } })">Skip to content</a>
@@ -1498,7 +1499,7 @@
             </div>
             <div class="hidden sm:block">
                 <span class="font-black text-base tracking-tight" id="brand-name">WebDesks</span>
-                <span class="text-[10px] font-bold text-indigo-500 uppercase tracking-widest ml-2">v0.35.0</span>
+                <span class="text-[10px] font-bold text-indigo-500 uppercase tracking-widest ml-2">v0.37.0</span>
             </div>
             <a href="/games/" class="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-lg hover:bg-indigo-500/10 transition-colors hover:text-indigo-600 dark:hover:text-indigo-400 text-sm font-medium ml-6">
                 <i data-lucide="party-popper" class="w-4 h-4"></i>
@@ -1879,6 +1880,7 @@
                         </div>
 
                         <!-- Magic 8 Ball (games/magic-8-ball.js) -->
+                        <div class="widget lg:col-span-2" id="w-fitness"></div>
                         <div class="widget lg:col-span-2" id="w-8ball"></div>
 
                         <!-- Alarm -->
@@ -6913,6 +6915,7 @@
     <!-- Dashboard tabs (Today / Focus / Life / Tools), weekly focus, quick capture -->
     <script src="/games/magic-8-ball.js"></script>
     <script src="/home.js"></script>
+    <script src="/hub.js"></script>
     <!-- Update bar, offline pill, daily focus goal, jump back in, share links -->
     <script src="/polish.js"></script>
     <!-- Next up, app badge, what's new, Desk backup & restore -->

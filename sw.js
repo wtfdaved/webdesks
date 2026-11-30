@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'webdesks-v36.0';
+const CACHE_VERSION = 'webdesks-v37.0';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -13,6 +13,8 @@ const STATIC_ASSETS = [
   '/tool-routes.js',
   '/growth.js',
   '/home.js',
+  '/hub.js',
+  '/brand.css',
   '/polish.js',
   '/essentials.js',
   '/adhd.js',
