@@ -75,6 +75,9 @@ a { color: var(--gold); }
 .logo { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 11px; background: var(--sunset); font: italic 800 17px var(--display); letter-spacing: .02em; color: #1b0a26; box-shadow: 0 6px 18px -6px var(--pink); }
 .brand-txt { font: italic 800 24px/0.9 var(--display); text-transform: uppercase; letter-spacing: .02em; }
 .brand-txt small { display: block; font: 600 10px Inter, sans-serif; letter-spacing: .16em; color: var(--muted); font-style: normal; margin-top: 3px; }
+.desk-link { margin-left: auto; margin-right: 8px; display: inline-flex; align-items: center; gap: 6px; height: 38px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); color: var(--muted); text-decoration: none; font: 700 13px var(--display); letter-spacing: .12em; text-transform: uppercase; }
+.desk-link:hover { color: var(--text); }
+.desk-link svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; }
 .avatar { position: relative; min-width: 38px; height: 38px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel2); display: grid; place-items: center; padding: 0 12px; font-weight: 700; }
 .avatar .signin { font: 700 14px var(--display); letter-spacing: .1em; text-transform: uppercase; }
 .avatar.big { width: 54px; height: 54px; font-size: 26px; padding: 0; }

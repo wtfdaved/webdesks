@@ -12,7 +12,7 @@
 //  (5. Security & caching headers live in _headers.)
 // ═══════════════════════════════════════════════════════════════
 (() => {
-    const VERSION = '0.33';
+    const VERSION = '0.37';
     const $ = id => document.getElementById(id);
     const esc = s => app.escapeHtml(String(s ?? ''));
     const pad = n => String(n).padStart(2, '0');
@@ -21,6 +21,15 @@
 
     // Newest first. Keep each item short and in plain words.
     const CHANGELOG = [
+        { v: '0.37', title: 'A fresh new look + your daily hub', items: [
+            '🌅 <b>New look</b> — sunset colours, bold headlines and a deep purple night mode across every page.',
+            '🎯 <b>On your radar</b> — your home screen now shows only what needs you: up next, tasks due (tick them right there), bills this week and fitness.',
+            '🏋️ <b>Fitness widget</b> — your Strength, Cardio and Focus levels on the Life tab.'
+        ] },
+        { v: '0.36', title: 'New: WebDesks Fitness', items: [
+            '💪 <b><a href="/fitness/" style="color:inherit;text-decoration:underline">Fitness</a></b> — level up Strength, Cardio and Focus by actually training, inside workout windows.',
+            '🍽 Meals, protein, water, steps, sleep, weight and daily challenges — saved to your account.'
+        ] },
         { v: '0.33', title: 'Built for ADHD brains', items: [
             '🎡 <b>Pick 1 for me</b> — hides the list, picks one thing for your energy and starts a 5-minute starter.',
             '⏳ <b>What fits?</b> — free minutes before your next meeting, one task that fits and a transition alarm.',

@@ -684,7 +684,25 @@
         v.scrollTop = same ? y : 0;
         $('#tabs').innerHTML = TABS.map(([id, label, path]) => `<button data-act="tab" data-tab="${id}" ${ui.tab === id ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${path}</svg><span>${label}</span>${id === 'train' && session ? '<i class="badge"></i>' : ''}</button>`).join('');
         renderAvatar();
+        writeSummary();
         document.title = `${{ home: 'Fitness', train: 'Train', food: 'Food', tasks: 'Tasks', body: 'Body' }[ui.tab]} · WebDesks Fitness`;
+    }
+    // A small summary for the WebDesks dashboard (hub.js reads `wdfit_summary`).
+    function writeSummary() {
+        try {
+            const st = computeStats(), t = today(), n = dayNutrition(t);
+            const weekAgo = addDays(t, -6);
+            const sum = {
+                t: Date.now(),
+                tracks: Object.fromEntries(Object.entries(st.tracks).map(([k, s]) => [k, { level: s.level, progress: +s.progress.toFixed(3), open: s.open, xp: s.xp }])),
+                openTracks: Object.entries(st.tracks).filter(([, s]) => s.open).map(([k]) => TRACKS[k].name),
+                streak: activeStreak(),
+                week: all('workout').filter(w => w.day >= weekAgo).length,
+                today: { eaten: n.eaten, budget: n.budget, protein: n.protein }
+            };
+            if (!all().length) { localStorage.removeItem('wdfit_summary'); return; }
+            localStorage.setItem('wdfit_summary', JSON.stringify(sum));
+        } catch (e) {}
     }
     function renderAvatar() {
         const b = $('#avatar');
@@ -800,7 +818,7 @@
         get: () => S,
         setOwner: id => { S.owner = id; persist(); },
         replace: data => { S.profile = data.profile; S.items = data.items; persist(); if ($('#sheet').hidden) render(); else renderAvatar(); },
-        wipe: () => { S = blank(); session = null; saveSession(); persist(); render(); },
+        wipe: () => { S = blank(); session = null; saveSession(); persist(); try { localStorage.removeItem('wdfit_summary'); } catch (e) {} render(); },
         onStatus: () => renderAvatar(),
         toast
     });

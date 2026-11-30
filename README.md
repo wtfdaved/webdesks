@@ -168,6 +168,46 @@ environment variables `SUPABASE_URL` / `SUPABASE_ANON_KEY` override
 
 Test locally exactly as Cloudflare serves it: `npx wrangler pages dev .`
 
+## v0.37: the Sunset look + a daily hub (`brand.css`, `hub.js`)
+
+**One look everywhere.** `brand.css` is loaded last on every page (app, login,
+blog, Group Games, legal pages, 404) and brings the whole site in line with
+WebDesks Fitness: neon-sunset accents (pink → orange → gold), a deep-purple
+night mode, Barlow Condensed italic display headings and HUD-style labels. It
+re-points the design tokens (`html:root` / `html.dark` out-rank the older
+`:root` / `.dark` blocks) and remaps the indigo/violet utility classes the
+pages already use (`:root .bg-indigo-600` out-ranks Tailwind's runtime
+`.bg-indigo-600`), so no tool had to be rewritten. Pages that follow the OS
+theme without a `.dark` class carry `class="auto-dark"`; the app shell is
+`<html class="wd-app">` (content-page heading rules skip it). The icon set
+(`icon.svg` and every PNG size) is redrawn in the sunset gradient.
+
+**The home screen as a daily check-in (`hub.js`).**
+
+- **Signed out:** the hero becomes a sign-up pitch ("Run your whole life
+  from one tab", Create my free Desk / Sign in). Below it, a **sandbox**: a
+  sample Desk you can click around (tick tasks, log a run and level up, pay a
+  bill, start a focus block). Nothing in it is saved, and after the first
+  action a nudge appears ("Make it yours…"). Under it, "Or start for real":
+  every real tool still works, saved in the browser. The old guest strip is
+  retired.
+- **Signed in:** the hero keeps the greeting, today's focus, the "Next" chip and
+  the buttons (the count chips moved into the brief). **On your radar** sits
+  right under it: a done-today ring and one line ("3 tasks to go · 2 bills
+  this week" or "Nothing urgent"), then four cards: *Up next* (same pick as
+  the Next chip, then tomorrow), *Tasks due* (tick them right there),
+  *Bills · 7 days* (total, mark paid) and *Fitness*. Calm "Clear" / "Free" /
+  "$0 due" states instead of empty boxes.
+- Guest vs member is decided from the saved session before Supabase answers
+  (`sb-webdesks-auth`), so members never see the pitch flash.
+
+**Fitness is easy to find:** a one-time "NEW Fitness" chip in the hero
+(`wd_seen_fitness`), the Fitness card in the brief, a **Fitness widget** on
+the Life tab (levels, open windows, streak, calories), the sidebar entry and
+dashboard tile, and What's new (v0.36 / v0.37). The fitness app writes a small
+summary to `wdfit_summary` (device only, not Desk-synced) for these, and has a
+"Desk" button back to the dashboard.
+
 ## v0.36: WebDesks Fitness (`/fitness/`)
 
 A real-world fitness tracker that plays like an open-world game's phone
