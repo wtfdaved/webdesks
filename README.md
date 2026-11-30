@@ -168,6 +168,83 @@ environment variables `SUPABASE_URL` / `SUPABASE_ANON_KEY` override
 
 Test locally exactly as Cloudflare serves it: `npx wrangler pages dev .`
 
+## v0.38: profile pages — your own link in bio (`/profile`, `/u/<username>`)
+
+Members design their public page like an old-school MySpace profile, built
+as a link-in-bio page:
+
+- **Editor at `/profile`** (`profile.html`, `profile-editor.js`; reached from
+  the account menu → *Design*, the Public Desk dialog and ⌘K → *Design my
+  profile page*). Controls on the left, a live phone preview on the right
+  (Edit / Preview tabs on phones). Sections:
+  - *Basics*: name, link (`webdesks.app/u/…`), public on/off, tagline, bio,
+    pronouns, location, mood with an emoji.
+  - *Picture & header*: upload a photo or GIF, or pick an emoji. Picture
+    shape (circle, rounded, square, hexagon, star, blob) and frame (ring,
+    glow, polaroid, double). Header: sunset, gradient, solid, your own image
+    or none, in three heights.
+  - *Theme*: presets (Sunset, 2006, Y2K Glitter, Midnight, Matcha, Terminal,
+    Ocean, Paper, Bubblegum), five colour pickers, 8 fonts, 9 background
+    patterns, 6 link-button styles, 4 box styles (incl. retro 2006 boxes) and
+    alignment.
+  - *Links*: up to 24, with an optional emoji. The icon comes from the site,
+    and each button shows its domain.
+  - *Widgets* (up to 12, any order): links, about me, **fitness** (levels,
+    streak, 8 weeks of workout minutes), Focus Town, badges, favourite sounds,
+    **song or video** (Spotify / YouTube), **Top 8** and text boxes.
+- **Rendering** (`public-desk-render.js`, shared by the Pages Function, the
+  `u.html` fallback and the editor preview). Pages saved before v0.38 keep
+  the classic Public Desk layout.
+
+### Safety
+
+- **No free-form HTML or CSS.** Every design choice is a colour (`#rrggbb`)
+  or a value from a fixed list. Text is escaped everywhere.
+- **The database validates every save** (`profile_page_check()` trigger in
+  `20261201120000_profile_pages.sql`; the browser writes the row directly, so
+  this is the line that matters):
+  - colours, fonts and options must come from the lists;
+  - links must be `http(s)://` (no user:password) or `mailto:`;
+  - images must be files in the member's own storage folder;
+  - embeds must be a Spotify or YouTube ID;
+  - Top 8 entries must be usernames;
+  - lengths and counts are capped, and a page is at most 32 KB.
+
+  `public-desk-render.js` re-checks all of it when it renders.
+- **Uploads** go to the `profile-media` bucket:
+  - public read, 2 MB, JPEG / PNG / WebP / GIF only (no SVG);
+  - storage policies allow writing, replacing and deleting only in your
+    own `<user id>/` folder;
+  - the editor checks the file's real type from its bytes, then resizes and
+    re-encodes photos (512² picture, 1500×500 header), which strips EXIF
+    data such as GPS location; GIFs of 2 MB or less upload unchanged so they
+    stay animated;
+  - images the page no longer uses are deleted on save, and all of a
+    member's uploads are removed when they delete their account.
+- **Content-Security-Policy:**
+  - the server-rendered `/u/<name>` page runs no script at all
+    (`script-src 'none'`);
+  - images load only from the site and Supabase; only Spotify and
+    YouTube (no-cookie) can be framed; no forms, no `<base>`, and the page
+    can't be framed itself;
+  - `_headers` gives `/u` (static fallback) and `/profile` matching
+    policies;
+  - the editor's preview is a sandboxed `srcdoc` iframe with scripts off.
+- **Links** open with `rel="noopener noreferrer nofollow ugc"` and show
+  their domain. Embeds are rebuilt from the ID in sandboxed iframes.
+- **Reporting:** every page has *Report this page* →
+  `/contact?topic=report&u=<name>` (new "Report a profile page" subject).
+- **Fitness privacy:** only levels, streak, workouts this week and 8 weeks of
+  minutes are published, and only while the Fitness widget is on the page
+  (the editor and `growth.js` both follow that rule). Meals, weight and sleep
+  are never shared.
+
+**Setup:** run `supabase/migrations/20261201120000_profile_pages.sql` in the
+Supabase SQL editor (safe to run twice). It adds `profiles.page`, the
+validation trigger, the updated `get_public_desk()`, and the
+`profile-media` bucket with its policies. If the Supabase project URL changes,
+update the host in the `/u` and `/profile` CSP lines in `_headers`.
+
 ## v0.37: the Sunset look + a daily hub (`brand.css`, `hub.js`)
 
 **One look everywhere.** `brand.css` is loaded last on every page (app, login,

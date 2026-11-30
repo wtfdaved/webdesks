@@ -131,15 +131,31 @@
                 pomodoros: this.timerSessions || 0,
                 focusStreak: parseInt(localStorage.getItem('wd_ft_streak') || '0', 10) || 0,
                 favoriteMix: favorite,
-                desk: this.deskPreset && this.deskPreset !== 'all' ? this.deskPreset : null
+                desk: this.deskPreset && this.deskPreset !== 'all' ? this.deskPreset : null,
+                // Fitness levels/streak/weekly minutes, only while the page shows the Fitness widget.
+                fitness: this._shareFitness() ? this._fitnessPublic() : undefined
             };
+        },
+
+        _shareFitness() {
+            const w = this._public && this._public.page && this._public.page.widgets;
+            return Array.isArray(w) && w.some(x => x && x.type === 'fitness');
+        },
+        _fitnessPublic() {
+            const f = readLocal('wdfit_summary', null);
+            if (!f || !f.tracks) return undefined;
+            const tracks = {};
+            ['strength', 'cardio', 'focus'].forEach(k => { const t = f.tracks[k] || {}; tracks[k] = { level: Math.min(4, Math.max(1, +t.level || 1)), progress: Math.min(1, Math.max(0, +t.progress || 0)) }; });
+            return { tracks, streak: +f.streak || 0, week: +f.week || 0, weeks: Array.isArray(f.weeks) ? f.weeks.slice(-8).map(n => Math.max(0, Math.round(+n || 0))) : [], t: +f.t || Date.now() };
         },
 
         async _loadPublic() {
             if (!this.account || this._public) return this._public;
             try {
                 const sb = await this._supabase();
-                const { data, error } = await sb.from('profiles').select('username, is_public, public_updated_at').eq('id', this.account.id).maybeSingle();
+                let { data, error } = await sb.from('profiles').select('username, is_public, public_updated_at, page').eq('id', this.account.id).maybeSingle();
+                // Before the profile_pages migration there is no `page` column: ask without it.
+                if (error && /page/.test(error.message || '')) ({ data, error } = await sb.from('profiles').select('username, is_public, public_updated_at').eq('id', this.account.id).maybeSingle());
                 if (error) throw error;
                 this._public = data || { username: null, is_public: false };
             } catch (e) {
@@ -217,7 +233,8 @@
                     <button id="pd-save" class="${this._btnCls}">Save</button>
                     <button id="pd-copy" class="${this._ghostBtnCls}" ${p.is_public && p.username ? '' : 'hidden'}>Copy link</button>
                     <a id="pd-open" class="${this._ghostBtnCls}" target="_blank" rel="noopener" href="${p.username ? link(p.username) : '#'}" ${p.is_public && p.username ? '' : 'hidden'}>Open</a>
-                </div>`, wrap => {
+                </div>
+                <a href="/profile" class="pd-design"><span>🎨</span><span><b>Design my page</b><small>Links, colours, header, profile picture, music, fitness stats — make it yours.</small></span><span aria-hidden="true">→</span></a>`, wrap => {
                 const input = wrap.querySelector('#pd-user'), msg = wrap.querySelector('#pd-msg');
                 const on = wrap.querySelector('#pd-on');
                 const copy = wrap.querySelector('#pd-copy'), openBtn = wrap.querySelector('#pd-open');
@@ -287,7 +304,8 @@
 
         _paletteItems() {
             return orig.paletteItems.call(this).concat([
-                { id: 'act-public-desk', label: 'Share my Desk (public link)', icon: 'share-2', keywords: 'public desk profile share link username focus town badges', sub: 'Action', run: () => this.openPublicDesk() }
+                { id: 'act-public-desk', label: 'Share my Desk (public link)', icon: 'share-2', keywords: 'public desk profile share link username focus town badges', sub: 'Action', run: () => this.openPublicDesk() },
+                { id: 'act-design-page', label: 'Design my profile page', icon: 'palette', keywords: 'profile page link in bio links myspace customize theme header avatar picture bio', sub: 'Action', run: () => { location.href = '/profile'; } }
             ]);
         },
 

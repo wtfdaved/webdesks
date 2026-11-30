@@ -151,6 +151,7 @@
                         <option value="feature">Feature Request</option>
                         <option value="privacy">Privacy / Data Request</option>
                         <option value="advertising">Advertising Inquiry</option>
+                        <option value="report">Report a profile page</option>
                         <option value="general">General Question</option>
                         <option value="other">Other</option>
                     </select>
@@ -249,6 +250,10 @@
             var topic = new URLSearchParams(location.search).get('topic');
             var sel = document.getElementById('subject');
             if (topic && sel && sel.querySelector('option[value="' + topic.replace(/[^a-z]/g, '') + '"]')) sel.value = topic;
+            // ?topic=report&u=<username> (the "Report this page" link on profile pages).
+            var who = (new URLSearchParams(location.search).get('u') || '').toLowerCase();
+            var msg = document.getElementById('message');
+            if (topic === 'report' && msg && /^[a-z0-9_]{3,24}$/.test(who)) msg.value = 'Page: https://webdesks.app/u/' + who + '\nWhat\'s wrong with it: ';
         })();
         function handleFormSubmit(e) {
             e.preventDefault();

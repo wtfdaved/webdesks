@@ -273,3 +273,11 @@ html:not(.wd-app) #auth-title { font-size: 2.1rem; }
     .brief-title { font-size: 1.5rem; }
     .brief-head { gap: .7rem; }
 }
+
+/* Public Desk modal → profile page editor link (growth.js) */
+.pd-design { display: flex; align-items: center; gap: .8rem; margin-top: 1rem; padding: .85rem 1rem; border-radius: 1rem; background: var(--sunset-soft); border: 1px solid color-mix(in srgb, var(--pink) 35%, transparent); color: var(--text); text-decoration: none; }
+.pd-design:hover { border-color: var(--pink); }
+.pd-design > span:first-child { font-size: 1.5rem; }
+.pd-design b { display: block; font: italic 800 1.1rem var(--display); text-transform: uppercase; letter-spacing: .03em; }
+.pd-design small { display: block; color: var(--muted); font-size: .8rem; }
+.pd-design > span:last-child { margin-left: auto; color: var(--accent); font-weight: 800; }
