@@ -698,6 +698,8 @@
                 openTracks: Object.entries(st.tracks).filter(([, s]) => s.open).map(([k]) => TRACKS[k].name),
                 streak: activeStreak(),
                 week: all('workout').filter(w => w.day >= weekAgo).length,
+                // Workout minutes per week, oldest first (last 8 weeks) — for the profile page widget.
+                weeks: Array.from({ length: 8 }, (_, i) => { const hi = addDays(t, -7 * (7 - i)), lo = addDays(hi, -6); return Math.round(sum(all('workout').filter(w => w.day >= lo && w.day <= hi), w => w.minutes)); }),
                 today: { eaten: n.eaten, budget: n.budget, protein: n.protein }
             };
             if (!all().length) { localStorage.removeItem('wdfit_summary'); return; }

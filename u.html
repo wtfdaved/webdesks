@@ -18,20 +18,17 @@
 <script src="/supabase-config.js"></script>
 <script src="/desk-badges.js"></script>
 <script src="/public-desk-render.js"></script>
-<script>document.write('<style>' + WD_PUBLIC_DESK.STYLES + '</style>');</script>
-    <link rel="stylesheet" href="/brand.css">
+<script>(function(){var st=document.createElement('style');st.textContent=WD_PUBLIC_DESK.STYLES;document.head.appendChild(st);})();</script>
 </head>
 <body>
-<main>
-  <div class="top"><a href="/">🗂️ WebDesks</a><a href="/login?mode=signup&amp;ref=public-desk">Get yours free</a></div>
-  <div id="pd-root" class="loading">Loading Desk…</div>
-</main>
+<div class="pp-top"><a href="/">🗂️ WebDesks</a><a href="/login?mode=signup&amp;ref=public-desk">Make your own page</a></div>
+<div id="pd-root" class="loading">Loading…</div>
 <script>
   (function () {
     var m = location.pathname.match(/^\/u\/([^/?#]+)/);
     var name = m ? decodeURIComponent(m[1]).toLowerCase().replace(/^@/, '') : (new URLSearchParams(location.search).get('u') || '').toLowerCase();
     var root = document.getElementById('pd-root');
-    if (!/^[a-z0-9_]{3,24}$/.test(name)) { var nf = WD_PUBLIC_DESK.notFound(); document.title = nf.title; root.className = ''; root.innerHTML = nf.body; return; }
+    if (!/^[a-z0-9_]{3,24}$/.test(name)) { WD_PUBLIC_DESK.apply(WD_PUBLIC_DESK.notFound(), root); return; }
     root.className = '';
     WD_PUBLIC_DESK.loadInBrowser(name, root);
   })();

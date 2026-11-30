@@ -12,7 +12,7 @@
 //  (5. Security & caching headers live in _headers.)
 // ═══════════════════════════════════════════════════════════════
 (() => {
-    const VERSION = '0.37';
+    const VERSION = '0.38';
     const $ = id => document.getElementById(id);
     const esc = s => app.escapeHtml(String(s ?? ''));
     const pad = n => String(n).padStart(2, '0');
@@ -21,6 +21,11 @@
 
     // Newest first. Keep each item short and in plain words.
     const CHANGELOG = [
+        { v: '0.38', title: 'Your own page, your way', items: [
+            '🎨 <b><a href="/profile" style="color:inherit;text-decoration:underline">Design your profile page</a></b> — a link-in-bio page at webdesks.app/u/you with your links, colours, fonts, patterns, header and profile picture.',
+            '🧩 <b>Widgets</b> — fitness levels and weekly workouts, Focus Town, badges, a Spotify song or YouTube video, a Top 8 and text boxes.',
+            '🖼️ Upload a photo or GIF for your picture and header. Themes from <b>Sunset</b> to <b>2006</b>, <b>Y2K Glitter</b> and <b>Terminal</b>.'
+        ] },
         { v: '0.37', title: 'A fresh new look + your daily hub', items: [
             '🌅 <b>New look</b> — sunset colours, bold headlines and a deep purple night mode across every page.',
             '🎯 <b>On your radar</b> — your home screen now shows only what needs you: up next, tasks due (tick them right there), bills this week and fitness.',

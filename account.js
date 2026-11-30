@@ -482,10 +482,10 @@
                 <div class="glass rounded-2xl p-4 mb-4">
                     <div class="flex items-center justify-between gap-3">
                         <div>
-                            <div class="font-bold text-sm">🌐 Public Desk</div>
-                            <div class="text-xs text-slate-500">Share your Focus Town, streaks and favourite sounds</div>
+                            <div class="font-bold text-sm">🌐 Your profile page</div>
+                            <div class="text-xs text-slate-500">Links, colours, header, music & fitness — your link in bio</div>
                         </div>
-                        <button id="acct-public" class="${this._ghostBtnCls} text-sm">Share</button>
+                        <div class="flex gap-2"><a href="/profile" class="${this._btnCls} text-sm">Design</a><button id="acct-public" class="${this._ghostBtnCls} text-sm">Share</button></div>
                     </div>
                 </div>
                 <div class="grid grid-cols-2 gap-2 mb-4">
@@ -578,6 +578,12 @@
                     go.textContent = 'Deleting…';
                     try {
                         const sb = await this._supabase();
+                        // Profile pictures and headers live in storage, outside the database
+                        // rows the account deletion cascades to: remove them first (best effort).
+                        try {
+                            const { data: files } = await sb.storage.from('profile-media').list(this.account.id, { limit: 100 });
+                            if (files && files.length) await sb.storage.from('profile-media').remove(files.map(f => `${this.account.id}/${f.name}`));
+                        } catch (e) { /* no uploads, or storage unavailable */ }
                         const { error } = await sb.rpc('delete_my_account');
                         if (error) throw error;
                         frozen = true;

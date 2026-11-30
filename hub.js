@@ -61,7 +61,7 @@
                     <a class="wd-btn ghost-light" href="/login">Sign in</a>
                     <a class="pitch-try" href="#home-sandbox" onclick="event.preventDefault();document.getElementById('home-sandbox').scrollIntoView({behavior:'smooth',block:'start'})">or try the sandbox ↓</a>
                 </div>
-                <ul class="pitch-perks"><li>☁️ Syncs phone ↔ laptop</li><li>🔒 Private by default</li><li>💸 Free forever</li></ul>`;
+                <ul class="pitch-perks"><li>☁️ Syncs phone ↔ laptop</li><li>🌐 Your own link-in-bio page</li><li>🔒 Private by default</li><li>💸 Free forever</li></ul>`;
             const greet = hero.querySelector('.relative > .flex');
             if (greet) greet.classList.add('hero-member');
             hero.querySelector('.relative').prepend(pitch);
