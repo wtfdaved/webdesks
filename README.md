@@ -168,6 +168,45 @@ environment variables `SUPABASE_URL` / `SUPABASE_ANON_KEY` override
 
 Test locally exactly as Cloudflare serves it: `npx wrangler pages dev .`
 
+## v0.41: the Glass look (`brand.css`, `glass.js`)
+
+One new look across the whole site, modelled on a frosted "spatial" dashboard:
+warm-smoke glass panels over a soft blurred room, one electric-blue accent,
+clean Inter headings (the condensed italics are gone), pill buttons and
+iOS-style switches. `brand.css` still loads last on every page and re-points the
+existing tokens (`--sunset` is now the blue accent gradient, `--display` is
+Inter), so every tool, Group Games, the blog, legal pages, login and the 404
+follow without per-page rewrites. Fitness gets the same palette through a block
+at the end of `fitness/styles.css`. Icons (`icon.svg`, PNGs, Fitness icon) are
+blue. Touch devices still get no backdrop blur: glass falls back to near-opaque
+tinted panels.
+
+**Landing page (guests)** — five improvements, built by `glass.js`:
+
+1. **Hero preview** — a live mini-dashboard beside the pitch: an arc gauge,
+   a sample task list, a green Focus tile and a blue Sync tile.
+2. **Stat strip** — 28 tools · 0 installs · 100% in your browser · $0.
+3. **How it works** — open it → make it yours → take it everywhere.
+4. **Feature tiles** — Life planner, Deep focus, Fitness and Group games; flip
+   a tile's switch to light it up, click to open the tool.
+5. **FAQ + closing CTA** — free? account? where's my data? phone? work? —
+   then a final "Create my free Desk" band.
+
+**Dashboard (everyone)** — five improvements:
+
+1. **Ask WebDesks** — a search pill in the header opens ⌘K; the mic dictates
+   into it where the browser supports speech recognition.
+2. **Compact rail** — "Compact sidebar" collapses the sidebar into a floating
+   icon column with tooltips (`wd_rail_compact`, per device).
+3. **Nav badges** — red counts on Tasks (due today or overdue) and Bills (due
+   in the next 3 days or overdue and unpaid).
+4. **Dock** — on desktop the Today / Focus / Life / Tools tabs move to a
+   floating pill dock at the bottom with Customize and a big + for quick
+   capture.
+5. **Day gauge + control center** — members get an arc gauge in the hero for
+   today's tasks and focus minutes; everyone gets toggle tiles for Focus timer,
+   Lo-Fi music, Dark mode and Zen mode.
+
 ## v0.40: Fitness, in depth (`fitness/`)
 
 On desktop Fitness is no longer a phone in a box: from 960px wide it's a full
