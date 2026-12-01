@@ -12,7 +12,7 @@
 //  (5. Security & caching headers live in _headers.)
 // ═══════════════════════════════════════════════════════════════
 (() => {
-    const VERSION = '0.40';
+    const VERSION = '0.41';
     const $ = id => document.getElementById(id);
     const esc = s => app.escapeHtml(String(s ?? ''));
     const pad = n => String(n).padStart(2, '0');
@@ -21,6 +21,12 @@
 
     // Newest first. Keep each item short and in plain words.
     const CHANGELOG = [
+        { v: '0.41', title: 'A new look: Glass', items: [
+            '🪟 <b>Glass</b> — frosted panels, one calm blue accent and switches you can flip, across every page.',
+            '🔎 <b>Ask WebDesks</b> in the top bar jumps to any tool, task or page — tap the mic to say it.',
+            '🧭 A <b>compact sidebar</b> (icons + tooltips) and red <b>badges</b> for tasks and bills that are due.',
+            '🎛️ A floating <b>dock</b> for Today / Focus / Life / Tools with a big + for quick capture, a <b>day gauge</b> and toggle tiles for focus, music, dark and Zen.'
+        ] },
         { v: '0.40', title: 'Fitness, in depth', items: [
             '🖥️ <b><a href="/fitness/" style="color:inherit;text-decoration:underline">Fitness</a></b> is now a full desktop app: sidebar, wide dashboards and a live “Today” panel.',
             '📈 New <b>Progress</b> tab: XP history, a 26-week training calendar, lifting records, nutrition and sleep trends, and this week vs last week.',
@@ -249,7 +255,7 @@
         .hero-next.soon { background: #fde68a !important; color: #78350f; border-color: #fcd34d; }
         .wn { display: grid; gap: .9rem; max-height: 60vh; overflow: auto; }
         .wn-rel.old { opacity: .7; }
-        .wn-v { font-size: .72rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #6366f1; margin-bottom: .35rem; }
+        .wn-v { font-size: .72rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--accent, #6366f1); margin-bottom: .35rem; }
         .wn ul { list-style: none; padding: 0; margin: 0; display: grid; gap: .45rem; font-size: .9rem; line-height: 1.45; }
         .wd-backup { position: fixed; left: 50%; transform: translateX(-50%); bottom: 1.25rem; z-index: 380; display: flex; flex-wrap: wrap; align-items: center; gap: .5rem;
             width: min(44rem, calc(100vw - 1.5rem)); padding: .75rem .8rem .75rem 1rem; border-radius: 1.1rem; background: #0f172a; color: #e2e8f0; font-size: .85rem;

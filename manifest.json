@@ -6,8 +6,8 @@
   "start_url": "/?source=homescreen",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#f6f5f1",
-  "theme_color": "#1b0a2e",
+  "background_color": "#1d1916",
+  "theme_color": "#1d1916",
   "categories": [
     "productivity",
     "utilities",
