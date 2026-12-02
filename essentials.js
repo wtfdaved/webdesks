@@ -12,7 +12,7 @@
 //  (5. Security & caching headers live in _headers.)
 // ═══════════════════════════════════════════════════════════════
 (() => {
-    const VERSION = '0.41';
+    const VERSION = '0.42';
     const $ = id => document.getElementById(id);
     const esc = s => app.escapeHtml(String(s ?? ''));
     const pad = n => String(n).padStart(2, '0');
@@ -21,6 +21,12 @@
 
     // Newest first. Keep each item short and in plain words.
     const CHANGELOG = [
+        { v: '0.42', title: 'New: WebDesks Studio', items: [
+            '🎨 <b><a href="/studio/" style="color:inherit;text-decoration:underline">Studio</a></b> — design social posts, stories, slides, posters, docs and cards from 25 templates, free for members.',
+            '📄 <b>Edit PDFs</b> — change the text in place, or fill, sign and annotate the original.',
+            '🖼️ <b>Photo editor</b> — filters, adjustments, crop, shapes and a one-click background remover.',
+            '🎬 <b>Video editor</b> — trim, split, speed, titles, music, voice-overs and transitions, exported as MP4 or WebM.'
+        ] },
         { v: '0.41', title: 'A new look: Glass', items: [
             '🪟 <b>Glass</b> — frosted panels, one calm blue accent and switches you can flip, across every page.',
             '🔎 <b>Ask WebDesks</b> in the top bar jumps to any tool, task or page — tap the mic to say it.',

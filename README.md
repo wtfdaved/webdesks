@@ -16,6 +16,7 @@ file operation done locally.
 | Work | Scratchpad, Task Manager, Project Board, Whiteboard, Time Zones |
 | Files & media | PDF Merger, Screen Recorder, Media Converter (WebM → MP4, image resize) |
 | Utilities | Calculator, Unit Converter, Colour Picker, **Dev Toolkit**, **Image to Text (OCR)** |
+| **Studio** (`/studio/`, members) | Design editor with 25 templates, PDF editor, photo editor + background remover, video editor — see v0.42 |
 | **Fitness** (`/fitness/`) | Strength / Cardio / Focus levels, workout windows, routines, meals, water, sleep, weight, daily challenges — see v0.36 |
 | **Group Games** (`/games/`) | **Survey Says** — a survey game show: collect answers with one link, then play the board live in a call or on the TV · **Magic 8 Ball** — funny answers in Classic, Cat, Dog, Office and Random themes |
 
@@ -167,6 +168,72 @@ environment variables `SUPABASE_URL` / `SUPABASE_ANON_KEY` override
 `supabase-config.js` for the Public Desk function.
 
 Test locally exactly as Cloudflare serves it: `npx wrangler pages dev .`
+
+## v0.42: WebDesks Studio (`/studio/`)
+
+A full design suite for signed-in members, in the same Glass look. Like
+Fitness it is its own app in its own folder (`studio/`), sharing the main
+WebDesks session (`sb-webdesks-auth`). Without a session it shows a sign-in
+wall that sends people to `/login?next=/studio/` and back.
+
+- **Home** — quick starts (custom size, Edit a PDF, Edit a photo, Remove
+  background, Edit a video, Presentation, Social post, Story, Thumbnail,
+  Document, Poster, Logo), recent designs, 25 templates in 7 categories,
+  your designs (filter by designs / PDFs / videos), and the brand kit. Drop a
+  photo, PDF or video anywhere on home to start editing it.
+- **Design editor** (`js/editor.js`, Fabric.js) — multi-page designs with a
+  page strip (drag to reorder, duplicate, delete, timing, transitions,
+  speaker notes). Text with 40+ Google Fonts, font combinations, effects
+  (shadow, lift, hollow, outline, echo, neon, glitch, background), spacing,
+  lists and case. 21 shapes, lines and arrows, photo frames you drop pictures
+  into, gradients, stickers and 1,500+ searchable icons (Lucide). Charts
+  (bar, line, pie, donut, progress) and QR codes stay editable. Freehand
+  drawing (pen, marker, highlighter, spray). Layers (reorder, hide, lock,
+  rename), align and distribute, snapping guides, group, lock, transparency,
+  links (clickable in PDFs), copy/paste between pages, paste images from the
+  clipboard, undo/redo per page and keyboard shortcuts. **Magic resize**
+  scales every page to a new size (or a resized copy). **Brand kit** colours,
+  fonts and logos. **Animations** (fade, rise, pan, pop, tumble, drift, wipe,
+  typewriter, breathe, bounce) play in **Present** mode and video downloads.
+- **Photo editor** — 15 filter presets, 12 adjustments (brightness, contrast,
+  saturation, vibrance, warmth, tint, hue, blur, sharpen, grain, pixelate,
+  vignette), auto-enhance, crop (double-click), flip, shape masks, corner
+  rounding, flatten and **background remover** (`js/media.js`: finds the
+  background colours along the edges and flood-fills them with a soft edge —
+  great for products, logos and portraits on plain backgrounds; it is not an
+  AI model).
+- **PDF editor** (`js/pdf.js`, pdf.js + pdf-lib) — two ways in. *Edit text &
+  layout*: each page's artwork is rendered without its text as a locked
+  background, and every line of text becomes an editable text box with its
+  size, weight and colour detected (fonts are matched to the closest
+  available). *Fill, sign & annotate*: the original page stays untouched and
+  your additions (text, signature pad, highlights, white-out, ticks, dates,
+  images) are written onto the **original vector PDF** on download.
+- **Video editor** (`js/video.js`) — a main track of videos and photos, a
+  text track and an audio track. Trim by dragging clip edges, split at the
+  playhead, reorder by dragging, duplicate, speed (0.25–4×), volume, mute,
+  fit/fill, zoom, Ken Burns on photos, 10 filters plus adjustments, 7
+  transitions, fade to black, animated titles, music with fades, recorded
+  voice-overs, frame grabs, and design pages sent over from the design editor.
+  Export plays the timeline once in real time into MediaRecorder (MP4 where the
+  browser can, otherwise WebM), with all audio mixed through Web Audio.
+- **Downloads** — PNG (up to 4×, transparent background), JPG, PDF (with
+  links), SVG, and video of animated pages.
+- **Saving** — local-first in IndexedDB (one database per member). Designs
+  are mirrored to the member's account: the design JSON goes to the private
+  `studio` storage bucket at `<user id>/<design id>.json`, with a small index
+  row (title, size, thumbnail) in `public.studio_designs`; newest copy wins.
+  The brand kit syncs as `<user id>/brand.json`. Video projects and their
+  media stay on the device. Until the migration below has run, Studio keeps
+  working and says designs are saved on this device.
+
+Libraries are vendored in `studio/vendor/` (no build step): Fabric.js 5.3.0
+(MIT), jsPDF 2.5.2 (MIT), pdf.js 3.11.174 (Apache-2.0, eval disabled), pdf-lib
+1.17.1 (MIT) and the Lucide icon set (ISC) as `icons.json`. `/studio/*` gets
+its own Content-Security-Policy in `_headers`.
+
+**Setup:** run `supabase/migrations/20261203120000_studio.sql` (table, RLS,
+private `studio` bucket and folder policies). Safe to run twice.
 
 ## v0.41: the Glass look (`brand.css`, `glass.js`)
 
@@ -848,7 +915,8 @@ clears this browser's copy.
 
 1. **Database.** Run each file in `supabase/migrations/` in order
    (`…_profiles_and_desks.sql`, then `…_survey_says.sql`, then
-   `…_daily_logs.sql`, then `…_public_desks_and_sponsors.sql`).
+   `…_daily_logs.sql`, then `…_public_desks_and_sponsors.sql`, and the
+   later ones by date, ending with `…_studio.sql`).
    The Supabase GitHub integration applies it on merge to `main` when
    "Deploy to production" is on; otherwise paste it into **SQL Editor → New
    query → Run** (it's safe to run twice).
@@ -942,7 +1010,7 @@ the service worker to register.
 ## Prior art
 
 The tool catalogue and interaction patterns here are informed by these
-open-source projects. None of their code is vendored — the implementations in
+open-source projects. Apart from the Studio libraries marked "vendored", none of their code is copied in — the implementations in
 this repo are written against the browser platform directly — but the shape of
 the features is theirs, and they are worth your stars:
 
@@ -952,6 +1020,10 @@ the features is theirs, and they are worth your stars:
 | [krisk/Fuse](https://github.com/krisk/Fuse) | ~21k | Powers "search everything" in the ⌘K palette |
 | [SortableJS/Sortable](https://github.com/SortableJS/Sortable) | ~31k | Touch-friendly drag & drop for Tasks and the Project Board |
 | [fullcalendar/fullcalendar](https://github.com/fullcalendar/fullcalendar) | ~21k | Powers the Calendar's month/week/day/agenda views; loaded lazily |
+| [fabricjs/fabric.js](https://github.com/fabricjs/fabric.js) | ~29k | Powers the Studio design editor (vendored in `studio/vendor/`) |
+| [mozilla/pdf.js](https://github.com/mozilla/pdf.js) | ~49k | Reads PDFs for Studio's PDF editor (vendored) |
+| [Hopding/pdf-lib](https://github.com/Hopding/pdf-lib) | ~7k | Writes your additions onto original PDFs in Studio (vendored) |
+| [parallax/jsPDF](https://github.com/parallax/jsPDF) | ~29k | Studio's PDF downloads (vendored) |
 | [codex-team/editor.js](https://github.com/codex-team/editor.js) | ~32k | Powers Pages, the Notion-style block editor, plus its official header/list/checklist/quote/table/marker plugins |
 | [catdad/canvas-confetti](https://github.com/catdad/canvas-confetti) | ~13k | The celebration when you finish a chore, task or bill |
 | [super-productivity/super-productivity](https://github.com/super-productivity/super-productivity) | ~23k | The daily planning ritual and time-boxing behind Today and chore time blocks |
