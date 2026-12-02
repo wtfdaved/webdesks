@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <script>
+        // Inside webdesks.app the folder must end in "/" so relative files resolve.
+        if (/\/studio$/.test(location.pathname)) location.replace(location.pathname + '/' + location.search + location.hash);
+    </script>
+    <title>WebDesks Studio — Design, Edit PDFs, Photos &amp; Videos in Your Browser</title>
+    <meta name="description" content="WebDesks Studio is a free design suite for WebDesks members: social posts, presentations, posters and documents from templates, plus a PDF editor, photo editor, background remover and video editor. Runs in your browser.">
+    <meta name="robots" content="index, follow, max-image-preview:large">
+    <link rel="canonical" href="https://webdesks.app/studio/">
+    <meta name="theme-color" content="#1d1916">
+    <meta name="color-scheme" content="dark">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="WebDesks">
+    <meta property="og:url" content="https://webdesks.app/studio/">
+    <meta property="og:title" content="WebDesks Studio — design, PDF, photo and video editing">
+    <meta property="og:description" content="Templates, a drag-and-drop design editor, PDF editing, photo filters, background removal and a video editor. Free for WebDesks members.">
+    <meta property="og:image" content="https://webdesks.app/og-image.png">
+    <meta name="twitter:card" content="summary_large_image">
+    <link rel="icon" type="image/svg+xml" href="icon.svg">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+    <link rel="manifest" href="manifest.webmanifest">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Studio">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="styles.css">
+    <script type="application/ld+json">
+    {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "WebDesks Studio",
+        "url": "https://webdesks.app/studio/",
+        "applicationCategory": "DesignApplication",
+        "operatingSystem": "Any (web browser)",
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+        "description": "A browser design suite: templates, drag-and-drop design editor, PDF editor, photo editor with filters and background removal, and a video editor with a timeline.",
+        "featureList": ["Templates for social posts, stories, presentations, posters, documents and cards", "Drag-and-drop editor with text, shapes, frames, icons, charts and QR codes", "Edit PDF text and sign or annotate PDFs", "Photo filters, adjustments, crop and background removal", "Video editor with trimming, splitting, speed, text, music and transitions", "Animations, present mode and video export", "Magic resize and brand kit", "Export PNG, JPG, SVG, PDF and video"],
+        "isPartOf": { "@type": "WebSite", "name": "WebDesks", "url": "https://webdesks.app/" }
+    }
+    </script>
+</head>
+<body>
+    <div class="room" aria-hidden="true"></div>
+
+    <!-- Sign-in wall: Studio is for WebDesks members. -->
+    <section id="gate" class="gate" hidden>
+        <div class="gate-card glass">
+            <div class="brand big"><span class="logo">S</span><span class="brand-txt">Studio<small>by WebDesks</small></span></div>
+            <h1>Design anything.<br><span class="grad">Edit everything.</span></h1>
+            <p class="lead">Templates, a drag-and-drop design editor, a PDF editor, a photo editor with background removal and a full video editor — all in your browser.</p>
+            <ul class="gate-feats">
+                <li><b>🎨 Designs</b> social posts, stories, slides, posters, docs &amp; cards</li>
+                <li><b>📄 PDFs</b> edit text, add images, fill &amp; sign</li>
+                <li><b>🖼️ Photos</b> filters, adjust, crop, frames &amp; background remover</li>
+                <li><b>🎬 Videos</b> trim, split, speed, text, music &amp; transitions</li>
+            </ul>
+            <div id="gate-actions" class="gate-actions">
+                <a class="btn primary lg" href="/login?next=/studio/">Sign in to open Studio</a>
+                <a class="btn lg" href="/login?mode=signup&amp;next=/studio/">Create a free account</a>
+            </div>
+            <p id="gate-note" class="small">Studio is free for WebDesks members. <a href="/">Back to WebDesks</a></p>
+        </div>
+    </section>
+
+    <div id="boot" class="boot"><span class="spinner"></span></div>
+
+    <!-- The app: home, design editor and video editor take turns in #app. -->
+    <div id="app" class="app" hidden></div>
+
+    <div id="modal-root"></div>
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+    <input type="file" id="file-any" hidden>
+
+    <script src="/supabase-config.js"></script>
+    <script src="/vendor/qrcode.js" defer></script>
+    <script src="vendor/fabric.min.js" defer></script>
+    <script src="js/ui-icons.js" defer></script>
+    <script src="js/core.js" defer></script>
+    <script src="js/cloud.js" defer></script>
+    <script src="js/templates.js" defer></script>
+    <script src="js/media.js" defer></script>
+    <script src="js/pdf.js" defer></script>
+    <script src="js/editor.js" defer></script>
+    <script src="js/panels.js" defer></script>
+    <script src="js/video.js" defer></script>
+    <script src="js/home.js" defer></script>
+    <script src="js/main.js" defer></script>
+</body>
+</html>

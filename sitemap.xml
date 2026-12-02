@@ -23,6 +23,12 @@
     <priority>0.9</priority>
   </url>
   <url>
+    <loc>https://webdesks.app/studio/</loc>
+    <lastmod>2026-12-02</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
     <loc>https://webdesks.app/fitness/</loc>
     <lastmod>2026-11-30</lastmod>
     <changefreq>weekly</changefreq>

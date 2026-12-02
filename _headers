@@ -61,3 +61,14 @@
 /u/*
   X-Frame-Options: DENY
   Content-Security-Policy: default-src 'none'; script-src 'self' 'unsafe-inline'; connect-src https://aggqjzjmiyrbrnuenhvu.supabase.co; img-src 'self' data: https://aggqjzjmiyrbrnuenhvu.supabase.co; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; frame-src https://open.spotify.com https://www.youtube-nocookie.com https://w.soundcloud.com https://embed.music.apple.com https://player.vimeo.com; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+
+# Studio (design, PDF, photo and video editor): no framing, and a policy that
+# only allows this site, Supabase (sign-in + cloud save), the sign-in library
+# CDN and Google Fonts. Media and exports stay in the browser (blob:/data:).
+# The hash is the one-line trailing-slash redirect in studio/index.html.
+/studio
+  X-Frame-Options: DENY
+  Content-Security-Policy: default-src 'self'; script-src 'self' https://cdn.jsdelivr.net 'sha256-Rc4yDoR6r46JrWPkbGRP47+DbV6MPEdLBY4sAmCjV5o='; worker-src 'self' blob:; connect-src 'self' data: blob: https://aggqjzjmiyrbrnuenhvu.supabase.co wss://aggqjzjmiyrbrnuenhvu.supabase.co; img-src 'self' data: blob:; media-src 'self' data: blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com data:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+/studio/*
+  X-Frame-Options: DENY
+  Content-Security-Policy: default-src 'self'; script-src 'self' https://cdn.jsdelivr.net 'sha256-Rc4yDoR6r46JrWPkbGRP47+DbV6MPEdLBY4sAmCjV5o='; worker-src 'self' blob:; connect-src 'self' data: blob: https://aggqjzjmiyrbrnuenhvu.supabase.co wss://aggqjzjmiyrbrnuenhvu.supabase.co; img-src 'self' data: blob:; media-src 'self' data: blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com data:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
