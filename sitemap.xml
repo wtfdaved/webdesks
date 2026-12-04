@@ -23,6 +23,18 @@
     <priority>0.9</priority>
   </url>
   <url>
+    <loc>https://webdesks.app/cut/</loc>
+    <lastmod>2026-12-04</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://webdesks.app/circle/</loc>
+    <lastmod>2026-12-04</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
     <loc>https://webdesks.app/studio/</loc>
     <lastmod>2026-12-02</lastmod>
     <changefreq>weekly</changefreq>

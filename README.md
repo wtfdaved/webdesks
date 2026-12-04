@@ -169,6 +169,103 @@ environment variables `SUPABASE_URL` / `SUPABASE_ANON_KEY` override
 
 Test locally exactly as Cloudflare serves it: `npx wrangler pages dev .`
 
+## v0.43: Cut, Circle, the encrypted vault and two-step verification
+
+Two new member apps in the Glass look, plus account security that covers the
+whole site. Both apps share the main session (`sb-webdesks-auth`) and show a
+sign-in wall (`/login?next=/cut/`, `/login?next=/circle/`) without one.
+
+### Cut (`/cut/`) — video editor
+
+A CapCut-style editor that runs entirely in the browser (`cut/engine.js` is the
+compositor, media store and audio mixer; `cut/app.js` is the UI).
+
+- **Projects** in 8 aspect ratios (16:9, 9:16, 1:1, 4:5, 4:3, 3:4, 21:9,
+  2.35:1), with rename / duplicate / delete. Drop footage anywhere to start.
+- **Timeline** — magnetic main track plus unlimited overlay, text, sticker,
+  effect, adjustment and audio tracks; filmstrips and waveforms, markers,
+  snapping, zoom, split / trim / duplicate / copy / paste / freeze frame /
+  detach audio / replace / flip, undo and redo.
+- **Keyframes** on position, scale, rotation, opacity and volume with eases;
+  on-canvas move, scale and rotate handles.
+- **Speed** (0.1×–10×) and speed curves (montage, hero, bullet, jump cut,
+  flash in/out), with an option to keep voice pitch.
+- **Chroma key** (green screen) with strength and edge softness, crop, shape
+  **masks** (linear, mirror, circle, rectangle, heart, star) with feather and
+  invert, 17 **blend modes**.
+- **Effects** (20 GPU shader and canvas effects: glitch, VHS, RGB split,
+  grain, pixelate, mirror, wave, shake, zoom pulse, flash, letterbox…), 20
+  **filters**, **adjust** (brightness, contrast, saturation, temperature,
+  tint, hue, sharpen, blur, vignette, grain) per clip or as an adjustment
+  layer, 17
+  **transitions**, in / out / loop **animations**.
+- **Text** with 18 fonts, 14 styles, animations and templates; **stickers**
+  and shapes.
+- **Audio** — music and sound import, 10 built-in synthesized sound effects,
+  voice-over recording, 9 voice effects, fades, volume keyframes and
+  **beat detection** with beat markers.
+- **Captions** — speech-to-text while recording voice-over (browser speech
+  recognition, with a notice that it may use the browser vendor's service),
+  script to captions, SRT import / export, styled caption track.
+- **Export** at 480p–4K, 24–60 fps, MP4 (H.264 where the browser supports it)
+  or WebM, plus PNG frame, audio only and SRT. Export records in real time.
+
+Footage stays in IndexedDB on the device and is never uploaded. Project files
+(edits, not media) can sync between devices through the encrypted vault.
+
+### Circle (`/circle/`) — personal CRM and life journal
+
+- **People** — name, nickname, photo or emoji, relationship, circles, how you
+  met, work, family, likes, gift ideas, notes, contact details, birthday and
+  other dates, a keep-in-touch cadence and a health ring.
+- **Conversations** — log a call, text, coffee or visit: who, when, what you
+  talked about, topics, mood and a follow-up with a due date.
+- **Home** — who's due a reach-out, upcoming birthdays and dates, today's
+  journal prompt, on-this-day, open follow-ups and recent conversations.
+- **Journal** — daily entries with mood, tags, gratitude and the people in
+  them, a year heatmap and search.
+- vCard import and export, readable JSON export, encrypted backup, search
+  and keyboard shortcuts (`/`, `n`, `l`, `j`). Installable (PWA).
+
+### The vault (`secure/vault.js`) — end-to-end encryption
+
+Circle data and Cut project files are encrypted in the browser before they
+are saved locally or synced, so the server only ever stores ciphertext.
+
+- A **vault password**, separate from the sign-in password, goes through
+  **Argon2id** (64 MiB, 3 passes; `secure/vendor/argon2.umd.min.js` from
+  hash-wasm) to a key that wraps a random 256-bit data key with AES-256-GCM.
+- A 125-bit **recovery code** wraps the same data key, so a forgotten vault
+  password can be reset without the server ever holding a key. WebDesks can't
+  recover a vault without the password or the code.
+- Each record is sealed with AES-256-GCM, a fresh IV and the user id, app and
+  record id as associated data (records can't be swapped between users or
+  apps), padded to hide exact lengths.
+- The data key is a non-extractable `CryptoKey` held only in memory.
+  **Auto-lock** after 1–60 minutes of inactivity; failed unlocks back off.
+- Local-first: ciphertext lives in IndexedDB and syncs to
+  `public.vault_items` (last writer wins).
+
+### Two-step verification and the Security center (`/secure/`)
+
+- **TOTP two-step verification** with any authenticator app (Supabase Auth
+  MFA). `login.html` asks for the code after the password, magic link or
+  social sign-in, and before a password reset.
+- Database policies are **restrictive**: with two-step on, the vault tables
+  only answer a session that passed the second step (`aal2`).
+- The Security center shows a score, adds and removes authenticators,
+  changes the vault password, makes a new recovery code, sets auto-lock and
+  signs out every device. It's linked from the account panel.
+
+### Setup (one time)
+
+1. Run `supabase/migrations/20261204120000_vault_circle_cut.sql` in the
+   Supabase SQL editor. It creates `vaults`, `vault_items`,
+   `vault_mfa_ok()` and their row-level security. Until it runs, Circle and
+   Cut work fully but only on each device (the vault reports "local only").
+2. In Supabase → Authentication → Multi-Factor, make sure **TOTP** is enabled
+   (it is by default).
+
 ## v0.42: WebDesks Studio (`/studio/`)
 
 A full design suite for signed-in members, in the same Glass look. Like

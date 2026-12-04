@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <script src="/secure/slash.js"></script>
+    <title>WebDesks Cut — Free Pro Video Editor in Your Browser</title>
+    <meta name="description" content="WebDesks Cut is a free, private video editor that runs in your browser: multi-track timeline, keyframes, green screen, masks, speed curves, transitions, effects, filters, text animations, captions, voice effects, beat sync and 4K export. Free for WebDesks members.">
+    <meta name="robots" content="index, follow, max-image-preview:large">
+    <link rel="canonical" href="https://webdesks.app/cut/">
+    <meta name="theme-color" content="#151210">
+    <meta name="color-scheme" content="dark">
+    <meta name="referrer" content="no-referrer">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="WebDesks">
+    <meta property="og:url" content="https://webdesks.app/cut/">
+    <meta property="og:title" content="WebDesks Cut — a pro video editor in your browser">
+    <meta property="og:description" content="Multi-track timeline, keyframes, green screen, masks, speed curves, transitions, effects, captions and 4K export. Your footage never leaves your device.">
+    <meta property="og:image" content="https://webdesks.app/og-image.png">
+    <meta name="twitter:card" content="summary_large_image">
+    <link rel="icon" type="image/svg+xml" href="icon.svg">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+    <link rel="manifest" href="manifest.webmanifest">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Cut">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Montserrat:ital,wght@0,500;0,800;1,800&family=Poppins:wght@500;800&family=Bebas+Neue&family=Anton&family=Oswald:wght@500;700&family=Playfair+Display:ital,wght@0,500;0,800;1,500;1,800&family=Lobster&family=Pacifico&family=Permanent+Marker&family=Bangers&family=Righteous&family=Dancing+Script:wght@500;700&family=Caveat:wght@500;700&family=Roboto+Mono:wght@500;700&family=Archivo+Black&family=Abril+Fatface&family=Press+Start+2P&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/secure/secure.css">
+    <link rel="stylesheet" href="styles.css">
+    <script type="application/ld+json">
+    {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "WebDesks Cut",
+        "url": "https://webdesks.app/cut/",
+        "applicationCategory": "MultimediaApplication",
+        "operatingSystem": "Any (web browser)",
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+        "description": "A private, browser-based video editor with a multi-track timeline, keyframes, chroma key, masks, blend modes, speed curves, transitions, effects, filters, animated text, captions, voice effects, beat detection and up to 4K export.",
+        "featureList": ["Unlimited video, overlay, text and audio tracks", "Keyframe animation for position, scale, rotation, opacity and volume", "Green screen (chroma key), masks and blend modes", "Speed control and speed curves", "17 transitions, 20 effects and 20 filters", "Animated text, styles, stickers and shapes", "Auto captions from voice-over, SRT import and export", "Voice effects, fades, sound effects and beat markers", "Export MP4 or WebM up to 4K at 60 fps", "Footage stays on your device; projects sync end-to-end encrypted"],
+        "isPartOf": { "@type": "WebSite", "name": "WebDesks", "url": "https://webdesks.app/" }
+    }
+    </script>
+</head>
+<body>
+    <div class="room" aria-hidden="true"></div>
+
+    <section id="gate" class="gate" hidden>
+        <div class="gate-card glass">
+            <div class="brand big"><span class="logo cut-logo">✂</span><span class="brand-txt">Cut<small>by WebDesks</small></span></div>
+            <h1>Edit like a pro.<br><span class="grad">Right in your browser.</span></h1>
+            <p class="lead">A full video editor with a multi-track timeline, keyframes, green screen, speed curves, effects, captions and 4K export. Your footage never leaves your device.</p>
+            <ul class="gate-feats">
+                <li><b>🎞️ Timeline</b> unlimited tracks, split, trim, ripple, snapping &amp; markers</li>
+                <li><b>🎯 Pro tools</b> keyframes, chroma key, masks, blend modes &amp; speed curves</li>
+                <li><b>✨ Style</b> 17 transitions, 20 effects, 20 filters, animated text &amp; stickers</li>
+                <li><b>🎙️ Audio</b> voice-over with auto captions, voice effects, SFX &amp; beat sync</li>
+                <li><b>🔐 Private</b> media stays on your device; projects sync end-to-end encrypted</li>
+            </ul>
+            <div class="gate-actions">
+                <a class="btn primary lg" href="/login?next=/cut/">Sign in to open Cut</a>
+                <a class="btn lg" href="/login?mode=signup&amp;next=/cut/">Create a free account</a>
+            </div>
+            <p data-gate-note class="small">Cut is free for WebDesks members. <a href="/">Back to WebDesks</a></p>
+        </div>
+    </section>
+
+    <div id="boot" class="boot"><span class="spinner"></span></div>
+    <div id="app" class="cut-app" hidden></div>
+    <div id="modal-root"></div>
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+    <script src="/supabase-config.js"></script>
+    <script src="/secure/icons.js" defer></script>
+    <script src="/secure/kit.js" defer></script>
+    <script src="/secure/vault.js" defer></script>
+    <script src="engine.js" defer></script>
+    <script src="app.js" defer></script>
+</body>
+</html>

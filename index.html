@@ -1581,6 +1581,16 @@
                 <span class="hidden lg:block ml-3 font-medium text-sm">Studio</span>
             </a>
 
+            <a href="/cut/" class="nav-btn flex-shrink-0 w-12 md:w-full flex items-center justify-center md:justify-start p-3 rounded-xl transition-all hover:bg-white/40 dark:hover:bg-slate-800/50 group" data-link="cut" title="Cut — pro video editor in your browser (members)">
+                <i data-lucide="clapperboard" class="w-5 h-5 transition-transform group-hover:scale-110"></i>
+                <span class="hidden lg:block ml-3 font-medium text-sm">Cut</span>
+            </a>
+
+            <a href="/circle/" class="nav-btn flex-shrink-0 w-12 md:w-full flex items-center justify-center md:justify-start p-3 rounded-xl transition-all hover:bg-white/40 dark:hover:bg-slate-800/50 group" data-link="circle" title="Circle — encrypted personal CRM and life journal (members)">
+                <i data-lucide="heart-handshake" class="w-5 h-5 transition-transform group-hover:scale-110"></i>
+                <span class="hidden lg:block ml-3 font-medium text-sm">Circle</span>
+            </a>
+
             <div class="hidden lg:block text-[10px] font-bold text-slate-400 uppercase px-3 py-2 mt-4 tracking-widest">Workspace</div>
             
             <a href="/" onclick="return app.navLink(event, 'dashboard')" class="nav-btn active flex-shrink-0 w-12 md:w-full flex items-center justify-center md:justify-start p-3 rounded-xl transition-all hover:bg-white/40 dark:hover:bg-slate-800/50 group" data-tab="dashboard">
@@ -1827,6 +1837,14 @@
                         <a href="/studio/" class="app-tile group">
                             <span class="app-icon bg-gradient-to-br from-blue-500 to-violet-600"><i data-lucide="palette" class="w-5 h-5 text-white"></i></span>
                             <span class="min-w-0"><span class="app-title">Studio <span class="new-badge">New</span></span><span class="app-sub">Design, PDF, photo &amp; video editor</span></span>
+                        </a>
+                        <a href="/cut/" class="app-tile group">
+                            <span class="app-icon bg-gradient-to-br from-teal-400 to-violet-600"><i data-lucide="clapperboard" class="w-5 h-5 text-white"></i></span>
+                            <span class="min-w-0"><span class="app-title">Cut <span class="new-badge">New</span></span><span class="app-sub">Pro video editor: keyframes, green screen, captions</span></span>
+                        </a>
+                        <a href="/circle/" class="app-tile group">
+                            <span class="app-icon bg-gradient-to-br from-pink-400 to-rose-600"><i data-lucide="heart-handshake" class="w-5 h-5 text-white"></i></span>
+                            <span class="min-w-0"><span class="app-title">Circle <span class="new-badge">New</span></span><span class="app-sub">Encrypted friend CRM &amp; life journal</span></span>
                         </a>
                         <a href="/games/magic-8-ball" class="app-tile group">
                             <span class="app-icon bg-gradient-to-br from-fuchsia-500 to-violet-700"><span class="text-white text-lg leading-none" aria-hidden="true">🎱</span></span>
@@ -3194,6 +3212,9 @@
                 { id: 'whiteboard', label: 'Whiteboard', icon: 'pencil', keywords: 'draw sketch paint' },
                 { id: 'feud', label: 'Survey Says', icon: 'trophy', link: '/family-feud', keywords: 'survey says party game survey voting team game streaming group game family feud teams zoom tv' },
                 { id: 'fitness', label: 'Fitness', icon: 'dumbbell', link: '/fitness/', keywords: 'fitness workout gym exercise strength cardio stamina focus meals calories protein diet water sleep weight steps health tracker' },
+                { id: 'cut', label: 'Cut (video editor)', icon: 'clapperboard', link: '/cut/', keywords: 'cut video editor capcut edit video timeline trim split keyframe green screen chroma key mask speed curve transition effect filter text animation captions subtitles auto captions voice effects beat sync music sound effects reels tiktok shorts youtube export 4k' },
+                { id: 'circle', label: 'Circle (personal CRM & journal)', icon: 'heart-handshake', link: '/circle/', keywords: 'circle personal crm friends family contacts relationships keep in touch reach out last contacted conversation notes birthday reminders follow up journal diary mood gratitude encrypted private' },
+                { id: 'security', label: 'Security center (two-step verification)', icon: 'shield-check', link: '/secure/', keywords: 'security mfa 2fa two-step two factor authenticator totp vault password recovery code encryption sign out everywhere account safety' },
                 { id: 'studio', label: 'Studio (design, PDF, photo & video editor)', icon: 'palette', link: '/studio/', keywords: 'studio design editor canva graphic social post instagram story poster flyer presentation slides template logo resume invitation pdf editor edit pdf sign pdf fill form photo editor image filters crop background remover remove background video editor trim cut split montage' },
                 { id: 'eightball', label: 'Magic 8 Ball', icon: 'circle-help', link: '/games/magic-8-ball', keywords: 'magic 8 ball eight ball fortune ask question yes no decide cat dog funny answer' },
                 { id: 'games', label: 'Group Games', icon: 'party-popper', link: '/games/', keywords: 'group games party games play with friends game night team building icebreaker' },

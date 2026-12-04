@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <script src="/secure/slash.js"></script>
+    <title>Security center — WebDesks</title>
+    <meta name="description" content="Manage two-step verification, your encrypted vault password, recovery code and signed-in devices for your WebDesks account.">
+    <meta name="robots" content="noindex">
+    <meta name="theme-color" content="#1d1916">
+    <meta name="color-scheme" content="dark">
+    <meta name="referrer" content="no-referrer">
+    <link rel="icon" type="image/svg+xml" href="/icon.svg">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/secure/secure.css">
+    <link rel="stylesheet" href="/secure/center.css">
+</head>
+<body>
+    <div class="room" aria-hidden="true"></div>
+    <section id="gate" class="gate" hidden>
+        <div class="gate-card glass narrow">
+            <div class="shield-ico"><svg class="ico big" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg></div>
+            <h1 class="h-sm">Security center</h1>
+            <p class="lead">Sign in to manage two-step verification and your encrypted vault.</p>
+            <div class="gate-actions"><a class="btn primary lg" href="/login?next=/secure/">Sign in</a></div>
+            <p data-gate-note class="small"><a href="/">Back to WebDesks</a></p>
+        </div>
+    </section>
+    <div id="boot" class="boot"><span class="spinner"></span></div>
+    <main id="app" class="sc" hidden></main>
+    <div id="modal-root"></div>
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+    <script src="/supabase-config.js"></script>
+    <script src="/secure/icons.js" defer></script>
+    <script src="/secure/kit.js" defer></script>
+    <script src="/secure/vault.js" defer></script>
+    <script src="/secure/center.js" defer></script>
+</body>
+</html>
