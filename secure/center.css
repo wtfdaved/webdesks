@@ -1,0 +1,24 @@
+/* WebDesks Security center */
+.sc { position: fixed; inset: 0; overflow: auto; padding: 24px clamp(14px, 4vw, 40px) 60px; }
+.sc-in { max-width: 880px; margin: 0 auto; }
+.sc-top { display: flex; align-items: center; gap: 12px; margin-bottom: 22px; }
+.sc h1 { font-size: 30px; letter-spacing: -.03em; margin: 0; }
+.sc-hero { border-radius: 28px; padding: 24px; display: flex; gap: 20px; align-items: center; margin-bottom: 16px; flex-wrap: wrap; }
+.score { width: 92px; height: 92px; border-radius: 50%; display: grid; place-items: center; font-size: 26px; font-weight: 800; flex: none; background: conic-gradient(#4cc76a var(--p), rgba(255, 255, 255, .1) 0); position: relative; }
+.score::before { content: ''; position: absolute; inset: 8px; border-radius: 50%; background: #2b2622; }
+.score span { position: relative; }
+.sc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.sc-card { border-radius: 22px; padding: 20px; }
+.sc-card h2 { font-size: 16px; margin: 0 0 6px; display: flex; gap: 8px; align-items: center; }
+.sc-card p { margin: 4px 0 12px; }
+.span2 { grid-column: 1 / -1; }
+.check-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.check-list li { display: flex; gap: 10px; align-items: flex-start; }
+.check-list .ico { margin-top: 1px; }
+.yes { color: #7ee19a; } .no { color: #ffbd59; }
+.f-row { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 14px; background: var(--panel2); margin: 6px 0; }
+.apps { display: flex; gap: 10px; flex-wrap: wrap; }
+.app-link { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 16px; background: var(--panel2); border: 1px solid var(--line); color: var(--text); font-weight: 600; text-decoration: none !important; }
+.app-link:hover { border-color: var(--accent); }
+.app-link .logo { width: 30px; height: 30px; font-size: 14px; border-radius: 10px; }
+@media (max-width: 720px) { .sc-grid { grid-template-columns: 1fr; } }

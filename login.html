@@ -70,6 +70,18 @@
                     <button id="signedin-out" class="w-full py-3 rounded-xl font-bold text-slate-500 hover:text-indigo-600">Use a different account</button>
                 </section>
 
+                <!-- Two-step verification (TOTP authenticator code) -->
+                <section id="view-mfa" hidden>
+                    <h1 class="text-2xl font-black mb-1">Two-step verification</h1>
+                    <p class="text-slate-500 mb-6 text-sm">Open your authenticator app and enter the 6-digit code for <b>WebDesks</b>.</p>
+                    <form id="form-mfa" autocomplete="off" class="space-y-4">
+                        <input id="mfa-code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]*" maxlength="6" placeholder="123456" aria-label="6-digit code" class="w-full text-center text-3xl tracking-[.4em] font-black px-4 py-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 outline-none focus:ring-2 focus:ring-indigo-500">
+                        <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white py-3 rounded-xl font-bold">Verify</button>
+                    </form>
+                    <button id="mfa-out" class="w-full mt-3 py-3 rounded-xl font-bold text-slate-500 hover:text-indigo-600">Cancel and sign out</button>
+                    <p class="text-xs text-slate-400 mt-4 text-center">Lost your authenticator? Contact support@webdesks.app from your account's email.</p>
+                </section>
+
                 <!-- Sign in / Create account -->
                 <section id="view-auth" hidden>
                     <h1 id="auth-title" class="text-2xl font-black mb-1">Welcome back</h1>
@@ -193,7 +205,7 @@
             return u.toString();
         };
 
-        const views = ['disabled', 'loading', 'signedin', 'auth', 'forgot', 'update', 'sent'];
+        const views = ['disabled', 'loading', 'signedin', 'auth', 'forgot', 'update', 'sent', 'mfa'];
         const show = v => views.forEach(x => { $('view-' + x).hidden = x !== v; });
         const msg = (text, kind = 'error') => {
             const el = $('msg');
@@ -263,6 +275,35 @@
             azure: { label: 'Continue with Microsoft', icon: '<svg viewBox="0 0 24 24" class="w-5 h-5"><path fill="#F25022" d="M1 1h10v10H1z"/><path fill="#7FBA00" d="M13 1h10v10H13z"/><path fill="#00A4EF" d="M1 13h10v10H1z"/><path fill="#FFB900" d="M13 13h10v10H13z"/></svg>' }
         };
 
+        // Members who turned on two-step verification enter an authenticator
+        // code after their password (or link / social sign-in). Resolves once
+        // the session is upgraded to aal2 (or straight away without a factor).
+        const needsMfa = async () => {
+            try { const { data } = await sb.auth.mfa.getAuthenticatorAssuranceLevel(); return !!(data && data.nextLevel === 'aal2' && data.currentLevel !== 'aal2'); }
+            catch (e) { return false; }
+        };
+        const mfaThen = async next => {
+            if (!(await needsMfa())) return next();
+            msg(''); show('mfa');
+            const inp = $('mfa-code'); inp.value = ''; setTimeout(() => inp.focus(), 50);
+            inp.oninput = () => { inp.value = inp.value.replace(/\D/g, '').slice(0, 6); if (inp.value.length === 6) $('form-mfa').requestSubmit(); };
+            $('mfa-out').onclick = async () => { await sb.auth.signOut(); location.replace(here()); };
+            $('form-mfa').onsubmit = async e => {
+                e.preventDefault();
+                const code = inp.value.trim();
+                if (!/^\d{6}$/.test(code)) { msg('Enter the 6 digits from your authenticator app.'); return; }
+                const form = e.currentTarget; busy(form, true);
+                try {
+                    const { data: f } = await sb.auth.mfa.listFactors();
+                    const factor = ((f && f.totp) || []).find(x => x.status === 'verified');
+                    if (!factor) return next();
+                    const { error } = await sb.auth.mfa.challengeAndVerify({ factorId: factor.id, code });
+                    if (error) { msg(/invalid|expired/i.test(error.message) ? 'That code didn\'t match. Check the time on your phone and try the newest code.' : friendly(error)); inp.value = ''; inp.focus(); return; }
+                    next();
+                } finally { busy(form, false); }
+            };
+        };
+
         const init = async () => {
             if (!CFG.url || !CFG.anonKey) { show('disabled'); return; }
             try { await loadSdk(); } catch (e) { show('auth'); setMode(mode === 'signup' ? 'signup' : 'signin'); msg(friendly(e)); return; }
@@ -281,15 +322,17 @@
 
             if (mode === 'update') {
                 if (!session) { setMode('forgot'); msg(friendly(error || urlError || 'Your reset link has expired. Request a new one.')); return; }
-                $('update-email').textContent = session.user.email;
-                show('update');
+                // With two-step on, Supabase only lets an aal2 session change the password.
+                mfaThen(() => { $('update-email').textContent = session.user.email; show('update'); });
                 return;
             }
-            if (session && (hadCode || params.has('confirmed'))) { goNext(); return; }
+            if (session && (hadCode || params.has('confirmed'))) { mfaThen(goNext); return; }
             if (session) {
-                $('signedin-email').textContent = session.user.email;
-                $('signedin-go').href = safeNext;
-                show('signedin');
+                mfaThen(() => {
+                    $('signedin-email').textContent = session.user.email;
+                    $('signedin-go').href = safeNext;
+                    show('signedin');
+                });
                 return;
             }
             setMode(mode === 'signup' ? 'signup' : mode === 'forgot' ? 'forgot' : 'signin');
@@ -356,7 +399,7 @@
                         if (/email not confirmed/i.test(error.message)) { lastEmail = { email, type: 'signup' }; $('resend').hidden = false; }
                         throw error;
                     }
-                    goNext();
+                    await mfaThen(goNext);
                 }
             } catch (err) {
                 msg(friendly(err));

@@ -488,6 +488,15 @@
                         <div class="flex gap-2"><a href="/profile" class="${this._btnCls} text-sm">Design</a><button id="acct-public" class="${this._ghostBtnCls} text-sm">Share</button></div>
                     </div>
                 </div>
+                <div class="glass rounded-2xl p-4 mb-4">
+                    <div class="flex items-center justify-between gap-3">
+                        <div>
+                            <div class="font-bold text-sm">🛡️ Security</div>
+                            <div class="text-xs text-slate-500">Two-step verification, vault password & sign out everywhere</div>
+                        </div>
+                        <a href="/secure/" class="${this._ghostBtnCls} text-sm">Open</a>
+                    </div>
+                </div>
                 <div class="grid grid-cols-2 gap-2 mb-4">
                     <button id="acct-export" class="${this._ghostBtnCls} text-sm">Download my data</button>
                     ${this.account.provider === 'email' ? `<a href="${loginUrl('mode=update')}" class="${this._ghostBtnCls} text-sm text-center">Change password</a>` : '<span></span>'}
