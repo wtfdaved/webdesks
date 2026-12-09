@@ -251,6 +251,117 @@
         return [...by.values()].filter(w => w.n >= minutes - 1).map(w => ({ ...w, up: w.close >= w.open, move: (w.close - w.open) / w.open }));
     };
 
+    // ── Multi-timeframe trend ──────────────────────────────────
+    // One timeframe's trend in −1 … +1 from EMA 9/21 spread (in ATRs), price
+    // vs EMA 21, the EMA 21 slope and RSI.
+    TA.trendScore = candles => {
+        if (!candles || candles.length < 30) return null;
+        const c = candles.map(x => x.c), n = c.length;
+        const e9 = TA.ema(c, 9), e21 = TA.ema(c, 21), r = TA.rsi(c, 14), a = TA.atr(candles, 14);
+        const atr = a[n - 1] > 0 ? a[n - 1] : Math.abs(c[n - 1]) * 0.001;
+        const spread = TA.clamp((e9[n - 1] - e21[n - 1]) / atr, -1.5, 1.5) / 1.5;
+        const side = TA.clamp((c[n - 1] - e21[n - 1]) / atr, -1, 1);
+        const slope = TA.clamp((e21[n - 1] - e21[n - 4]) / atr, -1, 1);
+        const rs = TA.clamp((r[n - 1] - 50) / 25, -1, 1);
+        const score = TA.clamp(spread * 0.35 + side * 0.25 + slope * 0.2 + rs * 0.2, -1, 1);
+        return { score, rsi: r[n - 1], dir: score > 0.15 ? 'up' : score < -0.15 ? 'down' : 'flat' };
+    };
+    // → { rows:[{label, ...trendScore}], score, agree } where agree counts frames on the majority side.
+    TA.confluence = frames => {
+        const rows = frames.map(f => ({ label: f.label, ...(TA.trendScore(f.candles) || { score: NaN, rsi: NaN, dir: 'n/a' }) })).filter(r => r.dir !== 'n/a');
+        if (!rows.length) return { rows, score: 0, agree: 0, side: 'flat' };
+        const up = rows.filter(r => r.dir === 'up').length, dn = rows.filter(r => r.dir === 'down').length;
+        const score = TA.mean(rows.map(r => r.score));
+        return { rows, score, agree: Math.max(up, dn), side: up > dn ? 'up' : dn > up ? 'down' : 'flat', total: rows.length };
+    };
+
+    // ── Key levels & order-book walls ──────────────────────────
+    // c1 = 1-minute candles, c15 = 15-minute candles (seconds timestamps).
+    TA.keyLevels = (c1, c15, nowMs) => {
+        const out = [];
+        const add = (name, price, kind) => { if (price > 0) out.push({ name, price, kind }); };
+        const win = TA.windowOf(nowMs);
+        const done = TA.windowHistory(c1).filter(w => w.start * 1000 < win.start);
+        const pw = done[done.length - 1];
+        if (pw) { add('Prev 15m high', pw.high, 'res'); add('Prev 15m low', pw.low, 'sup'); }
+        const h1 = c1.filter(c => c.t * 1000 >= nowMs - 3600000);
+        if (h1.length > 10) { add('1h high', Math.max(...h1.map(c => c.h)), 'res'); add('1h low', Math.min(...h1.map(c => c.l)), 'sup'); }
+        const day = Math.floor(nowMs / 86400000) * 86400;
+        const today = (c15 || []).filter(c => c.t >= day), yday = (c15 || []).filter(c => c.t >= day - 86400 && c.t < day);
+        if (today.length) add('Today open (UTC)', today[0].o, 'pivot');
+        if (yday.length > 40) { add('Yesterday high', Math.max(...yday.map(c => c.h)), 'res'); add('Yesterday low', Math.min(...yday.map(c => c.l)), 'sup'); }
+        return out;
+    };
+    // Resting orders much larger than their neighbours within ±range of price.
+    TA.walls = (book, price, range = 0.006, k = 2) => {
+        if (!book || !book.bids || !book.bids.length || !price) return [];
+        const lv = [...book.bids.map(x => ({ price: x[0], size: x[1], side: 'bid' })), ...book.asks.map(x => ({ price: x[0], size: x[1], side: 'ask' }))]
+            .filter(x => Math.abs(x.price / price - 1) <= range && x.size > 0);
+        if (lv.length < 8) return [];
+        const sizes = lv.map(x => x.size).sort((a, b) => a - b), med = sizes[Math.floor(sizes.length / 2)];
+        const floor = Math.max(med * 4, sizes[Math.floor(sizes.length * 0.9)]);
+        const pick = side => lv.filter(x => x.side === side && x.size >= floor).sort((a, b) => b.size - a.size).slice(0, k);
+        return [...pick('bid'), ...pick('ask')];
+    };
+
+    // ── Instant backtest of the window model ───────────────────
+    // Replays every complete 15-minute window in the 1-minute history: at
+    // minutes 5 and 10, what P(up) would the volatility model have given,
+    // and was it right? → { n, hit, brier, buckets }
+    TA.backtest = (c1, checkpoints = [5, 10], minHistory = 60) => {
+        const idx = new Map(c1.map((c, i) => [c.t, i]));
+        const samples = [];
+        for (const w of TA.windowHistory(c1)) {
+            const i0 = idx.get(w.start);
+            if (i0 == null || i0 < minHistory || i0 + 14 >= c1.length) continue;
+            if (c1[i0 + 14].t !== w.start + 840) continue; // gap in the data
+            const open = c1[i0].o, up = c1[i0 + 14].c >= open;
+            for (const cp of checkpoints) {
+                const j = i0 + cp - 1;
+                const closes = c1.slice(Math.max(0, j - 240), j + 1).map(c => c.c);
+                const sigma = Math.max(TA.ewmaVol(closes) || 0, 0.00015);
+                const p = TA.probAbove(c1[j].c, open, 15 - cp, sigma);
+                if (isFinite(p)) samples.push({ p, up, cp });
+            }
+        }
+        const n = samples.length;
+        if (!n) return { n: 0, hit: NaN, brier: NaN, buckets: [] };
+        const hit = samples.filter(s => (s.p >= 0.5) === s.up).length / n;
+        const brier = TA.mean(samples.map(s => (s.p - (s.up ? 1 : 0)) ** 2));
+        // Calibration by confidence: |p − 0.5| buckets, folded so 30% UP = 70% DOWN.
+        const edges = [0.5, 0.6, 0.7, 0.8, 0.9, 1.0001];
+        const buckets = [];
+        for (let b = 0; b < edges.length - 1; b++) {
+            const inB = samples.filter(s => { const c = Math.max(s.p, 1 - s.p); return c >= edges[b] && c < edges[b + 1]; });
+            if (!inB.length) continue;
+            buckets.push({ lo: edges[b], hi: Math.min(edges[b + 1], 1), n: inB.length, pred: TA.mean(inB.map(s => Math.max(s.p, 1 - s.p))), act: inB.filter(s => (s.p >= 0.5) === s.up).length / inB.length });
+        }
+        return { n, windows: n / checkpoints.length, hit, brier, buckets };
+    };
+
+    // ── Trade results & risk guard ─────────────────────────────
+    TA.pnlOf = j => {
+        if (j.kind === 'contract') return j.result === 'won' ? j.qty * (1 - j.cost) : j.result === 'lost' ? -j.qty * j.cost : null;
+        if (j.exit > 0) return (j.exit - j.entry) * j.qty * (j.side === 'short' ? -1 : 1);
+        return null;
+    };
+    // st: { bankroll, dailyLossPct, maxTrades, coolLosses, coolMin }
+    // → { state: 'ok'|'cool'|'stop', reason, today:{trades, pnl}, streak, coolUntil, limit }
+    TA.riskStatus = (journal, st, nowMs) => {
+        const d = new Date(nowMs), startDay = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+        const today = journal.filter(j => j.t >= startDay);
+        const pnl = TA.sum(today.map(j => TA.pnlOf(j) || 0));
+        const settled = journal.filter(j => TA.pnlOf(j) != null).sort((a, b) => b.t - a.t);
+        let streak = 0; for (const j of settled) { if (TA.pnlOf(j) < 0) streak++; else break; }
+        const limit = st.bankroll * (st.dailyLossPct || 0) / 100;
+        const coolUntil = st.coolLosses > 0 && streak >= st.coolLosses && settled.length ? (settled[0].settledAt || settled[0].t) + (st.coolMin || 0) * 60000 : 0;
+        let state = 'ok', reason = '';
+        if (limit > 0 && pnl <= -limit) { state = 'stop'; reason = 'Daily loss limit reached'; }
+        else if (st.maxTrades > 0 && today.length >= st.maxTrades) { state = 'stop'; reason = 'Max trades for today reached'; }
+        else if (coolUntil > nowMs) { state = 'cool'; reason = `${streak} losses in a row — cooling down`; }
+        return { state, reason, today: { trades: today.length, pnl }, streak, coolUntil, limit };
+    };
+
     if (typeof module === 'object' && module.exports) module.exports = TA;
     else root.TA = TA;
 })(typeof window !== 'undefined' ? window : globalThis);

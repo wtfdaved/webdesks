@@ -79,6 +79,16 @@
                         <div class="tape num" id="tape"></div>
                     </section>
                 </div>
+                <div class="t-row2">
+                    <section class="pn glass">
+                        <div class="pn-h"><h2>Key levels &amp; walls</h2><span class="sp"></span><span class="small dim">on chart: Levels</span></div>
+                        <div class="scroll" id="levels" style="max-height:330px"></div>
+                    </section>
+                    <section class="pn glass">
+                        <div class="pn-h"><h2>Timeframe confluence</h2><span class="sp"></span><span class="pill" id="mtf-sum">—</span></div>
+                        <div id="mtf"></div>
+                    </section>
+                </div>
             </div>
 
             <aside class="t-side">
@@ -114,10 +124,26 @@
                     <div class="pn-h"><h2>Signals</h2><span class="sp"></span><span class="pill" id="sig-total">—</span></div>
                     <div id="signals"></div>
                 </section>
+
             </aside>
         </div>
 
         <div class="t-row3">
+            <section class="pn glass">
+                <div class="pn-h"><h2>Risk guard</h2><span class="sp"></span><span class="pill" id="risk-state">—</span></div>
+                <div id="risk"></div>
+            </section>
+            <section class="pn glass">
+                <div class="pn-h"><h2>Paper autopilot</h2><span class="sp"></span><span class="small dim">model’s picks, 1 contract each</span></div>
+                <div id="paper-stats"></div>
+                <canvas class="cv ptrack" id="cv-paper" aria-label="Paper trading equity curve"></canvas>
+                <div class="scroll" id="paper-list" style="max-height:220px"></div>
+            </section>
+            <section class="pn glass">
+                <div class="pn-h"><h2>Model backtest</h2><span class="sp"></span><span class="small dim" id="bt-sum"></span></div>
+                <div id="backtest"></div>
+            </section>
+            
             <section class="pn glass">
                 <div class="pn-h"><h2>Window history</h2><span class="sp"></span><span class="small dim">15-min, newest right</span></div>
                 <div id="hist"></div>

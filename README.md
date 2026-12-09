@@ -199,6 +199,22 @@ the site, never indexed, never cached, same Glass look.
   sizer, trade journal (CSV export), price alerts and an alert when a contract
   shows edge. Keys: `1–4` timeframe, `L` lock, `S` settings, `J` journal, `A` alert.
 
+**v0.45 additions**
+- **Risk guard** — daily loss limit (% of bankroll), max trades per day and a
+  cool-down after N losses in a row, counted from the journal. While it is
+  tripped, “Best position” still shows the model’s pick but sizes it at 0.
+- **Paper autopilot** — in every window where the model finds an edge it
+  records one contract at the ask (fees included) and settles it at the
+  window close: win rate, P&L, ROI and an equity curve of following the model.
+- **Model backtest** — replays the window model at minutes 5 and 10 over the
+  last ~20 h of 1-minute data: hit rate, Brier score and calibration by
+  confidence band (on target / over- / under-confident).
+- **Timeframe confluence** — 1m / 5m / 15m / 1h trend scores and how many agree.
+- **Key levels & walls** — previous window and 1 h high/low, today’s open,
+  yesterday’s high/low and large resting orders, listed and drawn on the chart.
+- Fix: the order book is now built once and updated in place, with a
+  full-width depth shade per row — no more flashing slivers every refresh.
+
 **The model** (`trade/app/analysis.js`): EWMA volatility of 1-minute returns;
 lognormal P(settle ≥ K) with the settlement's 60-second averaging (variance
 σ²(τ − ⅔) for τ ≥ 1 min, σ²τ³/3 inside the last minute); blended 75/25 with

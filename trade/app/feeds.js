@@ -137,7 +137,7 @@
 
     // ── Start ──────────────────────────────────────────────────
     F.start = async () => {
-        try { F.c1 = await F.candles(60, 2); } catch (e) { F.c1 = []; }
+        try { F.c1 = await F.candles(60, 4); } catch (e) { F.c1 = []; }
         emit('candles', F.c1);
         coinbase();
         // Silent feed for 20 s → stale; 45 s → switch source.
