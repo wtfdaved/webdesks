@@ -14,10 +14,10 @@
     const mmss = min => { const s = Math.max(0, Math.round(min * 60)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
     const etTime = ms => new Date(ms).toLocaleTimeString('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit' });
 
-    const DEFAULTS = { bankroll: 1000, riskPct: 2, brokerFee: 0.01, minEdge: 0.04, kellyFrac: 0.25, autoLock: 15, sound: true, notify: false, blend: 0.25, endAlert: true, edgeAlert: true };
+    const DEFAULTS = { bankroll: 1000, riskPct: 2, brokerFee: 0.01, minEdge: 0.04, kellyFrac: 0.25, autoLock: 15, sound: true, notify: false, blend: 0.25, endAlert: true, edgeAlert: true, dailyLossPct: 5, maxTrades: 12, coolLosses: 3, coolMin: 30 };
     const S = {
-        role: 'member', data: { settings: { ...DEFAULTS }, journal: [], alerts: [], scorecard: [] },
-        gran: 900, series: {}, ov: { ema9: true, ema21: true, vwap: true, bb: false },
+        role: 'member', data: { settings: { ...DEFAULTS }, journal: [], alerts: [], scorecard: [], paper: [] },
+        gran: 900, series: {}, ov: { ema9: true, ema21: true, vwap: true, bb: false, levels: true },
         markets: [], mkErr: '', trades: [], ptrack: [], win: null, model: null, rec: null, lastBestKey: '', sizeSide: 'long'
     };
     const set = () => S.data.settings;
@@ -80,7 +80,8 @@
         { key: 'ema9', label: 'EMA 9', color: '#ffbd59' },
         { key: 'ema21', label: 'EMA 21', color: '#8fa6ff' },
         { key: 'vwap', label: 'VWAP', color: '#d48cff', dash: [5, 3] },
-        { key: 'bb', label: 'Bollinger', color: 'rgba(255,255,255,.35)' }
+        { key: 'bb', label: 'Bollinger', color: 'rgba(255,255,255,.35)' },
+        { key: 'levels', label: 'Levels & walls', color: '#5fd1c9' }
     ];
     function seriesFor(g) {
         if (g === 60) return FEED.c1;
@@ -111,10 +112,11 @@
         const vw = new Array(anchor).fill(NaN).concat(TA.vwap(d.slice(anchor)));
         const bb = TA.bollinger(closes, 20, 2);
         const vals = { ema9: TA.ema(closes, 9), ema21: TA.ema(closes, 21), vwap: vw };
-        const overlays = OV.filter(o => o.key !== 'bb').map(o => ({ ...o, on: S.ov[o.key], values: vals[o.key] }));
+        const overlays = OV.filter(o => o.key !== 'bb' && o.key !== 'levels').map(o => ({ ...o, on: S.ov[o.key], values: vals[o.key] }));
         overlays.push({ key: 'bbu', color: 'rgba(255,255,255,.3)', on: S.ov.bb, values: bb.upper }, { key: 'bbl', color: 'rgba(255,255,255,.3)', on: S.ov.bb, values: bb.lower }, { key: 'bbm', color: 'rgba(255,255,255,.15)', dash: [2, 3], on: S.ov.bb, values: bb.mid });
         const lines = [];
         if (S.win && S.win.open) lines.push({ price: S.win.open, color: '#5b7bff', ink: '#fff', label: 'Window open', dash: [6, 4] });
+        if (S.ov.levels) (S.levels || []).forEach(l => lines.push({ price: l.price, color: l.kind === 'wall-bid' ? 'rgba(52,210,123,.75)' : l.kind === 'wall-ask' ? 'rgba(255,91,91,.75)' : 'rgba(95,209,201,.7)', label: l.name, dash: l.kind && l.kind.startsWith('wall') ? [8, 3] : [2, 6] }));
         S.data.alerts.filter(a => a.on).forEach(a => lines.push({ price: a.price, color: '#ffbd59', label: 'Alert ' + (a.dir === 'above' ? '≥' : '≤'), dash: [2, 4] }));
         if (FEED.last) lines.push({ price: FEED.last.price, color: FEED.last.dir < 0 ? '#ff5b5b' : '#34d27b', dash: [1, 3] });
         chart.set({ data: d, overlays, lines, gran: S.gran });
@@ -128,14 +130,30 @@
 
     // ── Depth & book ───────────────────────────────────────────
     let depth;
+    // The ladder is built once and updated in place; each row carries its own
+    // full-width depth shade (bids grow from the middle leftwards, asks rightwards).
+    const LEVELS = 12;
+    const fmtSize = v => (v >= 0.001 ? fmt(v, 4) : v > 0 ? v.toFixed(6) : '0');
+    function bookShell() {
+        const side = (cls, title) => `<div class="lad ${cls}"><div class="lad-h"><span>${title}</span><span>Size</span><span>Total</span></div>${Array.from({ length: LEVELS }, () => '<div class="lad-r"><span></span><span></span><span></span></div>').join('')}</div>`;
+        $('#book').innerHTML = side('b', 'Bid') + side('a', 'Ask');
+    }
     function renderBook(b) {
         depth.set({ bids: b.bids, asks: b.asks });
-        const n = 12, bids = b.bids.slice(0, n), asks = b.asks.slice(0, n);
+        if (!$('#book .lad')) bookShell();
+        const bids = b.bids.slice(0, LEVELS), asks = b.asks.slice(0, LEVELS);
         let cb = 0, ca = 0;
         const bc = bids.map(x => (cb += x[1])), ac = asks.map(x => (ca += x[1]));
         const mx = Math.max(cb, ca) || 1;
-        const rows = (arr, cum, cls) => arr.map((x, i) => `<tr class="${cls}"><td class="${cls === 'b' ? 'up' : 'down'}">${fmt(x[0], 2)}</td><td>${fmt(x[1], 4)}</td><td>${fmt(cum[i], 3)}<span class="bar" style="width:${cum[i] / mx * 100}%"></span></td></tr>`).join('');
-        $('#book').innerHTML = `<table><thead><tr><th>Bid</th><th>Size</th><th>Total</th></tr></thead><tbody>${rows(bids, bc, 'b')}</tbody></table><table><thead><tr><th>Ask</th><th>Size</th><th>Total</th></tr></thead><tbody>${rows(asks, ac, 'a')}</tbody></table>`;
+        const fill = (cls, arr, cum, dir, col) => $$(`#book .lad.${cls} .lad-r`).forEach((row, i) => {
+            const x = arr[i], sp = row.children;
+            if (!x) { sp[0].textContent = sp[1].textContent = sp[2].textContent = ''; row.style.background = 'none'; return; }
+            sp[0].textContent = fmt(x[0], 2); sp[1].textContent = fmtSize(x[1]); sp[2].textContent = fmt(cum[i], 3);
+            const w = Math.round(cum[i] / mx * 1000) / 10;
+            row.style.background = `linear-gradient(${dir}, ${col} ${w}%, transparent ${w}%)`;
+        });
+        fill('b', bids, bc, 'to left', 'var(--up-soft)');
+        fill('a', asks, ac, 'to right', 'var(--down-soft)');
         const price = FEED.last ? FEED.last.price : (b.bids[0] && b.asks[0] ? (b.bids[0][0] + b.asks[0][0]) / 2 : 0);
         if (price) {
             const lo = price * 0.999, hi = price * 1.001;
@@ -227,6 +245,7 @@
         const c = FEED.c1.find(c => c.t * 1000 === win.end - 60000);
         if (r) { r.close = c ? c.c : price; r.up = r.close >= r.open; save(); }
         S.lastBestKey = '';
+        setTimeout(settlePaper, 4000);
     }
 
     // ── Contracts ──────────────────────────────────────────────
@@ -307,10 +326,12 @@
         if (ranked && ranked.best) {
             const { r, side, e } = ranked.best;
             const kStake = st.bankroll * st.kellyFrac * e.kelly, cap = st.bankroll * st.riskPct / 100;
-            const qty = Math.max(0, Math.floor(Math.min(kStake, cap) / e.cost));
+            const guard = S.risk && S.risk.state !== 'ok' ? S.risk : null;
+            const qty = guard ? 0 : Math.max(0, Math.floor(Math.min(kStake, cap) / e.cost));
             const conf = confidence(model, e.edge);
-            el.className = 'rec ' + (side === 'yes' ? 'long' : 'short');
-            el.innerHTML = `<div class="act">Buy ${esc(sideName(r.m, side))} @ ${cents(e.price)}${confBars(conf)}</div>
+            if (!warn && w.elapsed >= 1) paperOpen(r.m, side, e, w);
+            el.className = 'rec ' + (guard ? '' : side === 'yes' ? 'long' : 'short');
+            el.innerHTML = `${guard ? guardBanner(guard) : ''}<div class="act">${guard ? 'Model pick: ' : ''}Buy ${esc(sideName(r.m, side))} @ ${cents(e.price)}${confBars(conf)}</div>
                 <div class="small dim">${esc(mkLabel(r.m))}</div>
                 <div class="rec-nums num">
                     <div class="kv"><small>Win prob</small><b>${pct(e.q, 0)}</b></div>
@@ -322,7 +343,7 @@
                 <ul class="why">${why.map(x => `<li>${esc(x)}</li>`).join('')}<li>Kelly ${pct(e.kelly, 0)} × ${st.kellyFrac} capped at ${st.riskPct}% of ${usd(st.bankroll, 0)} → ${usd(qty * e.cost)} at risk.</li><li>${esc(spot)}</li></ul>`;
             S.rec = { kind: 'contract', ticker: r.m.ticker, label: sideName(r.m, side) + ' · ' + mkLabel(r.m), side, price: e.price, cost: e.cost, q: e.q, qty };
             const key = r.m.ticker + side;
-            if (st.edgeAlert && key !== S.lastBestKey && e.edge >= Math.max(st.minEdge, 0.06) && !warn) notify('Edge found', `Buy ${sideName(r.m, side)} @ ${cents(e.price)} · model ${pct(e.q, 0)}`);
+            if (!guard && st.edgeAlert && key !== S.lastBestKey && e.edge >= Math.max(st.minEdge, 0.06) && !warn) notify('Edge found', `Buy ${sideName(r.m, side)} @ ${cents(e.price)} · model ${pct(e.q, 0)}`);
             S.lastBestKey = key;
             return;
         }
@@ -459,11 +480,7 @@
     const atrUnit = px => { const a = TA.atr(FEED.c1.slice(-60), 14); const v = a[a.length - 1]; return (v > 0 ? v : px * 0.0008) * Math.sqrt(15) * 0.8; };
 
     // ── Journal ────────────────────────────────────────────────
-    function pnlOf(j) {
-        if (j.kind === 'contract') return j.result === 'won' ? j.qty * (1 - j.cost) : j.result === 'lost' ? -j.qty * j.cost : null;
-        if (j.exit > 0) return (j.exit - j.entry) * j.qty * (j.side === 'short' ? -1 : 1);
-        return null;
-    }
+    const pnlOf = TA.pnlOf;
     function renderJournal() {
         const js = S.data.journal.slice().sort((a, b) => b.t - a.t);
         const done = js.filter(j => pnlOf(j) != null);
@@ -479,12 +496,12 @@
     document.addEventListener('click', async e => {
         const row = e.target.closest('[data-j]'); if (!row) return;
         const j = S.data.journal.find(x => x.id === row.dataset.j); if (!j) return;
-        if (e.target.closest('[data-won]')) j.result = 'won';
-        else if (e.target.closest('[data-lost]')) j.result = 'lost';
-        else if (e.target.closest('[data-exit]')) { const v = await K.prompt('Exit price', FEED.last ? FEED.last.price.toFixed(2) : '', 'Price you closed at', 'number'); if (!(+v > 0)) return; j.exit = +v; }
+        if (e.target.closest('[data-won]')) { j.result = 'won'; j.settledAt = Date.now(); }
+        else if (e.target.closest('[data-lost]')) { j.result = 'lost'; j.settledAt = Date.now(); }
+        else if (e.target.closest('[data-exit]')) { const v = await K.prompt('Exit price', FEED.last ? FEED.last.price.toFixed(2) : '', 'Price you closed at', 'number'); if (!(+v > 0)) return; j.exit = +v; j.settledAt = Date.now(); }
         else if (e.target.closest('[data-del]')) { if (!await K.confirm('Delete this trade?', 'It will be removed from your journal.')) return; S.data.journal = S.data.journal.filter(x => x !== j); }
         else return;
-        save(); renderJournal();
+        save(); renderJournal(); renderRisk();
     });
     async function addJournal(pre = {}) {
         const v = await K.modal({
@@ -563,6 +580,8 @@
                 ${f('s-kelly', 'Kelly fraction (0.25 = quarter Kelly)', st.kellyFrac, 0.05, 0.05, 1)}${f('s-edge', 'Minimum edge to trade ($, 0.04 = 4¢)', st.minEdge, 0.01, 0, 0.5)}
                 ${f('s-fee', 'Your fee per contract ($, on top of the exchange fee)', st.brokerFee, 0.005, 0, 0.5)}${f('s-blend', 'Weight of history vs model (0–0.6)', st.blend, 0.05, 0, 0.6)}
                 ${f('s-lock', 'Auto-lock after idle (minutes, max 30)', st.autoLock, 1, 1, 30)}
+                ${f('s-dloss', 'Risk guard: daily loss limit (% of bankroll, 0 = off)', st.dailyLossPct, 0.5, 0, 100)}${f('s-maxt', 'Risk guard: max trades per day (0 = off)', st.maxTrades, 1, 0, 500)}
+                ${f('s-cooln', 'Risk guard: cool down after this many losses in a row (0 = off)', st.coolLosses, 1, 0, 20)}${f('s-coolm', 'Cool-down length (minutes)', st.coolMin, 5, 0, 1440)}
             </div>
             <label class="check"><input type="checkbox" id="s-sound" ${st.sound ? 'checked' : ''}> Sounds</label>
             <label class="check"><input type="checkbox" id="s-notify" ${st.notify ? 'checked' : ''}> Desktop notifications when this tab is in the background</label>
@@ -578,7 +597,8 @@
                     return {
                         bankroll: n('#s-bank', 1, 1e9, st.bankroll), riskPct: n('#s-risk', 0.1, 100, st.riskPct), kellyFrac: n('#s-kelly', 0.05, 1, st.kellyFrac),
                         minEdge: n('#s-edge', 0, 0.5, st.minEdge), brokerFee: n('#s-fee', 0, 0.5, st.brokerFee), blend: n('#s-blend', 0, 0.6, st.blend),
-                        autoLock: Math.round(n('#s-lock', 1, 30, st.autoLock)), sound: $('#s-sound', b).checked, notify: $('#s-notify', b).checked
+                        autoLock: Math.round(n('#s-lock', 1, 30, st.autoLock)), sound: $('#s-sound', b).checked, notify: $('#s-notify', b).checked,
+                        dailyLossPct: n('#s-dloss', 0, 100, st.dailyLossPct), maxTrades: Math.round(n('#s-maxt', 0, 500, st.maxTrades)), coolLosses: Math.round(n('#s-cooln', 0, 20, st.coolLosses)), coolMin: n('#s-coolm', 0, 1440, st.coolMin)
                     };
                 }
             }]
@@ -587,7 +607,7 @@
         Object.assign(st, v);
         if (st.notify && 'Notification' in window && Notification.permission === 'default') Notification.requestPermission();
         TR.autoLock(st.autoLock);
-        save(); $('#sizer').dataset.ready = ''; renderSizer(); renderAlerts();
+        save(); $('#sizer').dataset.ready = ''; renderSizer(); renderAlerts(); renderRisk();
         K.toast('Settings saved');
     }
     async function changeCode() {
@@ -633,6 +653,116 @@
         chartDirty = true; renderChart();
     }
 
+
+    // ══ Feature: risk guard ═══════════════════════════════════
+    const guardBanner = g => `<p class="guard">${I('shield-alert', 'sm')} Risk guard: ${esc(g.reason)}${g.state === 'cool' ? ` until ${esc(new Date(g.coolUntil).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }))}` : ' — no new trades today'}. Size set to 0.</p>`;
+    function renderRisk() {
+        const r = TA.riskStatus(S.data.journal, set(), Date.now()), st = set();
+        S.risk = r;
+        const bar = (v, max, bad) => `<div class="meter"><i style="left:0;width:${max > 0 ? Math.min(100, v / max * 100) : 0}%;background:${bad ? 'var(--down)' : 'var(--gold)'}"></i></div>`;
+        const pill = $('#risk-state');
+        pill.className = 'pill ' + (r.state === 'ok' ? 'ok' : r.state === 'cool' ? 'warn' : 'bad');
+        pill.textContent = r.state === 'ok' ? 'Clear to trade' : r.state === 'cool' ? 'Cooling down' : 'Stopped for today';
+        const loss = Math.max(0, -r.today.pnl);
+        $('#risk').innerHTML = `${r.state !== 'ok' ? guardBanner(r) : ''}
+            <div class="sig"><div>Today’s P&amp;L <b class="num ${r.today.pnl >= 0 ? 'up' : 'down'}">${usd(r.today.pnl)}</b><small>${r.limit > 0 ? `Stop at −${usd(r.limit, 0)} (${st.dailyLossPct}% of bankroll)` : 'No daily loss limit'}</small></div>${bar(loss, r.limit, loss >= r.limit && r.limit > 0)}</div>
+            <div class="sig"><div>Trades today <b class="num">${r.today.trades}${st.maxTrades > 0 ? ' / ' + st.maxTrades : ''}</b><small>${st.maxTrades > 0 ? 'Overtrading cap' : 'No cap'}</small></div>${bar(r.today.trades, st.maxTrades, st.maxTrades > 0 && r.today.trades >= st.maxTrades)}</div>
+            <div class="sig"><div>Losing streak <b class="num">${r.streak}</b><small>${st.coolLosses > 0 ? `${st.coolMin} min pause after ${st.coolLosses} in a row` : 'No cool-down'}</small></div>${bar(r.streak, st.coolLosses || 0, r.state === 'cool')}</div>
+            <p class="note">Counts the trades you log in the journal. Change the limits in Settings (S).</p>`;
+    }
+
+    // ══ Feature: paper-trading autopilot ══════════════════════
+    // Every window where the model finds an edge, it "buys" one contract at
+    // the ask (fees included) and settles it at the window close — a running,
+    // honest record of what following the recommendations would have made.
+    function paperOpen(m, side, e, w) {
+        const P = S.data.paper;
+        if (P.some(t => t.start === w.start)) return;
+        P.push({ id: K.uid(), start: w.start, end: w.end, t: Date.now(), ticker: m.ticker, side, price: e.price, cost: +e.cost.toFixed(4), q: +e.q.toFixed(4), open: S.win.open });
+        if (P.length > 1000) P.splice(0, P.length - 1000);
+        save();
+    }
+    function settlePaper() {
+        let changed = false;
+        for (const t of S.data.paper) {
+            if (t.result || Date.now() < t.end + 1000) continue;
+            const c = FEED.c1.find(c => c.t * 1000 === t.end - 60000);
+            if (c && Date.now() > t.end + 3000) {
+                const up = c.c >= t.open, won = t.side === 'yes' ? up : !up;
+                t.close = c.c; t.result = won ? 'won' : 'lost'; t.pnl = +(won ? 1 - t.cost : -t.cost).toFixed(4); changed = true;
+            } else if (Date.now() > t.end + 3 * 3600000) { t.result = 'void'; changed = true; }
+        }
+        if (changed) save();
+    }
+    let paperSpark = null;
+    function renderPaper() {
+        const done = S.data.paper.filter(t => t.result === 'won' || t.result === 'lost').sort((a, b) => a.start - b.start);
+        const open = S.data.paper.filter(t => !t.result);
+        const wins = done.filter(t => t.result === 'won').length;
+        const pnl = TA.sum(done.map(t => t.pnl)), staked = TA.sum(done.map(t => t.cost));
+        const avgEdge = done.length ? TA.mean(done.map(t => t.q - t.price)) : NaN;
+        $('#paper-stats').innerHTML = `<div class="win-grid num">
+            <div class="kv"><small>Picks settled</small><b>${done.length}</b></div>
+            <div class="kv"><small>Win rate</small><b>${done.length ? pct(wins / done.length, 0) : '—'}</b></div>
+            <div class="kv"><small>P&amp;L / contract</small><b class="${pnl >= 0 ? 'up' : 'down'}">${done.length ? usd(pnl) : '—'}</b></div>
+            <div class="kv"><small>ROI</small><b class="${pnl >= 0 ? 'up' : 'down'}">${staked ? signed(pnl / staked, v => pct(v, 1)) : '—'}</b></div>
+            <div class="kv"><small>Avg model edge</small><b>${isFinite(avgEdge) ? signed(avgEdge, cents) : '—'}</b></div>
+            <div class="kv"><small>Open</small><b>${open.length ? open.map(t => (t.side === 'yes' ? 'UP ' : 'DOWN ') + cents(t.price)).join(', ') : '—'}</b></div></div>`;
+        // Equity curve, scaled into 0–1 for the sparkline.
+        let eq = 0; const pts = done.map(t => (eq += t.pnl));
+        const lo = Math.min(0, ...pts), hi = Math.max(0, ...pts), span = hi - lo || 1;
+        if (!paperSpark) paperSpark = CH.spark($('#cv-paper'));
+        paperSpark.set(pts.length > 1 ? pts.map((v, i) => ({ x: i / (pts.length - 1), y: (v - lo) / span })) : []);
+        $('#paper-list').innerHTML = S.data.paper.slice(-8).reverse().map(t => `<div class="sig"><div><b>${t.side === 'yes' ? 'UP' : 'DOWN'} @ ${cents(t.price)}</b> <span class="dim num">model ${pct(t.q, 0)}</span><small>${esc(etTime(t.start))}–${esc(etTime(t.end))} ET · open ${fmt(t.open, 0)}${t.close ? ' → ' + fmt(t.close, 0) : ''}</small></div><div style="text-align:right" class="num">${t.result === 'won' || t.result === 'lost' ? `<b class="${t.pnl >= 0 ? 'up' : 'down'}">${usd(t.pnl)}</b>` : `<span class="pill">${t.result === 'void' ? 'no data' : 'open'}</span>`}</div></div>`).join('') || '<p class="empty">The autopilot logs the model’s pick in each window that has an edge. Keep the terminal open to build a record.</p>';
+    }
+
+    // ══ Feature: multi-timeframe confluence ═══════════════════
+    function renderMtf() {
+        const cf = TA.confluence([
+            { label: '1m', candles: FEED.c1.slice(-120) },
+            { label: '5m', candles: TA.resample(FEED.c1, 300).slice(-120) },
+            { label: '15m', candles: (S.series[900] || []).slice(-120) },
+            { label: '1h', candles: (S.series[3600] || []).slice(-120) }
+        ]);
+        S.mtf = cf;
+        const meter = s => { const w = Math.abs(s) * 50; return `<div class="meter"><i style="${s >= 0 ? `left:50%;width:${w}%;background:var(--up)` : `left:${50 - w}%;width:${w}%;background:var(--down)`}"></i></div>`; };
+        const pill = $('#mtf-sum');
+        pill.className = 'pill ' + (cf.agree >= 3 && cf.side !== 'flat' ? (cf.side === 'up' ? 'ok' : 'bad') : '');
+        pill.textContent = cf.total ? (cf.side === 'flat' ? 'Mixed' : `${cf.agree}/${cf.total} ${cf.side === 'up' ? 'bullish' : 'bearish'}`) : '—';
+        $('#mtf').innerHTML = cf.rows.map(r => `<div class="sig"><div><b>${r.label}</b> <span class="${r.dir === 'up' ? 'up' : r.dir === 'down' ? 'down' : 'dim'}">${r.dir === 'up' ? '▲ up' : r.dir === 'down' ? '▼ down' : '◆ flat'}</span> <span class="dim num">RSI ${fmt(r.rsi, 0)}</span></div>${meter(r.score)}</div>`).join('') +
+            `<p class="note">${cf.agree >= 3 && cf.side !== 'flat' ? `Timeframes line up ${cf.side === 'up' ? 'bullish' : 'bearish'} — ${cf.side === 'up' ? 'UP' : 'DOWN'} picks have the wind behind them.` : 'Timeframes disagree — expect chop; demand more edge.'}</p>`;
+    }
+
+    // ══ Feature: key levels & order-book walls ════════════════
+    function renderLevels() {
+        if (!FEED.last) return;
+        const px = FEED.last.price;
+        const lv = TA.keyLevels(FEED.c1, S.series[900] || [], Date.now());
+        const walls = TA.walls(FEED.book, px).map(w => ({ name: (w.side === 'bid' ? 'Bid wall ' : 'Ask wall ') + fmt(w.size, 2) + ' ₿', price: w.price, kind: 'wall-' + w.side }));
+        S.levels = [...lv, ...walls];
+        chartDirty = true;
+        const rows = S.levels.slice().sort((a, b) => b.price - a.price);
+        const nearest = rows.reduce((m, l) => (Math.abs(l.price - px) < Math.abs((m || { price: Infinity }).price - px) ? l : m), null);
+        $('#levels').innerHTML = rows.length ? `<table class="tbl num"><thead><tr><th>Level</th><th>Price</th><th>Distance</th></tr></thead><tbody>${rows.map(l => `<tr class="${l === nearest ? 'hl' : ''}"><td>${l.kind && l.kind.startsWith('wall') ? (l.kind === 'wall-bid' ? '🟩 ' : '🟥 ') : ''}${esc(l.name)}</td><td>${fmt(l.price, l.kind && l.kind.startsWith('wall') ? 2 : 0)}</td><td class="${l.price >= px ? 'down' : 'up'}">${signed(l.price - px, v => fmt(v, 0))}</td></tr>`).join('')}</tbody></table><p class="note">Walls are resting orders ≥ 4× the typical size within ±0.6%. Price often stalls at these — and S/R near the strike makes a window harder to call.</p>` : '<p class="empty">Gathering levels…</p>';
+    }
+
+    // ══ Feature: instant backtest & calibration ═══════════════
+    function renderBacktest() {
+        const bt = TA.backtest(FEED.c1);
+        const box = $('#backtest');
+        if (!bt.n) { box.innerHTML = '<p class="empty">Needs a few hours of 1-minute history…</p>'; return; }
+        $('#bt-sum').textContent = `${Math.round(bt.windows)} windows`;
+        box.innerHTML = `<div class="win-grid num">
+            <div class="kv"><small>Hit rate</small><b>${pct(bt.hit, 0)}</b></div>
+            <div class="kv"><small>Brier score</small><b class="${bt.brier < 0.2 ? 'up' : bt.brier > 0.24 ? 'down' : ''}">${fmt(bt.brier, 3)}</b></div>
+            <div class="kv"><small>Calls tested</small><b>${bt.n}</b></div></div>
+            <table class="tbl num" style="margin-top:8px"><thead><tr><th>Model said</th><th>Calls</th><th>Right</th><th>Calibration</th></tr></thead><tbody>${bt.buckets.map(b => {
+                const gap = b.act - b.pred;
+                return `<tr><td>${pct(b.lo, 0)}–${pct(b.hi, 0)}</td><td>${b.n}</td><td>${pct(b.act, 0)}</td><td class="${Math.abs(gap) < 0.07 ? 'up' : gap < 0 ? 'down' : 'dim'}">${Math.abs(gap) < 0.07 ? 'on target' : gap < 0 ? 'over-confident' : 'under-confident'}</td></tr>`;
+            }).join('')}</tbody></table>
+            <p class="note">Replays the volatility model at minutes 5 and 10 of every complete window in the last ~20 h. Brier 0.250 = coin flip; lower is better. If a band says over-confident, ask for more edge there.</p>`;
+    }
+
     // ── Boot ───────────────────────────────────────────────────
     async function boot() {
         const g = await TR.guard();
@@ -641,7 +771,7 @@
             const d = await TR.rpc('trade_get_data', { p_token: TR.token() });
             if (d && typeof d === 'object') {
                 S.data.settings = { ...DEFAULTS, ...(d.settings || {}) };
-                ['journal', 'alerts', 'scorecard'].forEach(k => { if (Array.isArray(d[k])) S.data[k] = d[k]; });
+                ['journal', 'alerts', 'scorecard', 'paper'].forEach(k => { if (Array.isArray(d[k])) S.data[k] = d[k]; });
             }
         } catch (e) { K.toast('Couldn’t load your saved data: ' + e.message, 4000); }
         TR.autoLock(set().autoLock);
@@ -673,13 +803,14 @@
         FEED.on('candles', () => { chartDirty = true; });
         renderJournal(); renderAlerts();
 
-        await Promise.all([FEED.start(), loadSeries(900), loadMarkets()]);
+        await Promise.all([FEED.start(), loadSeries(900), loadSeries(3600), loadMarkets()]);
         renderSizer();
 
         // Render loops: chart & tape 4×/s, analysis 1×/s, contracts every 5 s, candles every minute.
         setInterval(() => { renderChart(); renderTape(); feedPill(); }, 250);
         const analyse = () => {
             renderClock();
+            S.risk = TA.riskStatus(S.data.journal, set(), Date.now());
             const m = compute();
             S.model = m;
             const ranked = renderMarkets(m);
@@ -687,8 +818,11 @@
         };
         analyse(); setInterval(analyse, 1000);
         renderHistory(); setInterval(renderHistory, 15000);
+        const slow = () => { settlePaper(); renderPaper(); renderRisk(); renderMtf(); renderLevels(); };
+        slow(); setInterval(slow, 5000);
+        renderBacktest(); setInterval(renderBacktest, 60000);
         setInterval(loadMarkets, 5000);
-        setInterval(() => { if (!document.hidden) loadSeries(S.gran === 3600 ? 3600 : 900).then(() => { chartDirty = true; }); }, 60000);
+        setInterval(() => { if (!document.hidden) Promise.all([loadSeries(900), loadSeries(3600)]).then(() => { chartDirty = true; }); }, 60000);
     }
 
     const run = () => boot().catch(e => { console.error(e); K.toast(e.message, 6000); });

@@ -97,6 +97,8 @@
                 ctx.stroke(); ctx.setLineDash([]); ctx.lineWidth = 1;
             });
             // Horizontal lines (window open, alerts, last price)
+            // Labels that would overlap one already drawn are skipped (lines still show).
+            const placed = [];
             S.lines.forEach(l => {
                 if (!(l.price > lo && l.price < hi)) return;
                 const yy = Math.round(y(l.price)) + .5;
@@ -104,7 +106,7 @@
                 ctx.fillStyle = l.color; ctx.fillRect(pw, yy - 9, R, 18);
                 ctx.fillStyle = l.ink || '#111'; ctx.font = '600 11px Inter'; ctx.textBaseline = 'middle';
                 ctx.fillText(fmt(l.price, 0), pw + 5, yy); ctx.textBaseline = 'alphabetic';
-                if (l.label) { ctx.fillStyle = l.color; ctx.font = '600 10.5px Inter'; ctx.fillText(l.label, 6, yy - 4); }
+                if (l.label && !placed.some(p => Math.abs(p - yy) < 13)) { placed.push(yy); ctx.fillStyle = l.color; ctx.font = '600 10.5px Inter'; ctx.fillText(l.label, 6, yy - 4); }
             });
             // Crosshair
             if (S.hover) {
