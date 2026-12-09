@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <script src="/secure/slash.js"></script>
+    <title>WebDesks Trade — Private</title>
+    <meta name="robots" content="noindex, nofollow, noarchive">
+    <meta name="referrer" content="no-referrer">
+    <meta name="theme-color" content="#1d1916">
+    <meta name="color-scheme" content="dark">
+    <link rel="icon" type="image/svg+xml" href="/trade/icon.svg">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/secure/secure.css">
+    <link rel="stylesheet" href="/trade/trade.css">
+</head>
+<body>
+    <div class="room" aria-hidden="true"></div>
+
+    <section id="gate" class="gate" hidden>
+        <div class="gate-card glass">
+            <div class="brand big"><span class="logo trade-logo">₿</span><span class="brand-txt">Trade<small>by WebDesks · private</small></span></div>
+            <h1>Members only.</h1>
+            <p class="lead">This area is private. Sign in with your WebDesks account to continue.</p>
+            <div class="gate-actions"><a class="btn primary lg wide" href="/login?next=/trade/">Sign in</a></div>
+            <p data-gate-note class="small dim"><a href="/">Back to WebDesks</a></p>
+        </div>
+    </section>
+
+    <div id="boot" class="boot"><span class="spinner"></span></div>
+    <section id="lock" class="gate" hidden></section>
+    <div id="modal-root"></div>
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+    <script src="/trade/sdk.js"></script>
+    <script src="/supabase-config.js"></script>
+    <script src="/secure/icons.js" defer></script>
+    <script src="/secure/kit.js" defer></script>
+    <script src="/trade/core.js" defer></script>
+    <script src="/trade/lock.js" defer></script>
+</body>
+</html>

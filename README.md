@@ -169,6 +169,85 @@ environment variables `SUPABASE_URL` / `SUPABASE_ANON_KEY` override
 
 Test locally exactly as Cloudflare serves it: `npx wrangler pages dev .`
 
+## v0.44: WebDesks Trade (`/trade/`) — private BTC 15-minute terminal
+
+A private, members-only trading terminal for Bitcoin's 15-minute windows (the
+"Bitcoin up or down in 15 minutes" event contracts Robinhood offers through
+its prediction-markets hub, series `KXBTC15M`). Not linked from the rest of
+the site, never indexed, never cached, same Glass look.
+
+### What it shows
+
+- **Live price** (every trade), bid/ask/spread, 24 h stats, feed health and a
+  countdown ring for the current quarter-hour window (ET).
+- **Chart** — 1m / 5m / 15m / 1h candles with volume, EMA 9/21, VWAP,
+  Bollinger, the window-open (strike) line, alert lines; wheel zoom, drag pan.
+- **Depth chart + order book** (±0.25–2 %) and book imbalance near price.
+- **This window** — open/strike, change, time left, typical 15-min move,
+  likely close range and **P(close ≥ open)** with its path through the window.
+- **Best position now** — the contract side with the largest expected value
+  after fees (edge = model probability − ask; Kelly sizing capped by your max
+  risk), or fair prices to buy below when nothing has edge; a spot plan
+  (entry / ATR stop / target). No entries are suggested in the final minute,
+  while settlement is being averaged.
+- **15-min contracts** with model probability and YES/NO edge per contract.
+- **Signals** — trend (EMA), RSI, MACD, 5-min momentum, order book, trade
+  flow and VWAP, each scored −1…+1, combined into a small drift tilt.
+- **Probability ladder** — P(above/below) for strikes around the price.
+- Time & sales (whales flagged), window history (up rate, streaks, ranges),
+  a **model scorecard** (hit rate + Brier score of its own calls), position
+  sizer, trade journal (CSV export), price alerts and an alert when a contract
+  shows edge. Keys: `1–4` timeframe, `L` lock, `S` settings, `J` journal, `A` alert.
+
+**The model** (`trade/app/analysis.js`): EWMA volatility of 1-minute returns;
+lognormal P(settle ≥ K) with the settlement's 60-second averaging (variance
+σ²(τ − ⅔) for τ ≥ 1 min, σ²τ³/3 inside the last minute); blended 75/25 with
+how often the last ~10 hours of the same-length stretches moved that far;
+exchange fee `ceil(0.07·C·P·(1−P))` plus your per-contract fee. It is
+information, not advice.
+
+**Data.** Robinhood has no public market-data API, so prices, candles and the
+book come straight from the public Coinbase Exchange feed in the browser, with
+automatic fail-over to Kraken. Contract quotes come through
+`/api/trade/markets` (members only, one fixed upstream, not an open proxy).
+
+### Security — four locks, enforced on the server
+
+1. A WebDesks account, 2. **two-step verification passed in this session**
+(aal2 — accounts without an authenticator are asked to add one), 3. a row in
+`trade_members`, added by the owner, 4. the member's own **access code**, set
+the first time they enter (8+ characters, no runs/repeats; stored as a bcrypt
+hash; 5 wrong tries lock for 15 min, doubling each time up to 24 h).
+
+- `supabase/migrations/20261209120000_trade_terminal.sql`: the tables have RLS
+  on with **no policies and no grants** — the browser can only call
+  `SECURITY DEFINER` functions that check the caller every time. A correct code
+  returns a 256-bit session token; only its SHA-256 is stored. Sessions expire
+  after 8 h or 30 min idle; at most 5 per member.
+- The token lives in the tab's `sessionStorage` and in an `HttpOnly; Secure;
+  SameSite=Strict` `__Host-` cookie set by `/api/trade/session` (Origin-checked).
+- `functions/trade/_middleware.js` re-checks the cookie with the database on
+  **every** request for `/trade/app/*` and `/trade/admin/*` (admin: owner
+  only), so a lock, pause or removal applies on the next request. Encoded,
+  double-slash and upper-case variants of those paths are refused.
+- `_headers`: `script-src 'self'` (supabase-js is self-hosted in
+  `trade/vendor/`), `connect-src` limited to Supabase and the two exchanges,
+  `no-store`, `noindex`, no framing. The service worker skips `/trade/`.
+- Auto-lock after 1–30 idle minutes, `L` to lock, locking one tab locks all.
+- **Admin** (`/trade/admin/`): find WebDesks accounts by exact username or
+  email (no partial search), grant, pause/resume, reset code, clear lockout,
+  end sessions, notes, and a 180-day security log. Members are WebDesks
+  accounts, so deleting an account removes its access.
+
+### Setup
+
+1. The migration runs with the others on merge (or paste it into the SQL editor).
+2. Open `webdesks.app/trade`, sign in, pass two-step and **Claim as owner**.
+   Only the oldest WebDesks account (the site owner's) can claim. If that
+   isn't yours, in the SQL editor: `select public.trade_make_owner('you@example.com');`
+3. Forgotten owner code (SQL editor):
+   `update public.trade_members set code_hash = null, failed_count = 0, locked_until = null where role = 'owner';`
+
 ## v0.43: Cut, Circle, the encrypted vault and two-step verification
 
 Two new member apps in the Glass look, plus account security that covers the

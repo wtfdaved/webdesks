@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'webdesks-v41.0';
+const CACHE_VERSION = 'webdesks-v41.1';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -104,6 +104,8 @@ self.addEventListener('fetch', (e) => {
   if (url.origin === self.location.origin) {
     // Server functions (the private calendar feed fetcher) are never cached.
     if (url.pathname === '/sw.js' || url.pathname.startsWith('/api/')) return;
+    // The private trading terminal is never cached on the device.
+    if (url.pathname === '/trade' || url.pathname.startsWith('/trade/')) return;
     if (req.mode !== 'navigate') return networkFirst(e);
     // Offline pages: the pretty URL, its .html / index.html file, then the app.
     const p = url.pathname;
