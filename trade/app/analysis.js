@@ -457,9 +457,84 @@
         };
     };
 
+    // ── Window forecast ────────────────────────────────────────
+    // Where the settlement price is likely to land, how far price has to go to
+    // flip the call, and what P(UP) becomes if price just sits here.
+    TA.forecast = (price, open, left, sigma, drift = 0, cal = null) => {
+        const sd = Math.sqrt(Math.max(TA.effVar(sigma, left), 0));
+        const mu = drift * Math.max(0, left);
+        const med = price * Math.exp(mu);
+        const band = z => [price * Math.exp(mu - z * sd), price * Math.exp(mu + z * sd)];
+        const p = TA.calibrate(TA.probAbove(price, open, left, sigma, drift), cal);
+        // σ-distance to the strike and the move that flips the favourite.
+        const z = sd > 0 ? (Math.log(price / open) + mu) / sd : 0;
+        const hold = [10, 5, 2, 1].filter(m => m < left - 0.2).map(m => ({ left: m, p: TA.calibrate(TA.probAbove(price, open, m, sigma, 0), cal) }));
+        return { p, med, sd, z, flip: open - price, p50: band(0.6745), p80: band(1.2816), p95: band(1.96), hold };
+    };
+
+    // ── Next-window outlook (from 15-minute history) ───────────
+    // Up-rates conditioned on what just happened, with counts so you can see
+    // how much each one is worth. Shrunk towards the base rate (8 pseudo-obs).
+    TA.nextWindow = (c15, nowMs, curMoveSig = NaN, etHour = null) => {
+        const rows = (c15 || []).filter(c => c.o > 0 && c.c > 0 && c.t * 1000 < TA.windowOf(nowMs).start);
+        if (rows.length < 200) return null;
+        const r = rows.map(c => Math.log(c.c / c.o));
+        const sd = Math.sqrt(TA.mean(r.map(x => x * x))) || 1e-9;
+        const up = rows.map(c => c.c >= c.o);
+        const base = up.filter(Boolean).length / up.length;
+        const shrink = (k, n) => (k + 8 * base) / (n + 8);
+        const cond = pred => { let n = 0, k = 0; for (let i = 1; i < rows.length; i++) if (pred(i)) { n++; if (up[i]) k++; } return { n, p: n ? shrink(k, n) : NaN, raw: n ? k / n : NaN }; };
+        const bucket = x => (x > 1 ? 'big up' : x > 0 ? 'up' : x > -1 ? 'down' : 'big down');
+        const out = { base, n: rows.length, rows: [] };
+        if (isFinite(curMoveSig)) {
+            const b = bucket(curMoveSig);
+            out.rows.push({ label: `After a “${b}” window (like this one so far)`, ...cond(i => bucket(r[i - 1] / sd) === b) });
+        }
+        // Streak of the last finished windows (plus this one if it is decided).
+        let streak = 0; const last = up[up.length - 1];
+        for (let i = up.length - 1; i >= 0 && up[i] === last; i--) streak++;
+        if (streak >= 2) out.rows.push({ label: `After ${Math.min(streak, 4)}+ ${last ? 'ups' : 'downs'} in a row`, ...cond(i => { if (i < streak) return false; for (let k = 1; k <= Math.min(streak, 4); k++) if (up[i - k] !== last) return false; return true; }) });
+        if (etHour != null) {
+            const hourOf = t => +new Date(t * 1000).toLocaleString('en-US', { timeZone: 'America/New_York', hour: 'numeric', hourCycle: 'h23' });
+            const hrs = rows.map(c => hourOf(c.t));
+            out.rows.push({ label: `Windows starting in the ${etHour}:00 ET hour`, ...cond(i => hrs[i] === etHour) });
+        }
+        const strong = out.rows.filter(x => x.n >= 30 && Math.abs(x.p - 0.5) >= 0.04);
+        out.lean = strong.length ? TA.mean(strong.map(x => x.p)) : base;
+        return out;
+    };
+
+    // ── Pre-trade checklist ────────────────────────────────────
+    // ctx: { side:'yes'|'no', edge, minEdge, left, elapsed, risk, mtf, score,
+    //        regime, pModel, emp, spread } → { items:[{ok, label, note}], score, verdict }
+    TA.checklist = c => {
+        const dir = c.side === 'yes' ? 1 : -1, items = [];
+        const add = (ok, label, note) => items.push({ ok, label, note });
+        add(c.edge >= c.minEdge, 'Edge after fees', isFinite(c.edge) ? `${(c.edge * 100).toFixed(0)}¢ vs ${(c.minEdge * 100).toFixed(0)}¢ needed` : 'no contract price');
+        add(c.left >= 2 && c.elapsed >= 0.5, 'Timing', c.left < 2 ? 'under 2 min left — fees eat late entries' : c.elapsed < 0.5 ? 'strike still setting' : `${c.left.toFixed(1)} min left`);
+        add(!c.risk || c.risk.state === 'ok', 'Risk guard', !c.risk || c.risk.state === 'ok' ? 'clear' : c.risk.reason);
+        add(!c.mtf || !c.mtf.total || c.mtf.side === 'flat' || (c.mtf.side === 'up') === (dir > 0), 'Timeframes', !c.mtf || !c.mtf.total ? 'n/a' : c.mtf.side === 'flat' ? 'mixed' : `${c.mtf.agree}/${c.mtf.total} ${c.mtf.side}`);
+        add(Math.sign(c.score || 0) !== -dir || Math.abs(c.score || 0) < 0.15, 'Signals', `composite ${(c.score || 0) >= 0 ? '+' : ''}${(c.score || 0).toFixed(2)}`);
+        add(!c.regime || c.regime.label !== 'Extreme', 'Volatility', c.regime ? `${c.regime.label.toLowerCase()} ×${c.regime.ratio.toFixed(2)}` : 'n/a');
+        add(!isFinite(c.emp) || Math.abs(c.pModel - c.emp) < 0.12, 'Model vs history', isFinite(c.emp) ? `${Math.round(c.pModel * 100)}% vs ${Math.round(c.emp * 100)}%` : 'no history');
+        add(!isFinite(c.spread) || c.spread <= 0.04, 'Contract spread', isFinite(c.spread) ? `${Math.round(c.spread * 100)}¢` : 'n/a');
+        const score = items.filter(i => i.ok).length;
+        const verdict = !items[0].ok || !items[2].ok ? 'skip' : score >= 7 ? 'go' : score >= 5 ? 'caution' : 'skip';
+        return { items, score, verdict };
+    };
+
+    // ── Open position: hold or sell? ───────────────────────────
+    // q = model's chance this side pays $1, bid = what the market pays now.
+    TA.positionAdvice = (q, bid, cost, brokerFee = 0.01) => {
+        const fee = bid > 0 && bid < 1 ? TA.exchangeFee(bid, 100) / 100 + brokerFee : 0;
+        const exit = bid > 0 ? bid - fee : NaN;
+        const action = !isFinite(exit) ? 'hold' : exit > q + 0.02 ? 'sell' : q < 0.25 && exit > 0.05 && exit > q ? 'cut' : 'hold';
+        return { exit, hold: q, action, upl: isFinite(exit) ? exit - cost : NaN, ev: q - cost };
+    };
+
     // ── Trade results & risk guard ─────────────────────────────
     TA.pnlOf = j => {
-        if (j.kind === 'contract') return j.result === 'won' ? j.qty * (1 - j.cost) : j.result === 'lost' ? -j.qty * j.cost : null;
+        if (j.kind === 'contract') return j.result === 'won' ? j.qty * (1 - j.cost) : j.result === 'lost' ? -j.qty * j.cost : j.result === 'sold' && j.exit > 0 ? j.qty * (j.exit - (j.exitFee || 0) - j.cost) : null;
         if (j.exit > 0) return (j.exit - j.entry) * j.qty * (j.side === 'short' ? -1 : 1);
         return null;
     };

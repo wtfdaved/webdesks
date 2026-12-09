@@ -20,10 +20,10 @@
     <div id="boot" class="boot"><span class="spinner"></span></div>
 
     <div id="app" class="t-app" hidden>
-        <header class="t-top">
-            <a class="brand sm" href="/trade/app/" title="WebDesks Trade"><span class="logo trade-logo">₿</span><span class="brand-txt">Trade<small>BTC · 15 min</small></span></a>
-            <div class="t-price"><b id="px" class="num">—</b><span id="chg" class="num small"></span></div>
-            <div class="t-stats">
+        <header class="t-top" id="top">
+            <a class="brand sm t-brand" href="/trade/app/" title="WebDesks Trade"><span class="logo trade-logo">₿</span><span class="brand-txt">Trade<small>BTC · 15 min</small></span></a>
+            <div class="t-price"><b id="px" class="num">—</b><span id="chg" class="chg num"></span></div>
+            <div class="t-stats" id="t-stats">
                 <div class="t-stat"><small>Bid</small><span id="bid" class="num up">—</span></div>
                 <div class="t-stat"><small>Ask</small><span id="ask" class="num down">—</span></div>
                 <div class="t-stat"><small>Spread</small><span id="spr" class="num">—</span></div>
@@ -31,14 +31,16 @@
                 <div class="t-stat"><small>24h low</small><span id="lo" class="num">—</span></div>
                 <div class="t-stat"><small>24h vol</small><span id="vol" class="num">—</span></div>
             </div>
-            <div class="t-right">
-                <span id="feed" class="feed" title="Market data source"><i></i><span>Connecting</span></span>
-                <div id="wclock" class="win-clock" title="Time left in this 15-minute window">
-                    <svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="4"/><circle id="ring" cx="18" cy="18" r="15" fill="none" stroke="#5b7bff" stroke-width="4" stroke-linecap="round" stroke-dasharray="94.25" stroke-dashoffset="0"/></svg>
-                    <div class="t"><small id="wlabel">Window</small><b id="wleft" class="num">--:--</b></div>
-                </div>
+            <span id="feed" class="feed" title="Market data source"><i></i><span>Connecting</span><em>…</em></span>
+            <div id="wclock" class="win-clock" title="Time left in this 15-minute window">
+                <svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="4"/><circle id="ring" cx="18" cy="18" r="15" fill="none" stroke="#5b7bff" stroke-width="4" stroke-linecap="round" stroke-dasharray="94.25" stroke-dashoffset="0"/></svg>
+                <div class="t"><small id="wlabel">Window</small><b id="wleft" class="num">--:--</b></div>
+                <span class="wc-p num" id="wc-p" title="Model P(UP) for this window"></span>
+            </div>
+            <div class="t-icons">
                 <span id="clock" class="small dim num" title="New York time"></span>
                 <a class="btn sm rh-link" href="https://robinhood.com/crypto/BTC" target="_blank" rel="noopener noreferrer" title="Open Bitcoin on Robinhood">Robinhood ↗</a>
+                <button class="icon-btn" id="btn-layout" title="Customize layout (E)"></button>
                 <a class="icon-btn" id="admin-link" href="/trade/admin/" title="Admin — who has access" hidden></a>
                 <button class="icon-btn" id="btn-settings" title="Settings (S)"></button>
                 <button class="icon-btn" id="btn-lock" title="Lock now (L)"></button>
@@ -46,139 +48,182 @@
         </header>
 
         <div class="t-grid">
-            <div class="t-main">
-                <section class="pn glass">
+            <div class="zone z-main" data-zone="main">
+                <section class="pn glass full" data-p="chart" data-title="Price chart">
                     <div class="pn-h">
-                        <h2>BTC-USD</h2>
-                        <div class="seg" id="tf"><button data-g="60">1m</button><button data-g="300">5m</button><button data-g="900" class="on">15m</button><button data-g="3600">1h</button></div>
-                        <div class="legend" id="legend"></div>
-                        <span class="sp"></span>
-                        <span class="small dim" id="chart-src"></span>
+                    <h2>BTC-USD</h2>
+                    <div class="seg" id="tf"><button data-g="60">1m</button><button data-g="300">5m</button><button data-g="900" class="on">15m</button><button data-g="3600">1h</button></div>
+                    <div class="legend" id="legend"></div>
+                    <span class="sp"></span>
+                    <span class="small dim" id="chart-src"></span>
                     </div>
                     <div class="chart-wrap"><canvas class="cv" id="cv-candles" aria-label="Candlestick chart"></canvas><div class="cv-tip num" id="tip"></div></div>
                 </section>
-                <div class="t-row2">
-                    <section class="pn glass">
-                        <div class="pn-h"><h2>Depth</h2><div class="seg" id="drange"><button data-r="0.0025">±0.25%</button><button data-r="0.005" class="on">±0.5%</button><button data-r="0.01">±1%</button><button data-r="0.02">±2%</button></div><span class="sp"></span><span class="small dim num" id="dtip"></span></div>
-                        <div class="depth-wrap"><canvas class="cv" id="cv-depth" aria-label="Order book depth chart"></canvas></div>
-                        <div class="imb" title="Bid vs ask size within ±0.1%"><i id="imb-b" style="width:50%"></i><u></u></div>
-                        <div class="prob-sub"><span id="imb-l" class="up num"></span><span class="dim">Book imbalance ±0.1%</span><span id="imb-r" class="down num"></span></div>
-                    </section>
-                    <section class="pn glass">
-                        <div class="pn-h"><h2>Order book</h2><div class="seg" id="bgroup" title="Group price levels"><button data-g="0.01">0.01</button><button data-g="1">$1</button><button data-g="5">$5</button><button data-g="10">$10</button></div><span class="sp"></span><span class="small dim num" id="book-spr"></span><span class="small dim" id="book-src"></span></div>
-                        <div class="book num" id="book"></div>
-                    </section>
-                </div>
-                <div class="t-row2">
-                    <section class="pn glass">
-                        <div class="pn-h"><h2>Probability map</h2><span class="sp"></span><span class="small dim num" id="heat-tip">P(UP) by time left × distance from strike</span></div>
-                        <div class="heat-wrap"><canvas class="cv" id="cv-heat" aria-label="Probability of UP by minutes left and distance from the strike"></canvas></div>
-                        <p class="note">White line: this window so far. Dot: now. Green = UP favoured, red = DOWN; the deeper the colour, the surer the model.</p>
-                    </section>
-                    <section class="pn glass">
-                        <div class="pn-h"><h2>Volatility regime</h2><span class="sp"></span><span class="pill" id="vol-state">—</span></div>
-                        <div id="volreg"></div>
-                    </section>
-                </div>
-                <div class="t-row2">
-                    <section class="pn glass">
-                        <div class="pn-h"><h2>Probability ladder</h2><span class="sp"></span><span class="small dim">at window close</span></div>
-                        <div class="scroll" id="ladder" style="max-height:340px"></div>
-                    </section>
-                    <section class="pn glass">
-                        <div class="pn-h"><h2>Time &amp; sales</h2><span class="sp"></span><span class="small dim num" id="flow"></span></div>
-                        <div class="tape num" id="tape"></div>
-                    </section>
-                </div>
-                <div class="t-row2">
-                    <section class="pn glass">
-                        <div class="pn-h"><h2>Key levels &amp; walls</h2><span class="sp"></span><span class="small dim">on chart: Levels</span></div>
-                        <div class="scroll" id="levels" style="max-height:330px"></div>
-                    </section>
-                    <section class="pn glass">
-                        <div class="pn-h"><h2>Timeframe confluence</h2><span class="sp"></span><span class="pill" id="mtf-sum">—</span></div>
-                        <div id="mtf"></div>
-                    </section>
-                </div>
+
+                <section class="pn glass" data-p="rec" data-title="Best position now">
+                    <div class="pn-h"><h2>Best position now</h2><span class="sp"></span><button class="btn sm" id="btn-log-rec">Log it</button></div>
+                    <div id="ck-badge" class="ck-badge"></div>
+                    <div id="rec" class="rec"><div class="empty">Analysing…</div></div>
+                </section>
+
+                <section class="pn glass" data-p="forecast" data-title="Model forecast">
+                    <div class="pn-h"><h2>Model forecast</h2><span class="sp"></span><span class="pill" id="fc-pill">—</span></div>
+                    <div id="fc-head" class="fc-head"></div>
+                    <div class="fan-wrap"><canvas class="cv" id="cv-fan" aria-label="This window's price path and the forecast range to the close"></canvas></div>
+                    <div id="fc-body"></div>
+                </section>
+
+                <section class="pn glass" data-p="depth" data-title="Depth chart">
+                    <div class="pn-h"><h2>Depth</h2><div class="seg" id="drange"><button data-r="0.0025">±0.25%</button><button data-r="0.005" class="on">±0.5%</button><button data-r="0.01">±1%</button><button data-r="0.02">±2%</button></div><span class="sp"></span><span class="small dim num" id="dtip"></span></div>
+                    <div class="depth-wrap"><canvas class="cv" id="cv-depth" aria-label="Order book depth chart"></canvas></div>
+                    <div class="imb" title="Bid vs ask size within ±0.1%"><i id="imb-b" style="width:50%"></i><u></u></div>
+                    <div class="prob-sub"><span id="imb-l" class="up num"></span><span class="dim">Book imbalance ±0.1%</span><span id="imb-r" class="down num"></span></div>
+                </section>
+
+                <section class="pn glass" data-p="book" data-title="Order book">
+                    <div class="pn-h"><h2>Order book</h2><div class="seg" id="bgroup" title="Group price levels"><button data-g="0.01">0.01</button><button data-g="1">$1</button><button data-g="5">$5</button><button data-g="10">$10</button></div><span class="sp"></span><span class="small dim num" id="book-spr"></span><span class="small dim" id="book-src"></span></div>
+                    <div class="book num" id="book"></div>
+                </section>
+
+                <section class="pn glass" data-p="heat" data-title="Probability map">
+                    <div class="pn-h"><h2>Probability map</h2><span class="sp"></span><span class="small dim num" id="heat-tip">P(UP) by time left × distance from strike</span></div>
+                    <div class="heat-wrap"><canvas class="cv" id="cv-heat" aria-label="Probability of UP by minutes left and distance from the strike"></canvas></div>
+                    <p class="note">White line: this window so far. Dot: now. Green = UP favoured, red = DOWN; the deeper the colour, the surer the model.</p>
+                </section>
+
+                <section class="pn glass" data-p="vol" data-title="Volatility regime">
+                    <div class="pn-h"><h2>Volatility regime</h2><span class="sp"></span><span class="pill" id="vol-state">—</span></div>
+                    <div id="volreg"></div>
+                </section>
+
+                <section class="pn glass" data-p="ladder" data-title="Probability ladder">
+                    <div class="pn-h"><h2>Probability ladder</h2><span class="sp"></span><span class="small dim">at window close</span></div>
+                    <div class="scroll" id="ladder" style="max-height:340px"></div>
+                </section>
+
+                <section class="pn glass" data-p="tape" data-title="Time & sales">
+                    <div class="pn-h"><h2>Time &amp; sales</h2><span class="sp"></span><span class="small dim num" id="flow"></span></div>
+                    <div class="tape num" id="tape"></div>
+                </section>
+
+                <section class="pn glass" data-p="levels" data-title="Key levels & walls">
+                    <div class="pn-h"><h2>Key levels &amp; walls</h2><span class="sp"></span><span class="small dim">on chart: Levels</span></div>
+                    <div class="scroll" id="levels" style="max-height:330px"></div>
+                </section>
+
+                <section class="pn glass" data-p="mtf" data-title="Timeframe confluence">
+                    <div class="pn-h"><h2>Timeframe confluence</h2><span class="sp"></span><span class="pill" id="mtf-sum">—</span></div>
+                    <div id="mtf"></div>
+                </section>
             </div>
 
-            <aside class="t-side">
-                <section class="pn glass">
+            <aside class="zone z-side" data-zone="side">
+                <section class="pn glass" data-p="window" data-title="This window">
                     <div class="pn-h"><h2 id="win-title">This window</h2><span class="sp"></span><span class="pill" id="strike-src"></span></div>
                     <div class="win-grid num">
-                        <div class="kv"><small>Open (strike)</small><b id="w-open">—</b></div>
-                        <div class="kv"><small>Now</small><b id="w-now">—</b></div>
-                        <div class="kv"><small>Change</small><b id="w-chg">—</b></div>
-                        <div class="kv"><small>Time left</small><b id="w-left">—</b></div>
-                        <div class="kv"><small>Typical 15-min move</small><b id="w-vol">—</b></div>
-                        <div class="kv"><small>Likely close range</small><b id="w-rng" style="font-size:12.5px">—</b></div>
+                    <div class="kv"><small>Open (strike)</small><b id="w-open">—</b></div>
+                    <div class="kv"><small>Now</small><b id="w-now">—</b></div>
+                    <div class="kv"><small>Change</small><b id="w-chg">—</b></div>
+                    <div class="kv"><small>Time left</small><b id="w-left">—</b></div>
+                    <div class="kv"><small>Typical 15-min move</small><b id="w-vol">—</b></div>
+                    <div class="kv"><small>Likely close range</small><b id="w-rng" style="font-size:12.5px">—</b></div>
                     </div>
                     <div class="prob">
-                        <div class="prob-bar num"><div class="pu" id="p-up" style="width:50%">▲ 50%</div><div class="pd" id="p-dn">50% ▼</div></div>
-                        <div class="prob-sub"><span>P(close ≥ open) — UP</span><span id="p-parts" class="num"></span><span>DOWN</span></div>
+                    <div class="prob-bar num"><div class="pu" id="p-up" style="width:50%">▲ 50%</div><div class="pd" id="p-dn">50% ▼</div></div>
+                    <div class="prob-sub"><span>P(close ≥ open) — UP</span><span id="p-parts" class="num"></span><span>DOWN</span></div>
                     </div>
                     <canvas class="cv ptrack" id="cv-ptrack" aria-label="Probability of UP through this window"></canvas>
                     <div class="prob-sub"><span><i class="key up-k"></i>model</span><span><i class="key mk-k"></i><span id="p-mkt" class="num">market</span></span></div>
                     <div id="settle" class="settle"></div>
                 </section>
 
-                <section class="pn glass">
-                    <div class="pn-h"><h2>Best position now</h2><span class="sp"></span><button class="btn sm" id="btn-log-rec">Log it</button></div>
-                    <div id="rec" class="rec"><div class="empty">Analysing…</div></div>
+                <section class="pn glass" data-p="position" data-title="Open positions">
+                    <div class="pn-h"><h2>Open positions</h2><span class="sp"></span><span class="pill" id="pos-sum">None</span></div>
+                    <div id="positions"></div>
                 </section>
 
-                <section class="pn glass">
+                <section class="pn glass" data-p="checklist" data-title="Pre-trade checklist">
+                    <div class="pn-h"><h2>Pre-trade checklist</h2><span class="sp"></span><span class="pill" id="ck-verdict">—</span></div>
+                    <div id="checklist"></div>
+                </section>
+
+                <section class="pn glass" data-p="contracts" data-title="15-min contracts">
                     <div class="pn-h"><h2>15-min contracts</h2><span class="sp"></span><span class="pill" id="mk-status">Loading</span></div>
                     <div class="scroll" id="markets"></div>
                     <p class="note">Robinhood’s “Bitcoin up or down” 15-minute event contracts (exchange-listed, series KXBTC15M). Edge = model probability − ask; EV is after the exchange fee and your per-contract fee.</p>
                 </section>
 
-                <section class="pn glass">
+                <section class="pn glass" data-p="signals" data-title="Signals">
                     <div class="pn-h"><h2>Signals</h2><span class="sp"></span><span class="pill" id="sig-total">—</span></div>
                     <div id="signals"></div>
                 </section>
 
+                <section class="pn glass" data-p="outlook" data-title="Next window outlook">
+                    <div class="pn-h"><h2>Next window outlook</h2><span class="sp"></span><span class="small dim" id="nw-title"></span></div>
+                    <div id="outlook"></div>
+                </section>
             </aside>
         </div>
 
-        <div class="t-row3">
-            <section class="pn glass">
-                <div class="pn-h"><h2>Risk guard</h2><span class="sp"></span><span class="pill" id="risk-state">—</span></div>
-                <div id="risk"></div>
-            </section>
-            <section class="pn glass">
-                <div class="pn-h"><h2>Paper autopilot</h2><span class="sp"></span><span class="small dim">model’s picks, 1 contract each</span></div>
-                <div id="paper-stats"></div>
-                <canvas class="cv ptrack" id="cv-paper" aria-label="Paper trading equity curve"></canvas>
-                <div class="scroll" id="paper-list" style="max-height:220px"></div>
-            </section>
-            <section class="pn glass">
-                <div class="pn-h"><h2>Model backtest</h2><span class="sp"></span><span class="small dim" id="bt-sum"></span></div>
-                <div id="backtest"></div>
-            </section>
-            <section class="pn glass">
-                <div class="pn-h"><h2>Your edge report</h2><span class="sp"></span><div class="seg" id="edge-src"><button data-e="journal" class="on">Journal</button><button data-e="paper">Paper</button></div></div>
-                <div id="edge"></div>
-            </section>
-            <section class="pn glass">
-                <div class="pn-h"><h2>Window history</h2><span class="sp"></span><span class="small dim">15-min, newest right</span></div>
-                <div id="hist"></div>
-            </section>
-            <section class="pn glass">
-                <div class="pn-h"><h2>Position sizer</h2><span class="sp"></span><div class="seg" id="sz-side"><button data-s="long" class="on">Long</button><button data-s="short">Short</button></div></div>
-                <div id="sizer"></div>
-            </section>
-            <section class="pn glass">
-                <div class="pn-h"><h2>Journal</h2><span class="sp"></span><button class="btn sm" id="btn-jcsv">CSV</button><button class="btn sm" id="btn-jadd">Add</button></div>
-                <div id="jstats"></div>
-                <div class="scroll" id="journal"></div>
-            </section>
-            <section class="pn glass">
-                <div class="pn-h"><h2>Alerts</h2><span class="sp"></span><button class="btn sm" id="btn-aadd">Add</button></div>
-                <div id="alerts"></div>
-            </section>
+        <div class="t-bottom">
+            <div class="zone z-bottom" data-zone="bottom">
+                <section class="pn glass" data-p="risk" data-title="Risk guard">
+                    <div class="pn-h"><h2>Risk guard</h2><span class="sp"></span><span class="pill" id="risk-state">—</span></div>
+                    <div id="risk"></div>
+                </section>
+
+                <section class="pn glass" data-p="paper" data-title="Paper autopilot">
+                    <div class="pn-h"><h2>Paper autopilot</h2><span class="sp"></span><span class="small dim">model’s picks, 1 contract each</span></div>
+                    <div id="paper-stats"></div>
+                    <canvas class="cv ptrack" id="cv-paper" aria-label="Paper trading equity curve"></canvas>
+                    <div class="scroll" id="paper-list" style="max-height:220px"></div>
+                </section>
+
+                <section class="pn glass" data-p="backtest" data-title="Model backtest">
+                    <div class="pn-h"><h2>Model backtest</h2><span class="sp"></span><span class="small dim" id="bt-sum"></span></div>
+                    <div id="backtest"></div>
+                </section>
+
+                <section class="pn glass" data-p="edge" data-title="Your edge report">
+                    <div class="pn-h"><h2>Your edge report</h2><span class="sp"></span><div class="seg" id="edge-src"><button data-e="journal" class="on">Journal</button><button data-e="paper">Paper</button></div></div>
+                    <div id="edge"></div>
+                </section>
+
+                <section class="pn glass" data-p="calendar" data-title="P&amp;L calendar">
+                    <div class="pn-h"><h2>P&amp;L calendar</h2><span class="sp"></span><button class="icon-btn xs" id="cal-prev" title="Previous month"></button><span class="small num" id="cal-title"></span><button class="icon-btn xs" id="cal-next" title="Next month"></button></div>
+                    <div id="calendar"></div>
+                </section>
+
+                <section class="pn glass" data-p="journal" data-title="Journal">
+                    <div class="pn-h"><h2>Journal</h2><span class="sp"></span><button class="btn sm" id="btn-jcsv">CSV</button><button class="btn sm" id="btn-jadd">Add</button></div>
+                    <div id="jstats"></div>
+                    <div class="scroll" id="journal"></div>
+                </section>
+
+                <section class="pn glass" data-p="history" data-title="Window history">
+                    <div class="pn-h"><h2>Window history</h2><span class="sp"></span><span class="small dim">15-min, newest right</span></div>
+                    <div id="hist"></div>
+                </section>
+
+                <section class="pn glass" data-p="sizer" data-title="Position sizer">
+                    <div class="pn-h"><h2>Position sizer</h2><span class="sp"></span><div class="seg" id="sz-side"><button data-s="long" class="on">Long</button><button data-s="short">Short</button></div></div>
+                    <div id="sizer"></div>
+                </section>
+
+                <section class="pn glass" data-p="alerts" data-title="Alerts">
+                    <div class="pn-h"><h2>Alerts</h2><span class="sp"></span><button class="btn sm" id="btn-aadd">Add</button></div>
+                    <div id="alerts"></div>
+                </section>
+            </div>
         </div>
         <p class="disclaimer">For information only — not financial advice. Probabilities come from a statistical model of recent price behaviour and can be wrong; event contracts and crypto can lose all of the money you put in. Prices are the Coinbase / Kraken BTC-USD order books, which Robinhood’s quotes track closely but not exactly.</p>
+    </div>
+
+    <div class="layout-bar" id="layout-bar" hidden>
+        <span class="lb-t"><b>Customize</b> <span class="dim">drag ⠿ or use the arrows · eye hides a panel</span></span>
+        <span class="sp"></span>
+        <button class="btn sm" id="lb-reset">Reset</button>
+        <button class="btn sm primary" id="lb-done">Done</button>
     </div>
 
     <div id="modal-root"></div>
