@@ -199,6 +199,21 @@ the site, never indexed, never cached, same Glass look.
   sizer, trade journal (CSV export), price alerts and an alert when a contract
   shows edge. Keys: `1–4` timeframe, `L` lock, `S` settings, `J` journal, `A` alert.
 
+**v0.47 additions**
+- **Mobile header** — three tidy rows (brand · feed · icons, price · window
+  clock, swipeable stat chips) that fold into a single price/clock bar on scroll.
+- **Model forecast** under the chart beside Best position: fan chart to the
+  close, expected settle, 50%/80% ranges, the move that flips the call and its
+  odds, and "if price holds" probabilities. P(UP) also shows in the header clock.
+- **Customize layout** (`E` or the grid icon) — drag, move up/down/across
+  columns, make wide or hide any panel; saved per member, with Reset.
+- **Open positions** — hold-or-sell advice from the live bid vs model value,
+  and "I sold it" to record an early exit.
+- **Pre-trade checklist** — 8 checks with a go / caution / skip verdict.
+- **Smart alerts** — probability threshold, model–market gap and green-light.
+- **Next window outlook** — history-based up-rates for the next window.
+- **P&L calendar** — monthly daily P&L with green-day and best/worst stats.
+
 **v0.46 additions**
 - **Auto-settling journal** — contract trades record their window, strike and
   ticker and settle themselves: first from the live settlement average, then

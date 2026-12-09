@@ -387,6 +387,50 @@
         return { set(d) { S = d; paint(); } };
     };
 
+    // ── Window fan: this window's path + the forecast cone to the close ──
+    // set({ start, end, now (ms), path:[{t, p}], open, price, band(minutesLeft, z) → [lo, hi] })
+    CH.fan = (canvas) => {
+        let S = null;
+        const paint = () => {
+            const W = st.w, H = st.h, c = COL();
+            ctx.clearRect(0, 0, W, H);
+            if (!S || !S.open) { ctx.fillStyle = c.axis; ctx.font = `12px ${FONT}`; ctx.fillText('Waiting for the model…', 12, 24); return; }
+            const R = 58, B = 18, pw = W - R, ph = H - B, len = S.end - S.start;
+            const X = t => (t - S.start) / len * pw;
+            const leftAt = t => (S.end - t) / 60000;
+            const steps = 24, cone = [];
+            for (let i = 0; i <= steps; i++) { const t = S.now + (S.end - S.now) * i / steps; cone.push({ t, b80: S.band(leftAt(t), 1.2816), b50: S.band(leftAt(t), 0.6745) }); }
+            let lo = Math.min(S.open, ...S.path.map(p => p.p), ...cone.map(k => k.b80[0])), hi = Math.max(S.open, ...S.path.map(p => p.p), ...cone.map(k => k.b80[1]));
+            const pad = (hi - lo) * 0.08 || 5; lo -= pad; hi += pad;
+            const Y = p => 6 + (hi - p) / (hi - lo) * (ph - 12);
+            // Grid + axis.
+            ctx.font = `10.5px ${FONT}`; ctx.textBaseline = 'middle'; ctx.textAlign = 'right';
+            const step = niceStep(hi - lo, 4);
+            for (let p = Math.ceil(lo / step) * step; p <= hi; p += step) { const yy = Math.round(Y(p)) + .5; ctx.strokeStyle = c.grid; ctx.beginPath(); ctx.moveTo(0, yy); ctx.lineTo(pw, yy); ctx.stroke(); ctx.fillStyle = c.axis; ctx.fillText(fmt(p, 0), W - 4, yy); }
+            ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+            [0, 5, 10, 15].forEach(m => { const xx = Math.min(pw - 12, Math.max(12, X(S.start + m * 60000))); ctx.fillText(m === 15 ? 'close' : m + 'm', xx, H - 4); });
+            ctx.textAlign = 'left';
+            // Settlement minute shading.
+            ctx.fillStyle = 'rgba(255,189,89,.07)'; ctx.fillRect(X(S.end - 60000), 0, pw - X(S.end - 60000), ph);
+            // Cone: 80% then 50%.
+            const area = (k, col) => { ctx.beginPath(); cone.forEach((q, i) => (i ? ctx.lineTo(X(q.t), Y(q[k][1])) : ctx.moveTo(X(q.t), Y(q[k][1])))); for (let i = cone.length - 1; i >= 0; i--) ctx.lineTo(X(cone[i].t), Y(cone[i][k][0])); ctx.closePath(); ctx.fillStyle = col; ctx.fill(); };
+            const favUp = S.price >= S.open;
+            area('b80', favUp ? 'rgba(52,210,123,.12)' : 'rgba(255,91,91,.12)');
+            area('b50', favUp ? 'rgba(52,210,123,.2)' : 'rgba(255,91,91,.2)');
+            ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.setLineDash([2, 3]); ctx.beginPath(); ctx.moveTo(X(S.now), Y(S.price)); ctx.lineTo(pw, Y(S.price)); ctx.stroke(); ctx.setLineDash([]);
+            // Strike.
+            const ys = Math.round(Y(S.open)) + .5;
+            ctx.strokeStyle = 'rgba(111,140,255,.9)'; ctx.setLineDash([6, 4]); ctx.beginPath(); ctx.moveTo(0, ys); ctx.lineTo(pw, ys); ctx.stroke(); ctx.setLineDash([]);
+            ctx.fillStyle = '#6f8cff'; rrect(ctx, pw + 2, ys - 9, R - 4, 18, 5); ctx.fill(); ctx.fillStyle = '#fff'; ctx.font = `700 10.5px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(fmt(S.open, 0), pw + R / 2, ys + .5); ctx.textAlign = 'left';
+            // Path so far.
+            if (S.path.length > 1) { ctx.beginPath(); S.path.forEach((p, i) => (i ? ctx.lineTo(X(p.t), Y(p.p)) : ctx.moveTo(X(p.t), Y(p.p)))); ctx.strokeStyle = '#f6f3ef'; ctx.lineWidth = 1.6; ctx.lineJoin = 'round'; ctx.stroke(); ctx.lineWidth = 1; }
+            ctx.fillStyle = favUp ? c.up : c.down; ctx.beginPath(); ctx.arc(X(S.now), Y(S.price), 4, 0, 7); ctx.fill();
+            ctx.textBaseline = 'alphabetic';
+        };
+        const { ctx, st } = setup(canvas, paint);
+        return { set(d) { S = d; paint(); } };
+    };
+
     // ── Bars (e.g. volatility by hour) ─────────────────────────
     // set({ values:[n], labels:[str], hi: index to highlight, fmt })
     CH.bars = (canvas) => {

@@ -58,7 +58,7 @@
         }
         lastPx = t.price;
         document.title = `${fmt(t.price, 0)} · BTC · WebDesks Trade`;
-        if (t.open24) { const c = t.price / t.open24 - 1; $('#chg').innerHTML = `<span class="${c >= 0 ? 'up' : 'down'}">${signed(c, v => pct(v, 2))}</span> <span class="dim">24h</span>`; }
+        if (t.open24) { const c = t.price / t.open24 - 1, el = $('#chg'); el.className = 'chg num ' + (c >= 0 ? 'cu' : 'cd'); el.textContent = signed(c, v => pct(v, 2)) + ' 24h'; }
         if (t.bid) $('#bid').textContent = fmt(t.bid, 2);
         if (t.ask) $('#ask').textContent = fmt(t.ask, 2);
         if (t.bid && t.ask) $('#spr').textContent = usd(t.ask - t.bid) + ' · ' + fmt((t.ask - t.bid) / t.price * 1e4, 2) + 'bp';
@@ -71,6 +71,7 @@
         el.className = 'feed ' + (st === 'live' ? 'live' : st === 'stale' ? 'stale' : st === 'down' ? 'down' : '');
         const lat = FEED.latency != null && FEED.latency < 10000 ? ` · ${FEED.latency} ms` : '';
         el.querySelector('span').textContent = (st === 'live' ? 'Live' : st === 'stale' ? 'Stale' : st === 'down' ? 'Reconnecting' : 'Connecting') + (FEED.src ? ' · ' + FEED.src : '') + (st === 'live' ? lat : '');
+        el.querySelector('em').textContent = st === 'live' ? 'Live' + lat : st === 'stale' ? 'Stale' : st === 'down' ? 'Retry' : '…';
         $('#chart-src').textContent = FEED.src ? 'Data: ' + FEED.src : '';
         $('#book-src').textContent = FEED.src || '';
     }
@@ -123,9 +124,10 @@
         if (S.win && S.win.open) lines.push({ kind: 'open', price: S.win.open, color: '#6f8cff', ink: '#fff', label: 'STRIKE · WINDOW OPEN' });
         // Only the levels that matter right now: the 4 nearest, plus the biggest wall per side.
         const px0 = FEED.last ? FEED.last.price : 0, isWall = l => l.kind && l.kind.startsWith('wall');
-        const near = (S.levels || []).filter(l => !isWall(l)).sort((a, b) => Math.abs(a.price - px0) - Math.abs(b.price - px0)).slice(0, 4);
+        const narrow = ($('#cv-candles').clientWidth || 900) < 620;
+        const near = (S.levels || []).filter(l => !isWall(l)).sort((a, b) => Math.abs(a.price - px0) - Math.abs(b.price - px0)).slice(0, narrow ? 2 : 4);
         const bigWall = side => (S.levels || []).filter(l => l.kind === 'wall-' + side).sort((a, b) => (b.weight || 0) - (a.weight || 0))[0];
-        if (o.levels) [...near, bigWall('bid'), bigWall('ask')].filter(Boolean).forEach(l => {
+        if (o.levels) [...near, ...(narrow ? [] : [bigWall('bid'), bigWall('ask')])].filter(Boolean).forEach(l => {
             const wall = l.kind && l.kind.startsWith('wall');
             lines.push({ kind: wall ? 'wall' : 'level', price: l.price, weight: l.weight, label: l.name, color: l.kind === 'wall-bid' ? '#34d27b' : l.kind === 'wall-ask' ? '#ff5b5b' : '#5fd1c9' });
         });
@@ -622,7 +624,7 @@
         else if (e.target.closest('[data-exit]')) { const v = await K.prompt('Exit price', FEED.last ? FEED.last.price.toFixed(2) : '', 'Price you closed at', 'number'); if (!(+v > 0)) return; j.exit = +v; j.src = 'manual'; j.settledAt = Date.now(); }
         else if (e.target.closest('[data-del]')) { if (!await K.confirm('Delete this trade?', 'It will be removed from your journal.')) return; S.data.journal = S.data.journal.filter(x => x !== j); }
         else return;
-        save(); renderJournal(); renderRisk(); renderEdge();
+        save(); renderJournal(); renderRisk(); renderEdge(); renderCalendar(); posKey = '';
     });
     const srcTag = t => (t.src === 'official' ? ' <span class="tag ok" title="Official exchange result">✓ official</span>' : t.src === 'estimate' ? ' <span class="tag" title="From the live settlement average — will be checked against the official result">est.</span>' : t.src === 'auto' ? ' <span class="tag">auto</span>' : '');
     async function addJournal(pre = {}) {
@@ -655,7 +657,7 @@
         if (!v) return;
         S.data.journal.push(v);
         if (S.data.journal.length > 2000) S.data.journal.shift();
-        save(); renderJournal(); renderRisk();
+        save(); renderJournal(); renderRisk(); posKey = '';
     }
     function journalCsv() {
         const rows = [['time', 'kind', 'side', 'qty', 'entry', 'cost', 'exit', 'result', 'settled_by', 'strike', 'settle_price', 'pnl', 'model_prob', 'note']];
@@ -670,7 +672,7 @@
         const st = set();
         $('#alerts').innerHTML = (S.data.alerts.length ? S.data.alerts.map(a => `<div class="sig" data-a="${esc(a.id)}"><div><b class="num">${a.dir === 'above' ? '≥' : '≤'} ${fmt(a.price, 2)}</b><small>${a.on ? 'Armed' : 'Triggered ' + esc(new Date(a.hit).toLocaleTimeString())}</small></div><div style="text-align:right">${a.on ? '' : `<button class="btn sm" data-rearm>Re-arm</button>`}<button class="icon-btn xs" data-adel>${I('trash-2', 'sm')}</button></div></div>`).join('') : '<p class="empty">No price alerts.</p>') +
             `<label class="check"><input type="checkbox" id="al-end" ${st.endAlert ? 'checked' : ''}> Beep 1 minute before each window closes</label>
-             <label class="check"><input type="checkbox" id="al-edge" ${st.edgeAlert ? 'checked' : ''}> Alert when a contract shows ${cents(Math.max(st.minEdge, 0.06))}+ edge</label>`;
+             <label class="check"><input type="checkbox" id="al-edge" ${st.edgeAlert ? 'checked' : ''}> Alert when a contract shows ${cents(Math.max(st.minEdge, 0.06))}+ edge</label>` + smartUi();
         $('#al-end').onchange = e => { st.endAlert = e.target.checked; save(); };
         $('#al-edge').onchange = e => { st.edgeAlert = e.target.checked; save(); };
     }
@@ -766,6 +768,7 @@
 
     // ── Keyboard ───────────────────────────────────────────────
     function keys(e) {
+        if (e.key === 'Escape' && S.editing && !$('.modal')) return setEditing(false);
         if (e.target.closest('input, textarea, select') || e.metaKey || e.ctrlKey || e.altKey || $('.modal')) return;
         const k = e.key.toLowerCase();
         const g = { 1: 60, 2: 300, 3: 900, 4: 3600 }[k];
@@ -774,7 +777,8 @@
         if (k === 's') return settings();
         if (k === 'j') return addJournal();
         if (k === 'a') return addAlert();
-        if (k === '?') return K.modal({ title: 'Keyboard shortcuts', body: `<table class="tbl"><tbody>${[['1 – 4', 'Chart: 1m / 5m / 15m / 1h'], ['L', 'Lock now'], ['S', 'Settings'], ['J', 'Log a trade'], ['A', 'Add a price alert'], ['Wheel / drag', 'Zoom / pan the chart · double-click to reset']].map(r => `<tr><td><kbd>${r[0]}</kbd></td><td>${r[1]}</td></tr>`).join('')}</tbody></table>` });
+        if (k === 'e') return setEditing(!S.editing);
+        if (k === '?') return K.modal({ title: 'Keyboard shortcuts', body: `<table class="tbl"><tbody>${[['1 – 4', 'Chart: 1m / 5m / 15m / 1h'], ['L', 'Lock now'], ['S', 'Settings'], ['J', 'Log a trade'], ['A', 'Add a price alert'], ['E', 'Customize layout'], ['Wheel / drag', 'Zoom / pan the chart · double-click to reset']].map(r => `<tr><td><kbd>${r[0]}</kbd></td><td>${r[1]}</td></tr>`).join('')}</tbody></table>` });
     }
     // Keep candles readable on narrow screens (~9 px per bar minimum).
     const fitBars = n => Math.max(30, Math.min(n, Math.round(($('#cv-candles').clientWidth || 900) / 9)));
@@ -973,7 +977,7 @@
         const src = S.edgeSrc || 'journal';
         const trades = src === 'paper'
             ? S.data.paper.filter(t => t.result === 'won' || t.result === 'lost').map(t => ({ q: t.side === 'yes' ? t.q : t.q, price: t.price, cost: t.cost, won: t.result === 'won', pnl: t.pnl, side: t.side, minute: t.minute != null ? t.minute : (t.t - t.start) / 60000, t: t.t }))
-            : S.data.journal.filter(j => j.kind === 'contract' && (j.result === 'won' || j.result === 'lost')).map(j => ({ q: j.q, price: j.entry, cost: j.cost, won: j.result === 'won', pnl: TA.pnlOf(j), side: j.side, minute: j.minute, t: j.t }));
+            : S.data.journal.filter(j => j.kind === 'contract' && ['won', 'lost', 'sold'].includes(j.result)).map(j => ({ q: j.q, price: j.entry, cost: j.cost, won: TA.pnlOf(j) > 0, pnl: TA.pnlOf(j), side: j.side, minute: j.minute, t: j.t }));
         const box = $('#edge');
         if (!trades.length) { box.innerHTML = `<p class="empty">${src === 'paper' ? 'No settled autopilot picks yet.' : 'No settled contract trades yet — log trades and they settle themselves.'}</p>`; return; }
         const r = TA.edgeReport(trades), a = r.all;
@@ -992,6 +996,298 @@
             <p class="note">${isFinite(gap) && a.n >= 10 ? (gap < -0.05 ? `You win ${pct(-gap, 0)} less often than the model expected — entries may be late or chasing. ` : gap > 0.05 ? `You beat the model’s odds by ${pct(gap, 0)}. ` : 'Results track the model’s odds. ') : ''}Look for groups with a negative P&amp;L and stop taking those trades.</p>`;
     }
 
+
+    // ══ Layout: move, hide and resize panels ═════════════════
+    // The layout is saved with your other settings (per member, synced).
+    let DEF_LAYOUT = null;
+    const readLayout = () => {
+        const zones = {};
+        $$('.zone').forEach(z => { zones[z.dataset.zone] = [...z.children].filter(c => c.dataset.p).map(c => c.dataset.p); });
+        return { v: 1, zones, hidden: $$('[data-p]').filter(e => e.classList.contains('off') || e.hidden).map(e => e.dataset.p), full: $$('[data-p].full').map(e => e.dataset.p) };
+    };
+    function applyLayout(L) {
+        const all = new Map($$('[data-p]').map(e => [e.dataset.p, e])), placed = new Set();
+        const put = (zn, id) => { const z = $(`.zone[data-zone="${zn}"]`), el = all.get(id); if (z && el && !placed.has(id)) { z.appendChild(el); placed.add(id); } };
+        Object.entries((L && L.zones) || {}).forEach(([zn, ids]) => Array.isArray(ids) && ids.forEach(id => put(zn, id)));
+        Object.entries(DEF_LAYOUT.zones).forEach(([zn, ids]) => ids.forEach(id => put(zn, id)));   // panels added since the layout was saved
+        const hidden = new Set((L && L.hidden) || []), full = new Set((L && L.full) || DEF_LAYOUT.full);
+        all.forEach((el, id) => { el.hidden = !S.editing && hidden.has(id); el.classList.toggle('off', !!S.editing && hidden.has(id)); el.classList.toggle('full', full.has(id)); });
+        chartDirty = true;
+    }
+    const saveLayout = () => { set().layout = readLayout(); save(); };
+    function toolsFor(el) {
+        if ($('.pn-tools', el)) return;
+        const t = h('<div class="pn-tools"></div>');
+        t.innerHTML = `<span class="grip" title="Drag to move">⠿</span><b>${esc(el.dataset.title || el.dataset.p)}</b>
+            <button data-t="up" title="Move up">${I('chevron-up', 'sm')}</button><button data-t="down" title="Move down">${I('chevron-down', 'sm')}</button>
+            <button data-t="size" title="Wide / normal">${I('maximize', 'sm')}</button><button data-t="hide" title="Hide / show">${I('eye-off', 'sm')}</button>`;
+        el.prepend(t);
+    }
+    function setEditing(on) {
+        S.editing = on;
+        const L = readLayout();
+        $('#app').classList.toggle('editing', on);
+        $('#layout-bar').hidden = !on;
+        if (on) $$('[data-p]').forEach(toolsFor);
+        applyLayout(L);
+        if (!on) saveLayout();
+    }
+    const zoneOrder = () => $$('.zone');
+    function nudge(el, dir) {
+        const sib = dir < 0 ? el.previousElementSibling : el.nextElementSibling;
+        if (sib && sib.dataset.p) { el.parentElement.insertBefore(el, dir < 0 ? sib : sib.nextSibling); return; }
+        // Past the end of a column: carry on into the next/previous one (the order they stack on a phone).
+        const zs = zoneOrder(), i = zs.indexOf(el.parentElement), z = zs[i + dir];
+        if (!z) return;
+        if (dir < 0) z.appendChild(el); else z.insertBefore(el, z.firstChild);
+    }
+    document.addEventListener('click', e => {
+        const b = e.target.closest('.pn-tools button'); if (!b || !S.editing) return;
+        const el = b.closest('[data-p]'), t = b.dataset.t;
+        if (t === 'up' || t === 'down') nudge(el, t === 'up' ? -1 : 1);
+        else if (t === 'size') el.classList.toggle('full');
+        else if (t === 'hide') el.classList.toggle('off');
+        el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        saveLayout(); chartDirty = true;
+    });
+    let drag = null;
+    document.addEventListener('pointerdown', e => {
+        const g = e.target.closest('.pn-tools .grip'); if (!g || !S.editing) return;
+        e.preventDefault();
+        drag = { el: g.closest('[data-p]'), at: 0 };
+        drag.el.classList.add('dragging');
+        try { g.setPointerCapture(e.pointerId); } catch (x) { }
+    });
+    function dropAt(x, y) {
+        drag.el.style.pointerEvents = 'none';
+        const under = document.elementFromPoint(x, y);
+        drag.el.style.pointerEvents = '';
+        if (!under) return;
+        const tgt = under.closest('[data-p]'), zone = under.closest('.zone');
+        if (tgt && tgt !== drag.el) {
+            const r = tgt.getBoundingClientRect(), cols = getComputedStyle(tgt.parentElement).gridTemplateColumns.split(' ').length;
+            const before = cols > 1 && !tgt.classList.contains('full') ? x < r.left + r.width / 2 : y < r.top + r.height / 2;
+            const ref = before ? tgt : tgt.nextSibling;
+            if (ref !== drag.el && ref !== drag.el.nextSibling) { tgt.parentElement.insertBefore(drag.el, ref); drag.at = Date.now(); }
+        } else if (zone && !tgt && drag.el.parentElement !== zone) { zone.appendChild(drag.el); drag.at = Date.now(); }
+    }
+    document.addEventListener('pointermove', e => {
+        if (!drag) return;
+        const sc = $('.t-app');
+        drag.x = e.clientX; drag.y = e.clientY;
+        if (e.clientY < 90) sc.scrollTop -= 16; else if (e.clientY > innerHeight - 80) sc.scrollTop += 16;
+        if (Date.now() - drag.at < 140) return;
+        dropAt(e.clientX, e.clientY);
+    });
+    const endDrag = e => { if (!drag) return; if (e && e.type === 'pointerup' && e.clientX != null) dropAt(e.clientX, e.clientY); drag.el.classList.remove('dragging'); drag = null; saveLayout(); chartDirty = true; };
+    document.addEventListener('pointerup', endDrag);
+    document.addEventListener('pointercancel', endDrag);
+
+    // Phone header folds to one row while scrolling down, opens again going up.
+    function headerScroll() {
+        const sc = $('.t-app'), top = $('#top');
+        let last = 0, hold = 0;
+        // Folding changes the header's height; ignore the scroll jumps that causes.
+        const fold = on => { if (top.classList.contains('compact') === on) return; top.classList.toggle('compact', on); hold = Date.now() + 400; };
+        sc.addEventListener('scroll', () => {
+            const y = sc.scrollTop;
+            if (Date.now() < hold) { last = y; return; }
+            if (y < 60) fold(false);
+            else if (y > last + 12) fold(true);
+            else if (y < last - 24) fold(false);
+            last = y;
+        }, { passive: true });
+    }
+
+    // ══ Model forecast for this window ════════════════════════
+    let fan = null;
+    function renderForecast(m) {
+        if (!m || !fan) return;
+        const w = m.w, open = S.win.open, p = m.pUp, up = p >= 0.5, conf = Math.max(p, 1 - p);
+        const fc = TA.forecast(m.price, open, w.left, m.sigma, m.drift, m.cal);
+        const pill = $('#fc-pill');
+        pill.className = 'pill ' + (conf < 0.55 ? '' : up ? 'ok' : 'bad');
+        pill.textContent = conf < 0.55 ? 'Toss-up' : (up ? 'UP ' : 'DOWN ') + pct(conf, 0);
+        $('#fc-head').innerHTML = `<span class="big ${conf < 0.55 ? '' : up ? 'up' : 'down'}">${conf < 0.55 ? '◆ Too close to call' : up ? '▲ UP favoured' : '▼ DOWN favoured'}</span><span class="dim">${pct(conf, 1)} · ${esc(etTime(w.start))}–${esc(etTime(w.end))} ET</span>`;
+        const path = [{ t: w.start, p: open }];
+        FEED.c1.forEach(c => { const t = c.t * 1000 + 60000; if (c.t * 1000 >= w.start && t < m.now) path.push({ t, p: c.c }); });
+        path.push({ t: m.now, p: m.price });
+        fan.set({ start: w.start, end: w.end, now: m.now, path, open, price: m.price, band: (left, z) => { const sd = Math.sqrt(Math.max(TA.effVar(m.sigma, left), 0)), mu = m.drift * left; return [m.price * Math.exp(mu - z * sd), m.price * Math.exp(mu + z * sd)]; } });
+        const side = up ? 'UP' : 'DOWN', sideP = q => (up ? q : 1 - q);
+        const mk = curMarket(w), mid = mk && mk.yes_bid > 0 && mk.yes_ask > 0 ? (mk.yes_bid + mk.yes_ask) / 2 : NaN;
+        const flipP = 1 - conf;
+        const sentence = w.left < 1 ? `Settlement averaging is under way — ${model_avg_note(m)}`
+            : `The model expects BTC to settle near <b>${fmt(fc.med, 0)}</b>, ${signed(fc.med - open, v => usd(v, 0))} vs the strike. ${conf < 0.55 ? 'Price is sitting on the strike, so this one is close to a coin flip.' : `A move of <b>${signed(fc.flip, v => usd(v, 0))}</b> (${fmt(Math.abs(fc.z), 1)}σ) flips it to ${up ? 'DOWN' : 'UP'} — that happens about <b>${pct(flipP, 0)}</b> of the time.`}`;
+        $('#fc-body').innerHTML = `<p class="small" style="margin:6px 0 0">${sentence}</p>
+            <div class="fc-chips num">
+                <span>50% range <b>${fmt(fc.p50[0], 0)}–${fmt(fc.p50[1], 0)}</b></span>
+                <span>80% range <b>${fmt(fc.p80[0], 0)}–${fmt(fc.p80[1], 0)}</b></span>
+                ${fc.hold.length ? `<span>If price holds: ${fc.hold.map(x => `${x.left}m <b>${pct(sideP(x.p), 0)}</b>`).join(' · ')} ${side}</span>` : ''}
+                ${isFinite(mid) ? `<span>Market <b>${pct(mid, 0)}</b> UP · model ${signed(p - mid, v => pct(v, 0))}</span>` : ''}
+                <span>Signals <b>${signed(m.score, v => fmt(v, 2))}</b></span>
+                ${m.regime ? `<span>Volatility <b>${m.regime.label.toLowerCase()}</b></span>` : ''}
+                ${m.cal && m.cal.use ? '<span><b>Self-calibrated</b></span>' : ''}
+            </div>`;
+        const wc = $('#wc-p');
+        wc.className = 'wc-p num ' + (conf < 0.55 ? '' : up ? 'up' : 'down');
+        wc.textContent = (up ? '▲ ' : '▼ ') + pct(conf, 0);
+    }
+    const model_avg_note = m => (isFinite(m.avg) ? `the average so far is ${fmt(m.avg, 2)} (${signed(m.avg - S.win.open, v => usd(v, 0))} vs strike), and P(UP) counts the seconds already locked in.` : 'P(UP) counts the seconds already locked in.');
+
+    // ══ Feature: pre-trade checklist ══════════════════════════
+    function renderChecklist(m, ranked) {
+        if (!m) return null;
+        const best = ranked && ranked.best, mk = best ? best.r.m : curMarket(m.w);
+        const side = best ? best.side : m.pUp >= 0.5 ? 'yes' : 'no';
+        let edge = NaN, spread = NaN;
+        if (mk) {
+            const py = probYes(mk, m), q = side === 'yes' ? py : 1 - py;
+            const ask = side === 'yes' ? mk.yes_ask : mk.no_ask > 0 ? mk.no_ask : mk.yes_bid > 0 ? 1 - mk.yes_bid : NaN;
+            const bid = side === 'yes' ? mk.yes_bid : mk.no_bid > 0 ? mk.no_bid : mk.yes_ask > 0 ? 1 - mk.yes_ask : NaN;
+            if (ask > 0 && isFinite(q)) edge = q - ask;
+            if (ask > 0 && bid > 0) spread = ask - bid;
+        }
+        const ck = TA.checklist({ side, edge, minEdge: set().minEdge, left: m.w.left, elapsed: m.w.elapsed, risk: S.risk, mtf: S.mtf, score: m.score, regime: m.regime, pModel: m.pModel, emp: m.emp.p, spread });
+        const label = { go: 'Green light', caution: 'Caution', skip: 'Skip' }[ck.verdict];
+        const v = $('#ck-verdict');
+        v.className = 'pill ' + (ck.verdict === 'go' ? 'ok' : ck.verdict === 'caution' ? 'warn' : 'bad');
+        v.textContent = `${label} · ${ck.score}/${ck.items.length}`;
+        $('#checklist').innerHTML = `<p class="small dim" style="margin:0 0 4px">For ${side === 'yes' ? 'UP' : 'DOWN'}${mk ? ' · ' + esc(mkLabel(mk)) : ''}</p>` + ck.items.map(i => `<div class="ck-row"><span class="ic ${i.ok ? 'ok' : 'no'}">${i.ok ? '✓' : '✕'}</span><span>${esc(i.label)}</span><small class="num">${esc(i.note)}</small></div>`).join('') +
+            `<p class="note">Edge and the risk guard must pass. 7+ of 8 = green light; 5–6 = only with a strong edge.</p>`;
+        $('#ck-badge').innerHTML = `<span class="ck-dots">${ck.items.map(i => `<i class="${i.ok ? 'ok' : 'no'}"></i>`).join('')}</span><span>Checklist <b class="${ck.verdict === 'go' ? 'up' : ck.verdict === 'skip' ? 'down' : ''}">${label}</b> · ${ck.score}/${ck.items.length}</span>`;
+        S.ck = ck;
+        return ck;
+    }
+
+    // ══ Feature: open positions — hold or sell? ═══════════════
+    let posKey = '';
+    function renderPositions(m) {
+        const now = Date.now();
+        const open = S.data.journal.filter(j => (j.kind === 'contract' && !j.result && tEnd(j) > now) || (j.kind === 'spot' && !(j.exit > 0)));
+        const key = open.map(j => j.id).join(',');
+        if (key !== posKey) {
+            posKey = key;
+            $('#positions').innerHTML = open.length ? open.map(j => `<div class="pos" data-pos="${esc(j.id)}"><div class="pos-h"><b>${esc(j.label || '')} <span class="num dim">${j.kind === 'contract' ? `${j.qty} × ${cents(j.entry)}` : `${fmt(j.qty, 5)} ₿ @ ${fmt(j.entry, 0)}`}</span></b><span class="pill" data-k="act">—</span></div>
+                <div class="win-grid num">${j.kind === 'contract'
+                    ? '<div class="kv"><small>Model value</small><b data-k="q">—</b></div><div class="kv"><small>Sell now (net)</small><b data-k="bid">—</b></div><div class="kv"><small>P&amp;L if sold</small><b data-k="upl">—</b></div>'
+                    : '<div class="kv"><small>Now</small><b data-k="px">—</b></div><div class="kv"><small>Unrealized</small><b data-k="upl">—</b></div><div class="kv"><small>To stop / target</small><b data-k="dist">—</b></div>'}</div>
+                <p class="note" data-k="why"></p>${j.kind === 'contract' ? '<button class="btn sm" data-sold>I sold it</button>' : ''}</div>`).join('') : '<p class="empty">No open trades. Contracts you log appear here until their window settles.</p>';
+        }
+        let tot = 0;
+        open.forEach(j => {
+            const el = $(`[data-pos="${CSS.escape(j.id)}"]`); if (!el) return;
+            const k = n => $(`[data-k="${n}"]`, el), act = k('act');
+            if (j.kind === 'spot') {
+                const px = FEED.last ? FEED.last.price : NaN, upl = (px - j.entry) * j.qty * (j.side === 'short' ? -1 : 1);
+                tot += isFinite(upl) ? upl : 0;
+                k('px').textContent = fmt(px, 0);
+                k('upl').innerHTML = `<span class="${upl >= 0 ? 'up' : 'down'}">${usd(upl)}</span>`;
+                k('dist').textContent = `${j.stop > 0 ? signed(j.stop - px, v => fmt(v, 0)) : '—'} / ${j.target > 0 ? signed(j.target - px, v => fmt(v, 0)) : '—'}`;
+                act.className = 'pill'; act.textContent = j.side === 'short' ? 'Short' : 'Long';
+                k('why').textContent = j.stop > 0 || j.target > 0 ? 'Closes itself at the stop or target.' : 'No stop set — consider one in the journal entry.';
+                return;
+            }
+            const mk = S.markets.find(x => x.ticker === j.ticker) || (m && tEnd(j) === m.w.end ? curMarket(m.w) : null);
+            const py = m && mk ? probYes(mk, m) : m && tEnd(j) === m.w.end ? m.pUp : NaN;
+            const q = j.side === 'yes' ? py : 1 - py;
+            const bid = !mk ? NaN : j.side === 'yes' ? mk.yes_bid : mk.no_bid > 0 ? mk.no_bid : mk.yes_ask > 0 ? 1 - mk.yes_ask : NaN;
+            const a = TA.positionAdvice(isFinite(q) ? q : (m && tEnd(j) === m.w.end ? (j.side === 'yes' ? m.pUp : 1 - m.pUp) : NaN), bid, j.cost, set().brokerFee);
+            const inAvg = m && m.inAvg && tEnd(j) === m.w.end;
+            const qq = inAvg ? (j.side === 'yes' ? m.pUp : 1 - m.pUp) : a.hold;
+            tot += isFinite(a.upl) ? a.upl * j.qty : 0;
+            k('q').textContent = cents(qq);
+            k('bid').textContent = isFinite(a.exit) ? cents(a.exit) : '—';
+            k('upl').innerHTML = isFinite(a.upl) ? `<span class="${a.upl >= 0 ? 'up' : 'down'}">${usd(a.upl * j.qty)}</span>` : '—';
+            const action = inAvg ? 'hold' : a.action;
+            el.classList.toggle('sell', action !== 'hold');
+            act.className = 'pill ' + (action === 'hold' ? 'ok' : 'warn');
+            act.textContent = action === 'hold' ? 'Hold' : action === 'sell' ? 'Consider selling' : 'Consider cutting';
+            k('why').textContent = !isFinite(a.exit) ? `Model values it at ${cents(qq)}; no bid to sell into right now.` :
+                action === 'sell' ? `The market pays ${cents(a.exit)} after fees — more than the ${cents(qq)} the model thinks it’s worth.` :
+                action === 'cut' ? `Only a ${pct(qq, 0)} chance left; selling at ${cents(a.exit)} saves something.` :
+                `Worth ${cents(qq)} to the model vs ${cents(a.exit)} if sold now — holding has the better expectation (${usd(a.ev * j.qty)} vs cost).`;
+        });
+        const ps = $('#pos-sum');
+        ps.className = 'pill ' + (!open.length ? '' : tot >= 0 ? 'ok' : 'bad');
+        ps.textContent = open.length ? `${open.length} open · ${usd(tot)}` : 'None';
+    }
+    document.addEventListener('click', async e => {
+        const b = e.target.closest('[data-sold]'); if (!b) return;
+        const j = S.data.journal.find(x => x.id === b.closest('[data-pos]').dataset.pos); if (!j) return;
+        const v = await K.prompt('Sold at', '', 'Price per contract you sold at (0.01–0.99)', 'number');
+        if (!(+v > 0 && +v < 1)) return;
+        j.result = 'sold'; j.exit = +v; j.exitFee = TA.exchangeFee(+v, 100) / 100 + set().brokerFee; j.src = 'manual'; j.settledAt = Date.now();
+        posKey = ''; save(); renderJournal(); renderRisk(); renderEdge(); renderCalendar();
+        K.toast(`Sold · ${usd(TA.pnlOf(j))}`);
+    });
+
+    // ══ Feature: smart alerts ═════════════════════════════════
+    const SMART = { pOn: false, pThr: 80, pMin: 4, gapOn: false, gap: 10, goOn: false };
+    const smart = () => (set().smart = { ...SMART, ...(set().smart || {}) });
+    function checkSmart(m, ck) {
+        if (!m) return;
+        const sm = smart(), w = m.w, fired = (S.smartFired = S.smartFired && S.smartFired.w === w.start ? S.smartFired : { w: w.start });
+        const conf = Math.max(m.pUp, 1 - m.pUp), side = m.pUp >= 0.5 ? 'UP' : 'DOWN';
+        if (sm.pOn && !fired.p && conf >= sm.pThr / 100 && w.left >= sm.pMin) { fired.p = 1; notify(`Model ${side} ${pct(conf, 0)}`, `${mmss(w.left)} left in the ${etTime(w.end)} window`); }
+        const mk = curMarket(w), mid = mk && mk.yes_bid > 0 && mk.yes_ask > 0 ? (mk.yes_bid + mk.yes_ask) / 2 : NaN;
+        if (sm.gapOn && !fired.g && isFinite(mid) && Math.abs(m.pUp - mid) >= sm.gap / 100 && w.left >= 1.5) { fired.g = 1; notify('Model vs market gap', `Model ${pct(m.pUp, 0)} UP, market ${pct(mid, 0)}`); }
+        if (sm.goOn && !fired.c && ck && ck.verdict === 'go') { fired.c = 1; notify('Checklist: green light', `${side} · ${ck.score}/${ck.items.length} checks pass`); }
+    }
+    function smartUi() {
+        const sm = smart();
+        return `<div class="ck-sep"></div><p class="small" style="margin:10px 0 4px"><b>Smart alerts</b> <span class="dim">(once per window)</span></p>
+            <label class="check"><input type="checkbox" data-sm="pOn" ${sm.pOn ? 'checked' : ''}> Model reaches <input class="inp num xs" data-sm="pThr" type="number" min="55" max="99" value="${sm.pThr}">% either way with ≥ <input class="inp num xs" data-sm="pMin" type="number" min="1" max="14" value="${sm.pMin}"> min left</label>
+            <label class="check"><input type="checkbox" data-sm="gapOn" ${sm.gapOn ? 'checked' : ''}> Model and market disagree by ≥ <input class="inp num xs" data-sm="gap" type="number" min="3" max="50" value="${sm.gap}">¢</label>
+            <label class="check"><input type="checkbox" data-sm="goOn" ${sm.goOn ? 'checked' : ''}> The pre-trade checklist turns green</label>`;
+    }
+    document.addEventListener('change', e => {
+        const i = e.target.closest('[data-sm]'); if (!i) return;
+        const sm = smart(), k = i.dataset.sm;
+        sm[k] = i.type === 'checkbox' ? i.checked : Math.max(+i.min || 0, Math.min(+i.max || 100, +i.value || SMART[k]));
+        save();
+        if (i.type === 'checkbox' && i.checked && set().notify && 'Notification' in window && Notification.permission === 'default') Notification.requestPermission();
+    });
+
+    // ══ Feature: next-window outlook ══════════════════════════
+    function renderOutlook() {
+        const m = S.model, c15 = S.series[900];
+        if (!m || !c15) return;
+        const next = m.w.end, nextEnd = next + 900000;
+        $('#nw-title').textContent = `${etTime(next)}–${etTime(nextEnd)} ET`;
+        const etH = +new Date(next).toLocaleString('en-US', { timeZone: 'America/New_York', hour: 'numeric', hourCycle: 'h23' });
+        const curSig = Math.log(m.price / S.win.open) / (m.sigma * Math.sqrt(15));
+        const o = TA.nextWindow(c15, Date.now(), m.w.elapsed >= 5 ? curSig : NaN, etH);
+        if (!o) { $('#outlook').innerHTML = '<p class="empty">Needs a few days of 15-minute history…</p>'; return; }
+        const lean = o.lean, d = lean - 0.5;
+        const prof = S.volProf, f = prof && prof.base > 0 ? prof.factor[new Date(next).getUTCHours()] / prof.factor[new Date().getUTCHours()] : NaN;
+        $('#outlook').innerHTML = `<div class="nw-big"><b class="${Math.abs(d) < 0.03 ? '' : d > 0 ? 'up' : 'down'}">${Math.abs(d) < 0.03 ? '◆ No lean' : d > 0 ? '▲ Slight UP lean' : '▼ Slight DOWN lean'}</b><span class="dim num">${pct(lean, 0)} UP</span></div>
+            <table class="tbl num"><thead><tr><th>History says</th><th>n</th><th>Next up</th></tr></thead><tbody>
+            <tr><td>All windows</td><td>${o.n}</td><td>${pct(o.base, 0)}</td></tr>
+            ${o.rows.map(r => `<tr><td>${esc(r.label)}</td><td>${r.n}</td><td class="${r.n >= 30 && r.p - o.base > 0.03 ? 'up' : r.n >= 30 && o.base - r.p > 0.03 ? 'down' : ''}">${pct(r.p, 0)}</td></tr>`).join('')}</tbody></table>
+            <p class="note">${isFinite(f) ? `Next window is usually ${f > 1.15 ? 'busier' : f < 0.87 ? 'calmer' : 'about as volatile'} (×${fmt(f, 2)} vs now). ` : ''}Rates are shrunk towards the average; edges this small are a tie-breaker, not a signal. The live model takes over once the window opens.</p>`;
+    }
+
+    // ══ Feature: P&L calendar ═════════════════════════════════
+    function renderCalendar() {
+        const off = S.calOff || 0, now = new Date(), first = new Date(now.getFullYear(), now.getMonth() + off, 1);
+        const days = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
+        $('#cal-title').textContent = first.toLocaleDateString([], { month: 'short', year: 'numeric' });
+        const by = new Map();
+        S.data.journal.forEach(j => { const p = TA.pnlOf(j); if (p == null) return; const d = new Date(j.settledAt || j.t); if (d.getMonth() !== first.getMonth() || d.getFullYear() !== first.getFullYear()) return; const k = d.getDate(); const v = by.get(k) || { pnl: 0, n: 0 }; v.pnl += p; v.n++; by.set(k, v); });
+        const vals = [...by.values()], mx = Math.max(1, ...vals.map(v => Math.abs(v.pnl)));
+        let cells = ['S', 'M', 'T', 'W', 'T', 'F', 'S'].map(d => `<div class="dh">${d}</div>`).join('');
+        for (let i = 0; i < first.getDay(); i++) cells += '<div class="d pad"></div>';
+        for (let d = 1; d <= days; d++) {
+            const v = by.get(d), a = v ? 0.12 + 0.5 * Math.abs(v.pnl) / mx : 0;
+            const today = off === 0 && d === now.getDate();
+            cells += `<div class="d${today ? ' today' : ''}" style="${v ? `background:rgba(${v.pnl >= 0 ? '52,210,123' : '255,91,91'},${a.toFixed(2)})` : ''}" title="${v ? `${v.n} trade${v.n > 1 ? 's' : ''} · ${usd(v.pnl)}` : ''}"><span class="dim">${d}</span>${v ? `<b class="num">${Math.abs(v.pnl) >= 1000 ? (v.pnl < 0 ? '−' : '') + '$' + fmt(Math.abs(v.pnl) / 1000, 1) + 'k' : usd(v.pnl, 0)}</b>` : ''}</div>`;
+        }
+        const tot = TA.sum(vals.map(v => v.pnl)), green = vals.filter(v => v.pnl > 0).length;
+        const best = vals.length ? Math.max(...vals.map(v => v.pnl)) : NaN, worst = vals.length ? Math.min(...vals.map(v => v.pnl)) : NaN;
+        $('#calendar').innerHTML = `<div class="cal">${cells}</div>
+            <div class="win-grid num" style="margin-top:8px"><div class="kv"><small>Month</small><b class="${tot >= 0 ? 'up' : 'down'}">${vals.length ? usd(tot) : '—'}</b></div><div class="kv"><small>Green days</small><b>${vals.length ? `${green}/${vals.length}` : '—'}</b></div><div class="kv"><small>Best / worst</small><b style="font-size:12.5px">${vals.length ? `${usd(best, 0)} / ${usd(worst, 0)}` : '—'}</b></div></div>`;
+    }
+
     // ── Boot ───────────────────────────────────────────────────
     async function boot() {
         const g = await TR.guard();
@@ -1007,6 +1303,15 @@
         TR.autoLock(set().autoLock);
 
         $('#boot').hidden = true; $('#app').hidden = false;
+        DEF_LAYOUT = readLayout();
+        applyLayout(set().layout || DEF_LAYOUT);
+        headerScroll();
+        $('#btn-layout').innerHTML = I('layout-grid'); $('#btn-layout').onclick = () => setEditing(!S.editing);
+        $('#lb-done').onclick = () => setEditing(false);
+        $('#lb-reset').onclick = async () => { if (!await K.confirm('Reset the layout?', 'Every panel goes back to its original place and size, and hidden panels come back.', 'Reset', false)) return; set().layout = null; applyLayout(DEF_LAYOUT); saveLayout(); };
+        $('#cal-prev').innerHTML = I('chevron-left', 'sm'); $('#cal-next').innerHTML = I('chevron-right', 'sm');
+        $('#cal-prev').onclick = () => { S.calOff = (S.calOff || 0) - 1; renderCalendar(); };
+        $('#cal-next').onclick = () => { S.calOff = Math.min(0, (S.calOff || 0) + 1); renderCalendar(); };
         $('#btn-lock').innerHTML = I('lock'); $('#btn-lock').onclick = () => TR.lock('locked');
         $('#btn-settings').innerHTML = I('settings'); $('#btn-settings').onclick = settings;
         if (S.role === 'owner') { const a = $('#admin-link'); a.hidden = false; a.innerHTML = I('users'); }
@@ -1028,6 +1333,7 @@
         heat = CH.heat($('#cv-heat'), { onHover: d => { $('#heat-tip').textContent = d ? `${fmt(d.left, 1)} min left, ${signed(d.dist, v => usd(v, 0))} vs strike → ${pct(d.p, 0)} UP` : ''; } });
         depth = CH.depth($('#cv-depth'), { onHover: d => { $('#dtip').textContent = d ? `${fmt(d.price, 0)} (${signed(d.pct, v => fmt(v, 2) + '%')}) · ${fmt(d.cum, 2)} ₿ ${d.side === 'bid' ? 'bid' : 'offered'}` : ''; } });
         spark = CH.spark($('#cv-ptrack'));
+        fan = CH.fan($('#cv-fan'));
         chart.set({ visible: fitBars(96) });
 
         FEED.on('status', feedPill);
@@ -1052,10 +1358,11 @@
             S.model = m;
             const ranked = renderMarkets(m);
             renderWindow(m); renderRec(m, ranked); renderSignals(m); renderLadder(m); renderHeat();
+            const ck = renderChecklist(m, ranked); renderForecast(m); renderPositions(m); checkSmart(m, ck);
         };
         analyse(); setInterval(analyse, 1000);
         renderHistory(); setInterval(renderHistory, 15000);
-        const slow = () => { settleAll(); renderPaper(); renderRisk(); renderMtf(); renderLevels(); renderVol(); renderEdge(); };
+        const slow = () => { settleAll(); renderPaper(); renderRisk(); renderMtf(); renderLevels(); renderVol(); renderEdge(); renderOutlook(); renderCalendar(); };
         slow(); setInterval(slow, 5000);
         renderBacktest(); setInterval(renderBacktest, 60000);
         setInterval(loadMarkets, 5000);
