@@ -49,7 +49,7 @@
         const t = Math.floor(ms / 60000) * 60;
         const c1 = F.c1, last = c1[c1.length - 1];
         if (last && last.t === t) { last.h = Math.max(last.h, price); last.l = Math.min(last.l, price); last.c = price; last.v += size; }
-        else if (!last || t > last.t) { c1.push({ t, o: last ? last.c : price, h: price, l: price, c: price, v: size }); if (c1.length > 1500) c1.shift(); emit('candles', c1); }
+        else if (!last || t > last.t) { c1.push({ t, o: last ? last.c : price, h: price, l: price, c: price, v: size }); if (c1.length > 4000) c1.shift(); emit('candles', c1); }
     };
 
     const tick = d => {
@@ -140,6 +140,16 @@
         try { F.c1 = await F.candles(60, 4); } catch (e) { F.c1 = []; }
         emit('candles', F.c1);
         coinbase();
+        // Then backfill ~2.5 days of 1-minute history for the backtest,
+        // calibration and the empirical model (12 pages, in the background).
+        setTimeout(async () => {
+            const more = await cbCandles(60, 12).catch(() => null);
+            if (!more || more.length <= F.c1.length) return;
+            const byT = new Map(more.map(c => [c.t, c]));
+            F.c1.forEach(c => byT.set(c.t, c));
+            F.c1 = [...byT.values()].sort((a, b) => a.t - b.t).slice(-4000);
+            emit('candles', F.c1); emit('history', F.c1);
+        }, 2500);
         // Silent feed for 20 s → stale; 45 s → switch source.
         watchdog = setInterval(() => {
             if (!F.last) return;
@@ -153,7 +163,7 @@
             if (fresh && fresh.length) {
                 const byT = new Map(F.c1.map(c => [c.t, c]));
                 fresh.forEach(c => { if (c.t < Math.floor(Date.now() / 60000) * 60) byT.set(c.t, c); });
-                F.c1 = [...byT.values()].sort((a, b) => a.t - b.t).slice(-1500);
+                F.c1 = [...byT.values()].sort((a, b) => a.t - b.t).slice(-4000);
                 emit('candles', F.c1);
             }
         }, 300000);
