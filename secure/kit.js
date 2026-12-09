@@ -14,7 +14,8 @@
     const K = window.K = window.K || {};
     const MAIN = window.WEBDESKS_SUPABASE || {};
     K.enabled = !!(MAIN.url && MAIN.anonKey);
-    const SDK = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js';
+    // A page can pin a self-hosted copy (Trade does, so its policy allows no CDN scripts).
+    const SDK = window.WD_SUPABASE_SDK || 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js';
 
     // ── Helpers ────────────────────────────────────────────────
     K.$ = (sel, root = document) => root.querySelector(sel);

@@ -1,0 +1,256 @@
+// ═══════════════════════════════════════════════════════════════
+// WebDesks Trade — analysis engine (no DOM, no network; unit-tested).
+//
+//   • indicators: EMA, SMA, RSI, MACD, Bollinger, VWAP, ATR
+//   • volatility: EWMA per-minute realised volatility from 1-minute closes
+//   • window probability: P(BTC settles at or above K when the 15-minute
+//     window closes), lognormal with an optional signal drift, and the
+//     settlement's 60-second averaging (CF Benchmarks BRTI) taken into account
+//   • empirical cross-check from the last few hours' own price moves
+//   • signals → a composite score, and contract evaluation (edge, EV after
+//     fees, Kelly) → a recommendation
+// ═══════════════════════════════════════════════════════════════
+(function (root) {
+    const TA = {};
+
+    // ── Basics ─────────────────────────────────────────────────
+    TA.sum = a => a.reduce((s, v) => s + v, 0);
+    TA.mean = a => (a.length ? TA.sum(a) / a.length : NaN);
+    TA.std = a => { if (a.length < 2) return 0; const m = TA.mean(a); return Math.sqrt(TA.sum(a.map(v => (v - m) ** 2)) / (a.length - 1)); };
+    TA.clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+
+    // Standard normal CDF (Abramowitz–Stegun 7.1.26 on erf, |error| < 1.5e-7).
+    TA.normCdf = x => {
+        const t = 1 / (1 + 0.3275911 * Math.abs(x) / Math.SQRT2);
+        const y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-(x * x) / 2);
+        return x >= 0 ? (1 + y) / 2 : (1 - y) / 2;
+    };
+
+    // ── Indicators (arrays aligned with input; NaN until warmed up) ─
+    TA.sma = (a, n) => a.map((_, i) => (i < n - 1 ? NaN : TA.mean(a.slice(i - n + 1, i + 1))));
+    TA.ema = (a, n) => {
+        const k = 2 / (n + 1), out = new Array(a.length).fill(NaN);
+        let prev = NaN;
+        for (let i = 0; i < a.length; i++) {
+            if (i === n - 1) prev = TA.mean(a.slice(0, n));
+            else if (i >= n) prev = a[i] * k + prev * (1 - k);
+            out[i] = prev;
+        }
+        return out;
+    };
+    // Wilder's RSI.
+    TA.rsi = (a, n = 14) => {
+        const out = new Array(a.length).fill(NaN);
+        if (a.length <= n) return out;
+        let g = 0, l = 0;
+        for (let i = 1; i <= n; i++) { const d = a[i] - a[i - 1]; if (d > 0) g += d; else l -= d; }
+        g /= n; l /= n;
+        out[n] = l === 0 ? 100 : 100 - 100 / (1 + g / l);
+        for (let i = n + 1; i < a.length; i++) {
+            const d = a[i] - a[i - 1];
+            g = (g * (n - 1) + Math.max(d, 0)) / n;
+            l = (l * (n - 1) + Math.max(-d, 0)) / n;
+            out[i] = l === 0 ? 100 : 100 - 100 / (1 + g / l);
+        }
+        return out;
+    };
+    TA.macd = (a, f = 12, s = 26, sig = 9) => {
+        const ef = TA.ema(a, f), es = TA.ema(a, s);
+        const line = a.map((_, i) => ef[i] - es[i]);
+        const first = line.findIndex(v => !isNaN(v));
+        const sl = first < 0 ? line.map(() => NaN) : new Array(first).fill(NaN).concat(TA.ema(line.slice(first), sig));
+        return { line, signal: sl, hist: line.map((v, i) => v - sl[i]) };
+    };
+    TA.bollinger = (a, n = 20, k = 2) => {
+        const mid = TA.sma(a, n);
+        const sd = a.map((_, i) => (i < n - 1 ? NaN : Math.sqrt(TA.mean(a.slice(i - n + 1, i + 1).map(v => (v - mid[i]) ** 2)))));
+        return { mid, upper: mid.map((m, i) => m + k * sd[i]), lower: mid.map((m, i) => m - k * sd[i]) };
+    };
+    // Candles: {t, o, h, l, c, v}. VWAP anchored at the first candle given.
+    TA.vwap = candles => { let pv = 0, vv = 0; return candles.map(c => { const tp = (c.h + c.l + c.c) / 3; pv += tp * c.v; vv += c.v; return vv ? pv / vv : tp; }); };
+    TA.atr = (candles, n = 14) => {
+        const tr = candles.map((c, i) => (i === 0 ? c.h - c.l : Math.max(c.h - c.l, Math.abs(c.h - candles[i - 1].c), Math.abs(c.l - candles[i - 1].c))));
+        const out = new Array(candles.length).fill(NaN);
+        if (candles.length < n) return out;
+        let a = TA.mean(tr.slice(0, n)); out[n - 1] = a;
+        for (let i = n; i < tr.length; i++) { a = (a * (n - 1) + tr[i]) / n; out[i] = a; }
+        return out;
+    };
+    // Aggregate candles into larger buckets (e.g. 1m → 5m). Bucket start = floor(t / sec).
+    TA.resample = (candles, sec) => {
+        const out = [];
+        for (const c of candles) {
+            const b = Math.floor(c.t / sec) * sec, last = out[out.length - 1];
+            if (last && last.t === b) { last.h = Math.max(last.h, c.h); last.l = Math.min(last.l, c.l); last.c = c.c; last.v += c.v; }
+            else out.push({ t: b, o: c.o, h: c.h, l: c.l, c: c.c, v: c.v });
+        }
+        return out;
+    };
+
+    // ── Volatility ─────────────────────────────────────────────
+    TA.logReturns = closes => { const r = []; for (let i = 1; i < closes.length; i++) if (closes[i] > 0 && closes[i - 1] > 0) r.push(Math.log(closes[i] / closes[i - 1])); return r; };
+    // EWMA (RiskMetrics) volatility of 1-minute log returns → σ per minute.
+    TA.ewmaVol = (closes, lambda = 0.97) => {
+        const r = TA.logReturns(closes);
+        if (r.length < 5) return NaN;
+        let v = TA.mean(r.slice(0, Math.min(20, r.length)).map(x => x * x));
+        for (const x of r) v = lambda * v + (1 - lambda) * x * x;
+        return Math.sqrt(v);
+    };
+
+    // ── Window probability ─────────────────────────────────────
+    // Settlement is the average price over the window's final 60 seconds,
+    // which shrinks the variance of the last minute to a third. With τ
+    // minutes left: effective variance = σ²(τ − 2/3) for τ ≥ 1, σ²τ³/3 inside
+    // the averaging minute.
+    TA.effVar = (sigma, minutes) => {
+        const t = Math.max(0, minutes);
+        return sigma * sigma * (t >= 1 ? t - 2 / 3 : (t * t * t) / 3);
+    };
+    // P(settle ≥ K). drift = expected log-return per minute (from signals).
+    TA.probAbove = (S, K, minutes, sigma, drift = 0) => {
+        if (!(S > 0) || !(K > 0)) return NaN;
+        const v = TA.effVar(sigma, minutes);
+        const mu = drift * Math.max(0, minutes);
+        if (!(v > 0)) return S + S * mu >= K ? 1 : 0;
+        return TA.normCdf((Math.log(S / K) + mu - v / 2) / Math.sqrt(v));
+    };
+    // Price that has probability p of being exceeded (for ranges).
+    TA.quantile = (S, minutes, sigma, z) => S * Math.exp(z * Math.sqrt(Math.max(TA.effVar(sigma, minutes), 0)));
+    // Empirical: of every past stretch of `minutes` minutes in these 1-minute
+    // closes, how often did price rise by at least ln(K/S)?
+    TA.empiricalAbove = (closes, S, K, minutes) => {
+        const m = Math.max(1, Math.round(minutes));
+        const need = Math.log(K / S);
+        let n = 0, hit = 0;
+        for (let i = 0; i + m < closes.length; i++) { n++; if (Math.log(closes[i + m] / closes[i]) >= need) hit++; }
+        return n >= 30 ? { p: (hit + 0.5) / (n + 1), n } : { p: NaN, n };
+    };
+
+    // ── Window timing (quarter hours, aligned in UTC = aligned in ET) ─
+    TA.windowOf = (ms, minutes = 15) => {
+        const len = minutes * 60000, start = Math.floor(ms / len) * len;
+        return { start, end: start + len, left: (start + len - ms) / 60000, elapsed: (ms - start) / 60000 };
+    };
+
+    // ── Signals ────────────────────────────────────────────────
+    // ctx: { closes1m, candles1m, price, windowOpen, book:{bids,asks}, flow:{buy,sell}, sigma }
+    // Each signal scores −1 (bearish) … +1 (bullish) with a weight and a note.
+    TA.signals = ctx => {
+        const out = [];
+        const c = ctx.closes1m || [];
+        const last = arr => { for (let i = arr.length - 1; i >= 0; i--) if (!isNaN(arr[i])) return arr[i]; return NaN; };
+        if (c.length >= 30) {
+            const e9 = last(TA.ema(c, 9)), e21 = last(TA.ema(c, 21));
+            const gap = (e9 - e21) / ctx.price;
+            const sc = TA.clamp(gap / (2 * (ctx.sigma || 0.0008)), -1, 1);
+            out.push({ key: 'trend', name: 'Trend (EMA 9/21, 1m)', score: sc, weight: 0.22, value: (gap * 1e4).toFixed(1) + ' bp', note: sc > 0.15 ? 'Fast average above slow — uptrend' : sc < -0.15 ? 'Fast average below slow — downtrend' : 'Averages flat — no clear trend' });
+            const r = last(TA.rsi(c, 14));
+            // Momentum in the middle, mean reversion at the extremes.
+            const rs = r > 75 ? -(r - 75) / 25 : r < 25 ? (25 - r) / 25 : (r - 50) / 50;
+            out.push({ key: 'rsi', name: 'RSI 14 (1m)', score: TA.clamp(rs, -1, 1), weight: 0.12, value: r.toFixed(0), note: r > 75 ? 'Overbought — pullback risk' : r < 25 ? 'Oversold — bounce risk' : r >= 55 ? 'Bullish momentum' : r <= 45 ? 'Bearish momentum' : 'Neutral' });
+            const m = TA.macd(c);
+            const h = last(m.hist), hp = m.hist[m.hist.length - 2];
+            const ms = TA.clamp(h / (ctx.price * (ctx.sigma || 0.0008) * 0.5), -1, 1);
+            out.push({ key: 'macd', name: 'MACD histogram (1m)', score: ms, weight: 0.14, value: h.toFixed(1), note: (h > 0 ? 'Positive' : 'Negative') + (h > hp ? ', rising' : ', falling') });
+        }
+        if (c.length >= 6) {
+            const r5 = Math.log(ctx.price / c[c.length - 6]);
+            const sc = TA.clamp(r5 / (2.2 * (ctx.sigma || 0.0008)), -1, 1);
+            out.push({ key: 'mom', name: '5-minute momentum', score: sc, weight: 0.14, value: (r5 * 100).toFixed(3) + '%', note: sc > 0.2 ? 'Buyers pushing' : sc < -0.2 ? 'Sellers pushing' : 'Quiet' });
+        }
+        if (ctx.book && ctx.book.bids && ctx.book.bids.length && ctx.book.asks.length) {
+            const im = TA.bookImbalance(ctx.book, ctx.price, 0.001);
+            out.push({ key: 'book', name: 'Order book (±0.1%)', score: TA.clamp(im * 1.6, -1, 1), weight: 0.16, value: (im * 100).toFixed(0) + '%', note: im > 0.12 ? 'More bids than asks near price' : im < -0.12 ? 'More asks than bids near price' : 'Balanced' });
+        }
+        if (ctx.flow && ctx.flow.buy + ctx.flow.sell > 0) {
+            const f = (ctx.flow.buy - ctx.flow.sell) / (ctx.flow.buy + ctx.flow.sell);
+            out.push({ key: 'flow', name: 'Trade flow (last 2 min)', score: TA.clamp(f * 1.4, -1, 1), weight: 0.14, value: (f * 100).toFixed(0) + '%', note: f > 0.1 ? 'Aggressive buying' : f < -0.1 ? 'Aggressive selling' : 'Two-way' });
+        }
+        if (ctx.candles1m && ctx.candles1m.length > 20) {
+            const vw = TA.vwap(ctx.candles1m.slice(-60));
+            const d = (ctx.price - vw[vw.length - 1]) / ctx.price;
+            const sc = TA.clamp(d / (3 * (ctx.sigma || 0.0008)), -1, 1);
+            out.push({ key: 'vwap', name: 'Price vs 1-hour VWAP', score: sc, weight: 0.08, value: (d * 1e4).toFixed(1) + ' bp', note: d > 0 ? 'Above VWAP' : 'Below VWAP' });
+        }
+        return out;
+    };
+    // (bid size − ask size) / total within ±band of price.
+    TA.bookImbalance = (book, price, band = 0.001) => {
+        const lo = price * (1 - band), hi = price * (1 + band);
+        const b = TA.sum(book.bids.filter(x => x[0] >= lo).map(x => x[1]));
+        const a = TA.sum(book.asks.filter(x => x[0] <= hi).map(x => x[1]));
+        return a + b > 0 ? (b - a) / (a + b) : 0;
+    };
+    // Weighted composite in −1 … +1.
+    TA.composite = sigs => { const w = TA.sum(sigs.map(s => s.weight)); return w ? TA.sum(sigs.map(s => s.score * s.weight)) / w : 0; };
+    // Signals tilt the model only slightly: at most ±0.12σ of drift per minute.
+    TA.driftFrom = (score, sigma) => TA.clamp(score, -1, 1) * 0.12 * (sigma || 0);
+
+    // ── Contracts ──────────────────────────────────────────────
+    // Exchange trading fee for event contracts: ceil(0.07 × C × P × (1 − P)) to the cent.
+    TA.exchangeFee = (price, contracts = 1) => Math.ceil(0.07 * contracts * price * (1 - price) * 100 - 1e-9) / 100;
+    // Evaluate buying one contract at `price` that pays $1 with probability q.
+    // brokerFee = per-contract commission on top of the exchange fee.
+    TA.evaluate = (q, price, brokerFee = 0.01) => {
+        if (!(price > 0 && price < 1) || isNaN(q)) return null;
+        const fee = TA.exchangeFee(price, 100) / 100 + brokerFee;
+        const cost = price + fee;
+        const ev = q - cost;
+        const kelly = cost < 1 ? (q - cost) / (1 - cost) : 0;
+        return { q, price, fee, cost, edge: q - price, ev, roi: ev / cost, kelly: Math.max(0, kelly), breakeven: cost };
+    };
+    // markets: [{ticker, title, strike, side info...}], model(strike) → P(above)
+    // → best candidate plus all evaluated rows.
+    TA.rankContracts = (markets, probAboveFn, opts = {}) => {
+        const minEdge = opts.minEdge != null ? opts.minEdge : 0.04;
+        const rows = [];
+        for (const m of markets) {
+            const pUp = probAboveFn(m);
+            if (isNaN(pUp)) continue;
+            const yes = m.yes_ask > 0 && m.yes_ask < 1 ? TA.evaluate(pUp, m.yes_ask, opts.brokerFee) : null;
+            const noAsk = m.no_ask > 0 && m.no_ask < 1 ? m.no_ask : (m.yes_bid > 0 && m.yes_bid < 1 ? 1 - m.yes_bid : null);
+            const no = noAsk ? TA.evaluate(1 - pUp, noAsk, opts.brokerFee) : null;
+            rows.push({ m, pUp, yes, no });
+        }
+        let best = null;
+        for (const r of rows) for (const side of ['yes', 'no']) {
+            const e = r[side];
+            if (e && e.edge >= minEdge && e.ev > 0 && (!best || e.ev > best.e.ev)) best = { r, side, e };
+        }
+        return { rows, best };
+    };
+
+    // ── Spot plan (for buying/selling BTC itself) ──────────────
+    // ATR-based stop and target sized to the 15-minute horizon.
+    TA.spotPlan = (price, score, atr1m, minutes = 15) => {
+        const unit = (atr1m || price * 0.0008) * Math.sqrt(Math.max(minutes, 1));
+        const dir = score > 0.18 ? 'long' : score < -0.18 ? 'short' : 'flat';
+        if (dir === 'flat') return { dir, entry: price };
+        const s = dir === 'long' ? 1 : -1;
+        return { dir, entry: price, stop: price - s * unit * 0.8, target: price + s * unit * 1.4, rr: 1.4 / 0.8 };
+    };
+    // Position size from risk: units = (bankroll × risk%) / |entry − stop|.
+    TA.size = (bankroll, riskPct, entry, stop) => {
+        const per = Math.abs(entry - stop);
+        if (!(per > 0) || !(bankroll > 0)) return { units: 0, notional: 0, risk: 0 };
+        const risk = bankroll * riskPct / 100;
+        const units = risk / per;
+        return { units, notional: units * entry, risk };
+    };
+
+    // History of finished windows from 1m candles: [{start, open, close, up}]
+    TA.windowHistory = (candles1m, minutes = 15) => {
+        const len = minutes * 60, by = new Map();
+        for (const c of candles1m) {
+            const b = Math.floor(c.t / len) * len;
+            const w = by.get(b);
+            if (!w) by.set(b, { start: b, open: c.o, close: c.c, high: c.h, low: c.l, n: 1 });
+            else { w.close = c.c; w.high = Math.max(w.high, c.h); w.low = Math.min(w.low, c.l); w.n++; }
+        }
+        return [...by.values()].filter(w => w.n >= minutes - 1).map(w => ({ ...w, up: w.close >= w.open, move: (w.close - w.open) / w.open }));
+    };
+
+    if (typeof module === 'object' && module.exports) module.exports = TA;
+    else root.TA = TA;
+})(typeof window !== 'undefined' ? window : globalThis);
