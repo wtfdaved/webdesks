@@ -31,18 +31,6 @@
 .steps li { margin-bottom: 12px; }
 .inp.code { font-size: 22px; letter-spacing: .3em; text-align: center; margin: 10px 0; }
 
-/* ── Modal & toast (kit) ─────────────────────────────────── */
-.modal { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 16px; opacity: 0; transition: opacity .18s; }
-.modal.open { opacity: 1; }
-.modal-bg { position: absolute; inset: 0; background: rgba(8, 6, 5, .6); }
-.modal-card { position: relative; width: min(480px, 100%); max-height: calc(100vh - 32px); overflow: auto; border-radius: 22px; padding: 20px 22px; background: var(--panel-solid); }
-.modal-card.wide { width: min(760px, 100%); }
-.modal-card header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.modal-card h2 { margin: 0; font-size: 18px; }
-.modal-card footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
-.toast { position: fixed; left: 50%; bottom: 22px; transform: translate(-50%, 20px); z-index: 200; padding: 11px 18px; border-radius: 999px; background: #111; border: 1px solid var(--line2); color: #fff; font-weight: 600; font-size: 13.5px; opacity: 0; transition: .25s; box-shadow: 0 12px 30px rgba(0, 0, 0, .5); }
-.toast.show { opacity: 1; transform: translate(-50%, 0); }
-
 /* ── Terminal shell ──────────────────────────────────────── */
 .t-app { position: fixed; inset: 0; overflow: auto; display: flex; flex-direction: column; }
 .t-top { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 18px; padding: 10px 16px; border-bottom: 1px solid var(--line); background: rgba(29, 25, 22, .82); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); flex-wrap: wrap; }
