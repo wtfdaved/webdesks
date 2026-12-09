@@ -198,7 +198,9 @@
         const { data, error } = await sb.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Authenticator ' + new Date().toISOString().slice(0, 16).replace('T', ' '), issuer: 'WebDesks' });
         if (error) { K.toast(/disabled|not enabled/i.test(error.message) ? 'Two-step verification isn’t switched on for this site yet.' : error.message, 4500); return false; }
         const qr = data.totp.qr_code || '';
-        const qrSrc = qr.startsWith('data:') ? qr : 'data:image/svg+xml;utf8,' + encodeURIComponent(qr);
+        // supabase-js wraps the raw SVG in a data URL without encoding it; re-encode so '#' etc. can't cut it short.
+        const svg = qr.startsWith('<') ? qr : (qr.match(/^data:image\/svg\+xml;[^,]*,(<[\s\S]*)$/) || [])[1];
+        const qrSrc = svg ? 'data:image/svg+xml;utf8,' + encodeURIComponent(svg) : qr;
         const secret = data.totp.secret;
         const ok = await K.modal({
             title: 'Turn on two-step verification', cls: 'mfa-modal',
