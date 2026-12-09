@@ -199,6 +199,28 @@ the site, never indexed, never cached, same Glass look.
   sizer, trade journal (CSV export), price alerts and an alert when a contract
   shows edge. Keys: `1–4` timeframe, `L` lock, `S` settings, `J` journal, `A` alert.
 
+**v0.46 additions**
+- **Auto-settling journal** — contract trades record their window, strike and
+  ticker and settle themselves: first from the live settlement average, then
+  confirmed (or corrected) with the exchange’s official result. Spot trades
+  with a stop or target close themselves when price gets there.
+- **Settlement tracker** — inside the final minute, P(UP) uses the part of the
+  60-second average already locked in, and shows what the rest must average.
+- **Self-calibration** — the backtest fits a Platt correction to the model’s
+  probabilities; it is applied only when it beats the raw model on windows it
+  wasn’t fitted on. History backfills to ~2.5 days of 1-minute data.
+- **Volatility regime** — live σ vs what this hour of the day usually does
+  (12 days of 15-minute bars), blended into the model’s σ forecast.
+- **Probability map** — P(UP) by minutes left × distance from the strike, with
+  this window’s path; plus the market-implied probability on the window spark.
+- **Your edge report** — win rate, P&L, profit factor and drawdown of your
+  settled trades (or the paper autopilot) by side, confidence, edge and minute.
+- Chart redesign: no vertical grid, price tags pushed apart instead of stacked,
+  tag colour follows the candle (not every tick), levels as faint labelled
+  lines that never rescale the chart, the current window shaded, a bar-close
+  countdown. Order book: per-level size bars that glide, price grouping
+  (0.01 / $1 / $5 / $10). Depth chart scale eases instead of jumping.
+
 **v0.45 additions**
 - **Risk guard** — daily loss limit (% of bankroll), max trades per day and a
   cool-down after N losses in a row, counted from the journal. While it is

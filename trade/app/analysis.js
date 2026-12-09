@@ -308,20 +308,20 @@
     // Replays every complete 15-minute window in the 1-minute history: at
     // minutes 5 and 10, what P(up) would the volatility model have given,
     // and was it right? → { n, hit, brier, buckets }
-    TA.backtest = (c1, checkpoints = [5, 10], minHistory = 60) => {
+    TA.backtest = (c1, checkpoints = [5, 10], minHistory = 60, prof = null) => {
         const idx = new Map(c1.map((c, i) => [c.t, i]));
         const samples = [];
         for (const w of TA.windowHistory(c1)) {
             const i0 = idx.get(w.start);
             if (i0 == null || i0 < minHistory || i0 + 14 >= c1.length) continue;
             if (c1[i0 + 14].t !== w.start + 840) continue; // gap in the data
-            const open = c1[i0].o, up = c1[i0 + 14].c >= open;
+            const open = c1[i0].o, up = TA.settleEstimate(null, c1[i0 + 14]) >= open;
             for (const cp of checkpoints) {
                 const j = i0 + cp - 1;
                 const closes = c1.slice(Math.max(0, j - 240), j + 1).map(c => c.c);
-                const sigma = Math.max(TA.ewmaVol(closes) || 0, 0.00015);
+                const sigma = Math.max(TA.blendSigma(TA.ewmaVol(closes) || 0, prof, c1[j].t * 1000), 0.00015);
                 const p = TA.probAbove(c1[j].c, open, 15 - cp, sigma);
-                if (isFinite(p)) samples.push({ p, up, cp });
+                if (isFinite(p)) samples.push({ p, up, cp, w: w.start / 900 });
             }
         }
         const n = samples.length;
@@ -336,7 +336,125 @@
             if (!inB.length) continue;
             buckets.push({ lo: edges[b], hi: Math.min(edges[b + 1], 1), n: inB.length, pred: TA.mean(inB.map(s => Math.max(s.p, 1 - s.p))), act: inB.filter(s => (s.p >= 0.5) === s.up).length / inB.length });
         }
-        return { n, windows: n / checkpoints.length, hit, brier, buckets };
+        return { n, windows: n / checkpoints.length, hit, brier, buckets, samples };
+    };
+
+    // ── Settlement averaging (inside the final minute) ─────────
+    // The contract settles on the average price of the last 60 s. Once that
+    // minute starts, part of the average is already known. obsAvg = mean of
+    // the prices seen so far in the averaging minute, secLeft = seconds to
+    // the close, S = price now, sigma = σ per minute. → P(settle avg ≥ K)
+    TA.settleProb = (obsAvg, secLeft, S, K, sigma, drift = 0) => {
+        const r = TA.clamp(secLeft, 0, 60), m = 60 - r;
+        const a = m > 0 && obsAvg > 0 ? obsAvg : S;
+        if (r <= 0) return a >= K ? 1 : 0;
+        const need = (60 * K - m * a) / r;               // future average needed
+        const mu = S * (1 + (drift * r) / 120);           // drift over half the remaining time
+        const sd = S * sigma * Math.sqrt(r / 180);        // sd of the average of the rest of the path
+        if (!(sd > 0)) return mu >= need ? 1 : 0;
+        return 1 - TA.normCdf((need - mu) / sd);
+    };
+    // Estimated settlement value: observed average, else the last 1-minute candle's mean.
+    TA.settleEstimate = (samples, lastCandle) => {
+        if (samples && samples.length >= 20) return TA.mean(samples);
+        if (lastCandle) return (lastCandle.o + lastCandle.h + lastCandle.l + lastCandle.c) / 4;
+        return NaN;
+    };
+
+    // ── Self-calibration (Platt scaling on the backtest) ───────
+    const logit = p => { const q = TA.clamp(p, 1e-4, 1 - 1e-4); return Math.log(q / (1 - q)); };
+    const sigm = z => 1 / (1 + Math.exp(-z));
+    // Fit q = sigmoid(a·logit(p) + b) to [{p, up}] by Newton's method, with a
+    // light pull towards a = 1, b = 0 (no change) so small samples stay sane.
+    const plattFit = (samples, lambda) => {
+        let a = 1, b = 0;
+        for (let it = 0; it < 30; it++) {
+            let ga = 2 * lambda * (a - 1), gb = 2 * lambda * b, haa = 2 * lambda, hab = 0, hbb = 2 * lambda;
+            for (const s of samples) {
+                const x = logit(s.p), q = sigm(a * x + b), y = s.up ? 1 : 0, w = q * (1 - q);
+                ga += (q - y) * x; gb += q - y; haa += w * x * x; hab += w * x; hbb += w;
+            }
+            const det = haa * hbb - hab * hab;
+            if (!(Math.abs(det) > 1e-12)) break;
+            const da = (hbb * ga - hab * gb) / det, db = (haa * gb - hab * ga) / det;
+            a = TA.clamp(a - da, 0.25, 2.5); b = TA.clamp(b - db, -1.5, 1.5);
+            if (Math.abs(da) + Math.abs(db) < 1e-7) break;
+        }
+        return { a, b };
+    };
+    const brierOf = (samples, f) => TA.mean(samples.map(s => (f(s.p) - (s.up ? 1 : 0)) ** 2));
+    TA.calibrate = (p, cal) => (cal && cal.use && isFinite(p) ? sigm(cal.a * logit(p) + cal.b) : p);
+    // → { a, b, n, raw, cal, use }. `use` only when it beats the raw model on
+    // windows it was not fitted on (two-fold, split by window).
+    TA.fitCalibration = (samples, lambda = 4) => {
+        const n = samples ? samples.length : 0;
+        if (n < 80) return { a: 1, b: 0, n, raw: NaN, cal: NaN, use: false };
+        const A = samples.filter(s => s.w % 2 === 0), B = samples.filter(s => s.w % 2 === 1);
+        const fa = plattFit(A, lambda), fb = plattFit(B, lambda);
+        const raw = brierOf(samples, p => p);
+        const cv = (TA.sum(B.map(s => (sigm(fa.a * logit(s.p) + fa.b) - (s.up ? 1 : 0)) ** 2)) + TA.sum(A.map(s => (sigm(fb.a * logit(s.p) + fb.b) - (s.up ? 1 : 0)) ** 2))) / n;
+        const all = plattFit(samples, lambda);
+        return { a: all.a, b: all.b, n, raw, cal: cv, use: cv < raw - 0.0005 };
+    };
+
+    // ── Volatility regime & time-of-day profile ────────────────
+    // c15 = 15-minute candles (days of them), c1 = 1-minute candles.
+    // Relative volatility of each UTC hour from the 15-minute returns, scaled
+    // to the 1-minute σ of the whole 1-minute history (so units match the
+    // live EWMA σ). → { base, hours[24] (σ/min), factor[24], n }
+    TA.volProfile = (c15, c1) => {
+        const by = Array.from({ length: 24 }, () => ({ s: 0, n: 0 }));
+        let s = 0, n = 0;
+        for (const c of c15 || []) {
+            if (!(c.o > 0 && c.c > 0)) continue;
+            const r = Math.log(c.c / c.o), h = new Date(c.t * 1000).getUTCHours();
+            by[h].s += r * r; by[h].n++; s += r * r; n++;
+        }
+        const r1 = TA.logReturns((c1 || []).map(c => c.c));
+        const base = r1.length > 60 ? Math.sqrt(TA.mean(r1.map(x => x * x))) : NaN;
+        const all = n ? s / n : NaN;
+        const factor = by.map(b => (b.n >= 6 && all > 0 ? Math.sqrt((b.s / b.n) / all) : 1));
+        return { base, factor, hours: factor.map(f => base * f), n };
+    };
+    // Volatility forecast for the rest of the window: EWMA blended with what
+    // this time of day usually does. w = weight of the seasonal estimate.
+    TA.blendSigma = (ewma, prof, nowMs, w = 0.3) => {
+        if (!prof || !(prof.base > 0) || !(ewma > 0)) return ewma;
+        const seas = prof.hours[new Date(nowMs).getUTCHours()];
+        return seas > 0 ? Math.sqrt((1 - w) * ewma * ewma + w * seas * seas) : ewma;
+    };
+    // Regime: live σ vs the usual for this hour.
+    TA.regime = (ewma, prof, nowMs) => {
+        if (!prof || !(prof.base > 0) || !(ewma > 0)) return null;
+        const usual = prof.hours[new Date(nowMs).getUTCHours()];
+        const ratio = ewma / usual;
+        const label = ratio < 0.65 ? 'Quiet' : ratio < 1.35 ? 'Normal' : ratio < 2 ? 'Active' : 'Extreme';
+        return { ratio, usual, label };
+    };
+
+    // ── Performance breakdown of settled trades ────────────────
+    // trades: [{ q (model prob), price, cost, won, pnl, side, minute, t }]
+    TA.edgeReport = trades => {
+        const stat = a => {
+            const n = a.length, wins = a.filter(t => t.won).length, pnl = TA.sum(a.map(t => t.pnl));
+            const gw = TA.sum(a.filter(t => t.pnl > 0).map(t => t.pnl)), gl = -TA.sum(a.filter(t => t.pnl < 0).map(t => t.pnl));
+            const qa = a.filter(t => t.q > 0);
+            return { n, win: n ? wins / n : NaN, pnl, exp: n ? pnl / n : NaN, pf: gl > 0 ? gw / gl : gw > 0 ? Infinity : NaN, q: qa.length ? TA.mean(qa.map(t => t.q)) : NaN, paid: n ? TA.mean(a.map(t => t.price)) : NaN };
+        };
+        const sorted = trades.slice().sort((a, b) => a.t - b.t);
+        let eq = 0, peak = 0, dd = 0;
+        for (const t of sorted) { eq += t.pnl; peak = Math.max(peak, eq); dd = Math.max(dd, peak - eq); }
+        const group = (fn, labels) => labels.map(l => ({ label: l, ...stat(trades.filter(t => fn(t) === l)) })).filter(g => g.n);
+        const conf = t => (!(t.q > 0) ? 'No model' : t.q < 0.6 ? '50–60%' : t.q < 0.7 ? '60–70%' : t.q < 0.8 ? '70–80%' : '80%+');
+        const edge = t => (!(t.q > 0) ? 'No model' : t.q - t.price < 0 ? 'Negative' : t.q - t.price < 0.05 ? '0–5¢' : t.q - t.price < 0.1 ? '5–10¢' : '10¢+');
+        const minute = t => (t.minute == null ? 'Unknown' : t.minute < 5 ? 'Min 0–5' : t.minute < 10 ? 'Min 5–10' : 'Min 10–15');
+        return {
+            all: stat(trades), maxDD: dd,
+            side: group(t => (t.side === 'yes' ? 'UP' : 'DOWN'), ['UP', 'DOWN']),
+            conf: group(conf, ['50–60%', '60–70%', '70–80%', '80%+', 'No model']),
+            edge: group(edge, ['Negative', '0–5¢', '5–10¢', '10¢+', 'No model']),
+            minute: group(minute, ['Min 0–5', 'Min 5–10', 'Min 10–15', 'Unknown'])
+        };
     };
 
     // ── Trade results & risk guard ─────────────────────────────

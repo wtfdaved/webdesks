@@ -65,8 +65,19 @@
                         <div class="prob-sub"><span id="imb-l" class="up num"></span><span class="dim">Book imbalance ±0.1%</span><span id="imb-r" class="down num"></span></div>
                     </section>
                     <section class="pn glass">
-                        <div class="pn-h"><h2>Order book</h2><span class="sp"></span><span class="small dim" id="book-src"></span></div>
+                        <div class="pn-h"><h2>Order book</h2><div class="seg" id="bgroup" title="Group price levels"><button data-g="0.01">0.01</button><button data-g="1">$1</button><button data-g="5">$5</button><button data-g="10">$10</button></div><span class="sp"></span><span class="small dim num" id="book-spr"></span><span class="small dim" id="book-src"></span></div>
                         <div class="book num" id="book"></div>
+                    </section>
+                </div>
+                <div class="t-row2">
+                    <section class="pn glass">
+                        <div class="pn-h"><h2>Probability map</h2><span class="sp"></span><span class="small dim num" id="heat-tip">P(UP) by time left × distance from strike</span></div>
+                        <div class="heat-wrap"><canvas class="cv" id="cv-heat" aria-label="Probability of UP by minutes left and distance from the strike"></canvas></div>
+                        <p class="note">White line: this window so far. Dot: now. Green = UP favoured, red = DOWN; the deeper the colour, the surer the model.</p>
+                    </section>
+                    <section class="pn glass">
+                        <div class="pn-h"><h2>Volatility regime</h2><span class="sp"></span><span class="pill" id="vol-state">—</span></div>
+                        <div id="volreg"></div>
                     </section>
                 </div>
                 <div class="t-row2">
@@ -107,6 +118,8 @@
                         <div class="prob-sub"><span>P(close ≥ open) — UP</span><span id="p-parts" class="num"></span><span>DOWN</span></div>
                     </div>
                     <canvas class="cv ptrack" id="cv-ptrack" aria-label="Probability of UP through this window"></canvas>
+                    <div class="prob-sub"><span><i class="key up-k"></i>model</span><span><i class="key mk-k"></i><span id="p-mkt" class="num">market</span></span></div>
+                    <div id="settle" class="settle"></div>
                 </section>
 
                 <section class="pn glass">
@@ -143,7 +156,10 @@
                 <div class="pn-h"><h2>Model backtest</h2><span class="sp"></span><span class="small dim" id="bt-sum"></span></div>
                 <div id="backtest"></div>
             </section>
-            
+            <section class="pn glass">
+                <div class="pn-h"><h2>Your edge report</h2><span class="sp"></span><div class="seg" id="edge-src"><button data-e="journal" class="on">Journal</button><button data-e="paper">Paper</button></div></div>
+                <div id="edge"></div>
+            </section>
             <section class="pn glass">
                 <div class="pn-h"><h2>Window history</h2><span class="sp"></span><span class="small dim">15-min, newest right</span></div>
                 <div id="hist"></div>
