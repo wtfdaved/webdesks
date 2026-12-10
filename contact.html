@@ -131,7 +131,7 @@
                 <p class="text-sm">Thanks for reaching out. We'll get back to you within 2 business days.</p>
             </div>
 
-            <form id="contact-form" action="https://formspree.io/f/webdesks" method="POST" class="space-y-5" onsubmit="handleFormSubmit(event)">
+            <form id="contact-form" action="/api/inbox" method="POST" class="space-y-5" onsubmit="handleFormSubmit(event)" novalidate>
                 <div class="grid sm:grid-cols-2 gap-5">
                     <div>
                         <label for="name" class="form-label">Your Name <span class="text-red-500">*</span></label>
@@ -188,7 +188,8 @@
                 </div>
 
                 <!-- Honeypot spam prevention -->
-                <input type="text" name="_honey" style="display:none" tabindex="-1" autocomplete="off">
+                <input type="text" name="website" style="display:none" tabindex="-1" autocomplete="off" aria-hidden="true">
+                <p id="form-error" class="text-sm text-red-600 font-semibold" role="alert" hidden></p>
 
                 <button type="submit" id="submit-btn" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-8 py-4 rounded-xl text-base transition-all shadow-md hover:shadow-lg">
                     Send Message →
@@ -254,22 +255,36 @@
             var who = (new URLSearchParams(location.search).get('u') || '').toLowerCase();
             var msg = document.getElementById('message');
             if (topic === 'report' && msg && /^[a-z0-9_]{3,24}$/.test(who)) msg.value = 'Page: https://webdesks.app/u/' + who + '\nWhat\'s wrong with it: ';
+            // ?topic=bug&page=/broken/path&from=/where/the/link/was (the 404 page's "Report this broken link").
+            var qs = new URLSearchParams(location.search), page = qs.get('page') || '', from = qs.get('from') || '';
+            var path = function (v) { return /^\/[\w\-./%~]{0,200}$/.test(v) ? v : ''; };
+            if (topic === 'bug' && msg && path(page)) msg.value = 'Broken link: https://webdesks.app' + path(page) + (path(from) ? '\nI followed it from: https://webdesks.app' + path(from) : '') + '\nWhat I expected to find: ';
         })();
+        // Sends to /api/inbox: stored for the team and emailed to hello@webdesks.app.
+        var formOpenedAt = Date.now();
         function handleFormSubmit(e) {
             e.preventDefault();
-            const form = document.getElementById('contact-form');
-            const btn = document.getElementById('submit-btn');
-            const successMsg = document.getElementById('success-msg');
-
+            var form = document.getElementById('contact-form');
+            var btn = document.getElementById('submit-btn');
+            var successMsg = document.getElementById('success-msg');
+            var err = document.getElementById('form-error');
+            var show = function (m) { err.textContent = m; err.hidden = false; };
+            err.hidden = true;
+            if (!form.checkValidity()) {
+                var bad = form.querySelector(':invalid');
+                show(bad && bad.id === 'consent' ? 'Please tick the box to agree, so we can reply.' : 'Please fill in your name, a valid email, a topic and your message.');
+                if (bad) bad.focus();
+                return;
+            }
+            var f = form.elements, topic = f.subject.options[f.subject.selectedIndex].text, tool = f.tool.value ? f.tool.options[f.tool.selectedIndex].text : '';
             btn.disabled = true;
             btn.textContent = 'Sending…';
-
-            fetch(form.action, {
+            fetch('/api/inbox', {
                 method: 'POST',
-                body: new FormData(form),
-                headers: { 'Accept': 'application/json' }
-            }).then(response => {
-                if (response.ok) {
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ kind: 'contact', name: f.name.value, email: f.email.value, subject: topic + (tool ? ' · ' + tool : ''), message: f.message.value, website: f.website.value, t: Date.now() - formOpenedAt })
+            }).then(function (r) { return r.json().catch(function () { return { ok: false }; }); }).then(function (j) {
+                if (j && j.ok) {
                     form.reset();
                     successMsg.style.display = 'block';
                     successMsg.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -279,15 +294,16 @@
                 } else {
                     btn.disabled = false;
                     btn.textContent = 'Send Message →';
-                    alert('There was an error sending your message. Please email us directly at hello@webdesks.app');
+                    show((j && j.error) || 'There was an error sending your message. Please email us directly at hello@webdesks.app');
                 }
-            }).catch(() => {
+            }).catch(function () {
                 btn.disabled = false;
                 btn.textContent = 'Send Message →';
-                alert('There was an error sending your message. Please email us directly at hello@webdesks.app');
+                show('Couldn’t send — check your connection, or email us directly at hello@webdesks.app');
             });
         }
     </script>
 
+    <script src="/coffee.js" defer></script>
 </body>
 </html>

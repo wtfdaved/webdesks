@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'webdesks-v41.8';
+const CACHE_VERSION = 'webdesks-v41.9';
 const STATIC_ASSETS = [
   '/',
   '/index.html',

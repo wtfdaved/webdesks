@@ -65,7 +65,8 @@
         <a href="/">Open the dashboard</a>
         <a href="/tools/">All tools</a>
         <a href="/blog/">Blog</a>
-        <a href="/contact">Report a broken link</a>
+        <a href="/contact" id="report-link">Report this broken link</a>
+        <a href="https://buymeacoffee.com/webdesks" target="_blank" rel="noopener" class="wd-coffee">☕ Buy us a coffee</a>
     </div>
 </main>
 <script>
@@ -89,6 +90,9 @@
         if (guess && guess.length > 2 && R.some(function (r) { return (r.name + ' ' + r.slug).toLowerCase().indexOf(guess.toLowerCase()) >= 0; })) { q.value = guess; show(guess); }
         else show('');
         q.addEventListener('input', function () { show(q.value); });
+        // Pre-fill the contact form with the broken address (and where the link was, if it was on this site).
+        var ref = ''; try { var r = new URL(document.referrer); if (r.origin === location.origin) ref = r.pathname; } catch (e) { }
+        document.getElementById('report-link').href = '/contact?topic=bug&page=' + encodeURIComponent(location.pathname) + (ref ? '&from=' + encodeURIComponent(ref) : '');
     })();
 </script>
 </body>

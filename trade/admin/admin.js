@@ -16,7 +16,7 @@
         unlock: 'Unlocked', unlock_failed: 'Wrong code', lockout: 'Locked out', unlock_while_locked: 'Tried while locked', code_set: 'Created access code',
         code_changed: 'Changed access code', change_code_failed: 'Wrong current code', owner_claimed: 'Claimed ownership', owner_set_by_sql: 'Owner set (SQL)',
         member_added: 'Access granted', admin_suspend: 'Access paused', admin_activate: 'Access resumed', admin_remove: 'Access removed',
-        admin_reset_code: 'Code reset', admin_clear_lock: 'Lockout cleared', admin_sign_out: 'Sessions ended', admin_note: 'Note edited', admin_search: 'Account search', site_access: 'Features changed', site_ban: 'Banned', site_unban: 'Unbanned', waitlist_join: 'Joined waitlist', waitlist_approved: 'Waitlist approved', waitlist_declined: 'Waitlist declined'
+        admin_reset_code: 'Code reset', admin_clear_lock: 'Lockout cleared', admin_sign_out: 'Sessions ended', admin_note: 'Note edited', admin_search: 'Account search', site_access: 'Features changed', site_ban: 'Banned', site_unban: 'Unbanned', waitlist_join: 'Joined waitlist', waitlist_approved: 'Waitlist approved', waitlist_declined: 'Waitlist declined', inbox_handled: 'Inbox message handled'
     };
     const BAD = /failed|lockout|while_locked|ban|declined/;
 
@@ -186,6 +186,45 @@
             K.toast(approve ? 'Approved — they can open Trade once two-step is on' : 'Declined'); waitlist(); stats(); members(); audit();
         } catch (e) { K.toast(e.message, 4000); }
     }
+    // ── Inbox: contact messages + Trade access requests ──
+    async function inbox() {
+        const box = $('#inbox');
+        let list;
+        try { list = await call('site_admin_inbox', { p_kind: $('#ib-kind').value, p_open_only: $('#ib-open').checked, p_limit: 150 }); }
+        catch (e) { box.innerHTML = `<p class="err">${esc(/site_admin_inbox/.test(e.message) ? 'The inbox needs the database migration 20261211120000_site_inbox.sql.' : e.message)}</p>`; return; }
+        const open = list.filter(m => !m.handled).length;
+        $('#ib-h').innerHTML = `${I('inbox', 'sm')} Inbox · ${list.length}${open ? ` · ${open} open` : ''}`;
+        box.innerHTML = list.map(m => {
+            const isReq = m.kind === 'trade_access';
+            const subj = isReq ? 'Your WebDesks Trade access request' : 'Re: ' + (m.subject || 'your message to WebDesks');
+            const mail = `mailto:${encodeURIComponent(m.email).replace(/%40/g, '@')}?subject=${encodeURIComponent(subj)}`;
+            const acct = m.account_id ? (m.trade_status ? `<span class="pill ok">Trade ${esc(m.trade_status === 'active' ? 'member' : m.trade_status)}</span>` : '<span class="pill">Has an account</span>') : (isReq ? '<span class="pill warn">No account yet</span>' : '');
+            return `<div class="member ib ${m.handled ? 'done' : ''}" data-ib="${esc(String(m.id))}" ${m.account_id ? `data-acct="${esc(m.account_id)}"` : ''}>
+                <div class="avatar">${isReq ? '🔑' : '✉️'}</div>
+                <div><b>${esc(m.name || m.email)}</b> <span class="pill ${isReq ? 'warn' : ''}">${isReq ? 'Trade access' : 'Contact'}</span> ${acct} ${m.emailed ? '<span class="pill ok">Emailed</span>' : ''} ${m.handled ? '<span class="pill">Done</span>' : ''}
+                    <div class="meta"><span>${esc(m.email)}</span><span>${esc(ago(m.created_at))}</span>${m.subject ? `<span>${esc(m.subject)}</span>` : ''}</div>
+                    ${m.message ? `<p class="small ib-msg">${esc(m.message)}</p>` : ''}</div>
+                <div class="acts"><a class="btn sm" href="${esc(mail)}">${I('mail', 'sm')} Reply</a>
+                    ${isReq && m.account_id && !m.trade_status ? `<button class="btn sm primary" data-ib-act="grant">${I('user-plus', 'sm')} Give Trade</button>` : ''}
+                    <button class="btn sm" data-ib-act="${m.handled ? 'reopen' : 'done'}">${m.handled ? 'Reopen' : `${I('check', 'sm')} Done`}</button></div></div>`;
+        }).join('') || `<p class="empty">${$('#ib-open').checked ? 'Nothing open — all caught up.' : 'No messages yet.'}</p>`;
+    }
+    async function inboxCount() { try { const n = await call('site_admin_inbox_count'); $('#ib-n').textContent = n || ''; } catch (e) { } }
+    async function inboxAct(row, act) {
+        try {
+            if (act === 'grant') {
+                const r = await call('trade_admin_add', { p_user: row.dataset.acct });
+                if (!r.ok) return K.toast(r.error, 4000);
+                await call('site_admin_inbox_handle', { p_id: +row.dataset.ib, p_handled: true });
+                K.toast('Trade access granted ✓ — reply to let them know'); members(); users();
+            } else {
+                const r = await call('site_admin_inbox_handle', { p_id: +row.dataset.ib, p_handled: act === 'done' });
+                if (!r.ok) return K.toast(r.error, 4000);
+            }
+            inbox(); inboxCount(); audit();
+        } catch (e) { K.toast(e.message, 4000); }
+    }
+
     function tab(t) {
         document.querySelectorAll('#a-tabs [data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
         document.querySelectorAll('[data-tabp]').forEach(p => { p.hidden = p.dataset.tabp !== t; });
@@ -226,9 +265,11 @@
             const a = e.target.closest('[data-u-act]'); if (a) return userAct(a.closest('[data-uu]').dataset.uu, a.dataset.uAct);
             const w = e.target.closest('[data-wl-act]'); if (w) { w.disabled = true; return decide(w.closest('[data-wl]').dataset.wl, w.dataset.wlAct === '1'); }
             const p = e.target.closest('[data-pg]'); if (p) { U.off = Math.max(0, U.off + (+p.dataset.pg) * U.lim); users(); }
+            const ib = e.target.closest('[data-ib-act]'); if (ib) { ib.disabled = true; return inboxAct(ib.closest('[data-ib]'), ib.dataset.ibAct); }
         });
-        stats(); users(); waitlist(); members(); audit();
-        setInterval(() => { if (!document.hidden) { members(); stats(); waitlist(); } }, 30000);
+        $('#ib-kind').onchange = inbox; $('#ib-open').onchange = inbox;
+        stats(); users(); waitlist(); members(); audit(); inbox(); inboxCount();
+        setInterval(() => { if (!document.hidden) { members(); stats(); waitlist(); inbox(); inboxCount(); } }, 30000);
     }
     const run = () => boot().catch(e => K.toast(e.message, 6000));
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run); else run();

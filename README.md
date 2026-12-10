@@ -199,6 +199,35 @@ the site, never indexed, never cached, same Glass look.
   sizer, trade journal (CSV export), price alerts and an alert when a contract
   shows edge. Keys: `1–4` timeframe, `L` lock, `S` settings, `J` journal, `A` alert.
 
+**Site update — Trade sneak peek, inbox, support links**
+- **Trade sneak peek on the home page** — a glass preview of the terminal
+  (live BTC price and window clock; the model's numbers are blurred sample
+  values). Guests leave an email to request access; signed-in people go to the
+  Trade waitlist.
+- **Inbox** — `/api/inbox` receives the contact form and access requests:
+  stored in `site_inbox` (owner-only) and emailed to **hello@webdesks.app**
+  with Reply-To set to the sender. Same-origin JSON only, honeypot, minimum
+  time on the form, per-connection / per-email / daily limits, IPs kept only
+  as a daily-rotating hash. The owner reads and handles everything in
+  **/trade/admin/ → Inbox** (reply by email, mark done, give Trade in one click
+  when the sender has an account).
+  - **Database:** apply `supabase/migrations/20261211120000_site_inbox.sql`.
+  - **Email delivery** (Cloudflare Pages → Settings → Environment variables):
+    set `RESEND_API_KEY` (and optionally `MAIL_FROM`, e.g.
+    `WebDesks <noreply@webdesks.app>`, on a domain verified in Resend). Or bind
+    Cloudflare Email Routing as `SEND_EMAIL`. Without either, messages are still
+    stored and shown in the admin Inbox.
+- **Contact form fixed** — it posted to an invalid Formspree address; it now
+  uses `/api/inbox`, with inline errors instead of alert boxes.
+- **Buy Me a Coffee** (`https://buymeacoffee.com/webdesks`) — in every page
+  footer (`coffee.js`), the app footer, About, the 404 page, blog share bars,
+  the Trade lock screen, terminal footer, menu and Ctrl/⌘ K, and the member
+  apps' entry screens.
+- **Smaller improvements** — screen-reader labels on 10 icon-only buttons;
+  “Report this broken link” on the 404 page pre-fills the contact form with the
+  broken address; share bar on every blog article (native share, copy link,
+  X, LinkedIn, Reddit, email); the Trade lock page has a description.
+
 **v0.52 additions**
 - **Calmer phone header** — two rows plus a slim quote line (123 px instead of
   ~380): brand, feed, search and a menu; the price can no longer run under the

@@ -149,7 +149,7 @@
         <p>You never need an account to use WebDesks tools, and we do not collect personal information (name, email address, etc.) simply to use them. We actively collect personal information only when you:</p>
         <ul>
             <li><strong>Create an optional account:</strong> your email address, a password (stored only as a salted hash by our authentication provider — we never see it), an optional display name and avatar, and the Desk data you choose to sync. Details in <a href="#accounts">Section 2.5</a>.</li>
-            <li><strong>Contact form:</strong> We collect your name, email address, and message content solely to respond to your inquiry. This data is not used for marketing.</li>
+            <li><strong>Contact form and Trade access requests:</strong> We collect your name (contact form only), email address and message solely to respond to you. Messages are stored in our database (Supabase) and forwarded to our inbox; to limit spam we keep a daily-rotating, one-way hash of your IP address alongside them. This data is not used for marketing.</li>
         </ul>
 
         <h3>2.2 Information Collected Automatically</h3>
@@ -380,5 +380,6 @@
         </div>
     </footer>
 
+    <script src="/coffee.js" defer></script>
 </body>
 </html>
