@@ -440,6 +440,13 @@
         if (model.w.left < 1 || model.w.elapsed < 0.5) c -= 1;
         return Math.max(1, Math.min(5, c));
     }
+    // The top reasons stay visible; the rest fold away (kept open if you open them),
+    // so the tile stays the same size and fits beside the chart.
+    S.whyOpen = false;
+    const whyList = items => `<ul class="why">${items.slice(0, 2).map(x => `<li>${x}</li>`).join('')}</ul>${items.length > 2 ? `<details class="why-more" ${S.whyOpen ? 'open' : ''}><summary>${S.whyOpen ? 'Fewer reasons' : `${items.length - 2} more reasons`}</summary><ul class="why">${items.slice(2).map(x => `<li>${x}</li>`).join('')}</ul></details>` : ''}`;
+    document.addEventListener('toggle', e => { if (e.target.classList && e.target.classList.contains('fc-more')) S.fcMore = e.target.open; }, true);
+    document.addEventListener('toggle', e => { if (e.target.classList && e.target.classList.contains('why-more')) { S.whyOpen = e.target.open; const sm = e.target.querySelector('summary'); if (sm) sm.textContent = S.whyOpen ? 'Fewer reasons' : sm.textContent; } }, true);
+    const shown = id => { if (document.hidden) return false; const el = document.querySelector(`[data-p="${id}"]`); return !!el && !el.hidden && el.parentElement && el.parentElement.dataset.page === S.page; };
     const flipCk = m => (m && m.flip && m.w.left <= 5 ? { n: m.flip.n, hold: m.flip.hold, lead: m.flip.lead } : null);
     function renderRec(model, ranked) {
         const el = $('#rec');
@@ -481,7 +488,7 @@
                     <div class="kv"><small>Size</small><b>${qty} × ${usd(e.cost)}</b></div>
                 </div>
                 ${warn ? `<p class="err">${esc(warn)}</p>` : ''}
-                <ul class="why">${why.map(x => `<li>${esc(x)}</li>`).join('')}<li>Kelly ${pct(e.kelly, 0)} × ${st.kellyFrac} capped at ${st.riskPct}% of ${usd(st.bankroll, 0)} → ${usd(qty * e.cost)} at risk.</li><li>${esc(spot)}</li></ul>`;
+                ${whyList([...why.map(esc), `Kelly ${pct(e.kelly, 0)} × ${st.kellyFrac} capped at ${st.riskPct}% of ${usd(st.bankroll, 0)} → ${usd(qty * e.cost)} at risk.`, esc(spot)])}`;
             S.rec = { kind: 'contract', ticker: /15M/i.test(r.m.ticker) && Math.abs(Date.parse(r.m.close_time) - w.end) < 90000 ? r.m.ticker : '', label: sideName(r.m, side) + ' · ' + mkLabel(r.m), side, price: e.price, cost: e.cost, q: e.q, qty };
             const key = r.m.ticker + side;
             if (!guard && st.edgeAlert && key !== S.lastBestKey && e.edge >= Math.max(st.minEdge, 0.06) && !warn) notify('Edge found', `Buy ${sideName(r.m, side)} @ ${cents(e.price)} · model ${pct(e.q, 0)}`);
@@ -503,7 +510,7 @@
                 <div class="kv"><small>Buy DOWN below</small><b class="down">${dnMax > 0.01 ? cents(dnMax) : '—'}</b></div>
             </div>
             ${warn ? `<p class="err">${esc(warn)}</p>` : ''}
-            <ul class="why">${why.map(x => `<li>${esc(x)}</li>`).join('')}<li>${esc(spot)}</li></ul>`;
+            ${whyList([...why.map(esc), esc(spot)])}`;
         S.rec = { kind: 'fair', label: `Lean ${lean} (fair UP ${cents(p)})`, side: p >= 0.5 ? 'yes' : 'no', price: p >= 0.5 ? upMax : dnMax, q: Math.max(p, 1 - p), qty: 0 };
     }
 
@@ -747,6 +754,8 @@
             <label class="check"><input type="checkbox" id="s-seas" ${st.seasonal ? 'checked' : ''}> Blend in time-of-day volatility</label>
             <label class="check"><input type="checkbox" id="s-cons" ${st.consensus ? 'checked' : ''}> Consensus odds: lean the model toward the Kalshi market by the weight the scoreboard found best</label>
             <label class="check"><input type="checkbox" id="s-sound" ${st.sound ? 'checked' : ''}> Sounds</label>
+            <label class="check"><input type="checkbox" id="s-learn" ${LEARN.on ? 'checked' : ''}> Explain labels when I hover them (dotted underline)</label>
+            <label class="check"><input type="checkbox" id="s-dense" ${$('#app').classList.contains('dense') ? 'checked' : ''}> Compact layout — tighter tiles (on by itself for short screens)</label>
             <label class="check"><input type="checkbox" id="s-notify" ${st.notify ? 'checked' : ''}> Desktop notifications when this tab is in the background</label>
             <hr style="border:0;border-top:1px solid var(--line);margin:16px 0">
             <div class="row gap" style="margin-bottom:8px"><button class="btn sm" id="s-exp">${I('download', 'sm')} Export backup</button><button class="btn sm" id="s-imp">${I('upload', 'sm')} Restore backup</button></div>
@@ -764,13 +773,16 @@
                         minEdge: n('#s-edge', 0, 0.5, st.minEdge), brokerFee: n('#s-fee', 0, 0.5, st.brokerFee), blend: n('#s-blend', 0, 0.6, st.blend),
                         autoLock: Math.round(n('#s-lock', 1, 30, st.autoLock)), sound: $('#s-sound', b).checked, notify: $('#s-notify', b).checked,
                         dailyLossPct: n('#s-dloss', 0, 100, st.dailyLossPct), maxTrades: Math.round(n('#s-maxt', 0, 500, st.maxTrades)), coolLosses: Math.round(n('#s-cooln', 0, 20, st.coolLosses)), coolMin: n('#s-coolm', 0, 1440, st.coolMin),
-                        autoCal: $('#s-cal', b).checked, seasonal: $('#s-seas', b).checked, consensus: $('#s-cons', b).checked
+                        autoCal: $('#s-cal', b).checked, seasonal: $('#s-seas', b).checked, consensus: $('#s-cons', b).checked,
+                        density: $('#s-dense', b).checked === $('#app').classList.contains('dense') ? st.density : $('#s-dense', b).checked ? 'compact' : 'comfortable', learn: $('#s-learn', b).checked
                     };
                 }
             }]
         });
         if (!v) return;
+        LEARN.setOn(v.learn); delete v.learn;
         Object.assign(st, v);
+        setDensity(st.density); resetRatchet();
         if (st.notify && 'Notification' in window && Notification.permission === 'default') Notification.requestPermission();
         TR.autoLock(st.autoLock);
         save(); $('#sizer').dataset.ready = ''; renderSizer(); renderAlerts(); renderRisk();
@@ -813,7 +825,8 @@
         if (k === 'j') return addJournal();
         if (k === 'a') return addAlert();
         if (k === 'e') return setEditing(!S.editing);
-        if (k === '?') return K.modal({ title: 'Keyboard shortcuts', body: `<table class="tbl"><tbody>${[['1 – 4', 'Chart: 1m / 5m / 15m / 1h'], ['L', 'Lock now'], ['S', 'Settings'], ['J', 'Log a trade'], ['A', 'Add a price alert'], ['Shift + 1 – 5', 'Tabs: Trade / Market / Analysis / Journal / Plan'], ['[ ]', 'Previous / next tab'], ['F', 'Focus view'], ['E', 'Customize layout'], ['Ctrl / ⌘ + K', 'Command palette: jump to any panel or action'], ['Wheel / drag', 'Zoom / pan the chart · double-click to reset']].map(r => `<tr><td><kbd>${r[0]}</kbd></td><td>${r[1]}</td></tr>`).join('')}</tbody></table>` });
+        if (k === 'g') return LEARN.glossary();
+        if (k === '?') return K.modal({ title: 'Keyboard shortcuts', body: `<table class="tbl"><tbody>${[['1 – 4', 'Chart: 1m / 5m / 15m / 1h'], ['L', 'Lock now'], ['S', 'Settings'], ['J', 'Log a trade'], ['A', 'Add a price alert'], ['Shift + 1 – 5', 'Tabs: Trade / Market / Analysis / Journal / Plan'], ['[ ]', 'Previous / next tab'], ['F', 'Focus view'], ['E', 'Customize layout'], ['Ctrl / ⌘ + K', 'Command palette: jump to any panel or action'], ['G', 'Glossary'], ['Wheel / drag', 'Zoom / pan the chart · double-click to reset']].map(r => `<tr><td><kbd>${r[0]}</kbd></td><td>${r[1]}</td></tr>`).join('')}</tbody></table>` });
     }
     // Keep candles readable on narrow screens (~9 px per bar minimum).
     const fitBars = n => Math.max(30, Math.min(n, Math.round(($('#cv-candles').clientWidth || 900) / 9)));
@@ -1092,6 +1105,7 @@
         chartDirty = true;
         moveLens(!quiet);
         resetRatchet();
+        if (S.redraw) S.redraw();
     }
     const stepPage = d => setPage(PAGES[(PAGES.indexOf(S.page) + d + PAGES.length) % PAGES.length]);
     // Tiles grow to fit their content (nothing scrolls inside a box). So live
@@ -1214,15 +1228,17 @@
             : `The model expects BTC to settle near <b>${fmt(fc.med, 0)}</b>, ${signed(fc.med - open, v => usd(v, 0))} vs the strike. ${conf < 0.55 ? 'Price is sitting on the strike, so this one is close to a coin flip.' : `A move of <b>${signed(fc.flip, v => usd(v, 0))}</b> (${fmt(Math.abs(fc.z), 1)}σ) flips it to ${up ? 'DOWN' : 'UP'} — that happens about <b>${pct(flipP, 0)}</b> of the time.`}`;
         $('#fc-body').innerHTML = `<p class="small" style="margin:6px 0 0">${sentence}</p>
             <div class="fc-chips num">
-                <span>50% range <b>${fmt(fc.p50[0], 0)}–${fmt(fc.p50[1], 0)}</b></span>
-                <span>80% range <b>${fmt(fc.p80[0], 0)}–${fmt(fc.p80[1], 0)}</b></span>
-                ${fc.hold.length ? `<span>If price holds: ${fc.hold.map(x => `${x.left}m <b>${pct(sideP(x.p), 0)}</b>`).join(' · ')} ${side}</span>` : ''}
-                ${isFinite(mid) ? `<span>Market <b>${pct(mid, 0)}</b> UP · model ${signed(m.pRaw - mid, v => pct(v, 0))}</span><span title="Model and Kalshi price blended by the scoreboard's best weight">Consensus <b>${pct(m.pCons, 0)}</b> UP${set().consensus ? ' · in use' : ''}</span>` : ''}
-                ${m.flip && m.w.left <= 5 ? `<span>Late flips <b>${m.flip.x3}</b> (3 min)${m.flip.n >= 10 && m.flip.lead ? ` · held <b>${pct(m.flip.hold, 0)}</b>` : ''}</span>` : S.lf && S.lf.n ? `<span>Late flips avg <b>${fmt(S.lf.avgFlips, 1)}</b></span>` : ''}
-                <span>Signals <b>${signed(m.score, v => fmt(v, 2))}</b></span>
-                ${m.regime ? `<span>Volatility <b>${m.regime.label.toLowerCase()}</b></span>` : ''}
-                ${m.cal && m.cal.use ? '<span><b>Self-calibrated</b></span>' : ''}
-            </div>`;
+                <span data-tip="BTC settles inside this range about 80% of the time, according to the model.">80% range <b>${fmt(fc.p80[0], 0)}–${fmt(fc.p80[1], 0)}</b></span>
+                ${isFinite(mid) ? `<span data-tip="The Kalshi contract’s mid price, read as the market’s chance of UP, and how far the model differs from it.">Market <b>${pct(mid, 0)}</b> UP · model ${signed(m.pRaw - mid, v => pct(v, 0))}</span><span data-tip="The model and the market blended by the weight the Model vs market scoreboard found most accurate. Turn it on in Settings to let it drive the picks.">Consensus <b>${pct(m.pCons, 0)}</b> UP${set().consensus ? ' · in use' : ''}</span>` : ''}
+                ${m.flip && m.w.left <= 5 ? `<span data-tip="Times price crossed the strike in the last 3 minutes, and how often a leader this close has held on at this point.">Late flips <b>${m.flip.x3}</b> (3 min)${m.flip.n >= 10 && m.flip.lead ? ` · held <b>${pct(m.flip.hold, 0)}</b>` : ''}</span>` : S.lf && S.lf.n ? `<span data-tip="Average number of times price crossed the strike in a window’s last 5 minutes lately.">Late flips avg <b>${fmt(S.lf.avgFlips, 1)}</b></span>` : ''}
+            </div>
+            <details class="fc-more" ${S.fcMore ? 'open' : ''}><summary>More detail</summary><div class="fc-chips num">
+                <span data-tip="BTC settles inside this range about half the time.">50% range <b>${fmt(fc.p50[0], 0)}–${fmt(fc.p50[1], 0)}</b></span>
+                ${fc.hold.length ? `<span data-tip="The chance of your side if price stays exactly where it is for these many minutes.">If price holds: ${fc.hold.map(x => `${x.left}m <b>${pct(sideP(x.p), 0)}</b>`).join(' · ')} ${side}</span>` : ''}
+                <span data-tip="The blended score of all indicators, from −1 (bearish) to +1 (bullish).">Signals <b>${signed(m.score, v => fmt(v, 2))}</b></span>
+                ${m.regime ? `<span data-tip="How fast BTC moves now compared with normal for this hour.">Volatility <b>${m.regime.label.toLowerCase()}</b></span>` : ''}
+                ${m.cal && m.cal.use ? '<span data-tip="Probabilities are adjusted using the backtest, because that tested more accurate.">Self-calibrated</span>' : ''}
+            </div></details>`;
         const wc = $('#wc-p');
         wc.className = 'wc-p num ' + (conf < 0.55 ? '' : up ? 'up' : 'down');
         wc.textContent = (up ? '▲ ' : '▼ ') + pct(conf, 0);
@@ -1804,7 +1820,7 @@
             { k: 'Kalshi book', a: ag(S.ts.kb), warn: 12, bad: 40, note: S.kErr || (S.kTicker ? S.kTicker.split('-').slice(-1)[0] : 'no contract'), opt: !S.kTicker && !S.kErr },
             { k: 'Settled results', a: ag(S.ts.st), warn: 600, bad: 1800, note: S.settledMk.length + ' recent', opt: true }
         ].map(r => ({ ...r, s: r.a <= r.warn ? 'ok' : r.a <= r.bad || r.opt ? 'warn' : 'bad' }));
-        const clock = !isFinite(skew) ? 'ok' : Math.abs(skew) > 5 ? 'bad' : Math.abs(skew) > 2 ? 'warn' : 'ok';
+        const clock = !isFinite(skew) ? 'ok' : Math.abs(skew) > 6 ? 'bad' : Math.abs(skew) > 3 ? 'warn' : 'ok';   // the Date header has 1-s resolution
         const hard = rows.filter(r => r.s === 'bad' && (r.k === 'BTC price' || r.k === 'Contracts'));
         S.stale = hard.length ? hard.map(r => r.k.toLowerCase()).join(' and ') + ' not updating' : clock === 'bad' ? `your device clock is ${fmt(Math.abs(skew), 0)} s off` : '';
         return { rows, skew, clock };
@@ -1903,7 +1919,10 @@
             ['Focus view', 'F', 'maximize', () => setFocus(true)], ['Settings', 'S', 'settings', settings], ['Log a trade', 'J', 'notebook-pen', () => addJournal()],
             ['Add a price alert', 'A', 'bell', addAlert], ['Open the trade ticket with the pick', '', 'target', () => { if (S.rec) ticketFrom(S.rec); setPage('plan'); }],
             ['Customize layout', 'E', 'layout-grid', () => setEditing(true)], ['Copy today’s recap', '', 'copy', copyRecap], ['Export a backup', '', 'download', exportBackup],
-            ['Restore from a backup', '', 'upload', importBackup], ['Risk disclaimer', '', 'shield-alert', () => window.open('/disclaimer', '_blank', 'noopener')],
+            ['Restore from a backup', '', 'upload', importBackup], ['Glossary — every term and panel explained', 'G', 'book-open', LEARN.glossary],
+            ['Take the tour', '', 'sparkles', () => { setPage('trade'); setTimeout(() => LEARN.tour(), 350); }],
+            [`Explain on hover: turn ${LEARN.on ? 'off' : 'on'}`, '', 'info', () => { LEARN.setOn(!LEARN.on); K.toast(LEARN.on ? 'Hover explanations on' : 'Hover explanations off'); }],
+            [`${$('#app').classList.contains('dense') ? 'Comfortable' : 'Compact'} layout`, '', 'layout-grid', () => { set().density = $('#app').classList.contains('dense') ? 'comfortable' : 'compact'; setDensity(set().density); resetRatchet(); save(); }], ['Risk disclaimer', '', 'shield-alert', () => window.open('/disclaimer', '_blank', 'noopener')],
             ['Terms of use', '', 'info', () => window.open('/trade-terms', '_blank', 'noopener')], ['Lock now', 'L', 'lock', () => TR.lock('locked')]
         ].map(([label, hint, icon, run]) => ({ label, hint, icon, run }));
         const tabs = PAGES.map((p, i) => ({ label: 'Go to ' + PAGE_NAME[p], hint: 'Shift+' + (i + 1), icon: 'arrow-right', run: () => setPage(p) }));
@@ -1956,6 +1975,28 @@
         save.flush();   // record the acceptance at once, not after the usual delay
     }
 
+    // ══ Compact layout (smaller screens) ══════════════════════
+    // 'auto' (default) goes compact on short screens, e.g. a 768 px-tall laptop.
+    function setDensity(d) { const on = d === 'compact' || (d !== 'comfortable' && innerHeight < 820); $('#app').classList.toggle('dense', on); chartDirty = true; }
+    addEventListener('resize', () => { if (set().density !== 'compact' && set().density !== 'comfortable') setDensity(set().density); });
+
+    // ══ Phones: swipe left/right to change tab ════════════════
+    function swipeTabs() {
+        let x0 = 0, y0 = 0, t0 = 0, ok = false;
+        const pages = $('#pages');
+        pages.addEventListener('touchstart', e => {
+            const t = e.touches[0];
+            // Not on things that use horizontal drags themselves.
+            ok = e.touches.length === 1 && !S.editing && !e.target.closest('canvas, input, textarea, select, .seg, .legend, .t-stats, .tbl, .pn-tools');
+            x0 = t.clientX; y0 = t.clientY; t0 = Date.now();
+        }, { passive: true });
+        pages.addEventListener('touchend', e => {
+            if (!ok) return;
+            const t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0;
+            if (Date.now() - t0 < 600 && Math.abs(dx) > 70 && Math.abs(dy) < Math.abs(dx) * 0.5) stepPage(dx < 0 ? 1 : -1);
+        }, { passive: true });
+    }
+
     // ── Boot ───────────────────────────────────────────────────
     async function boot() {
         const g = await TR.guard();
@@ -1975,10 +2016,14 @@
         // Each panel = fixed header + a body that scrolls inside the tile.
         $$('[data-p]').forEach(el => { const b = h('<div class="pn-b"></div>'); [...el.children].filter(c => !c.classList.contains('pn-h')).forEach(c => b.appendChild(c)); el.appendChild(b); el.dataset.size = DEF_SIZE[el.dataset.p] || 'n'; });
         DEF_LAYOUT = readLayout();
+        LEARN.start();
         applyLayout(set().layout || DEF_LAYOUT);
         $$('#tabs [data-go]').forEach(b => { $('.ti', b).innerHTML = I(b.dataset.ic); });
         $('#btn-recap').innerHTML = `${I('copy', 'sm')} Copy`; $('#btn-recap').onclick = copyRecap;
         $('#btn-cmdk').innerHTML = I('search'); $('#btn-cmdk').onclick = palette;
+        $('#btn-learn').innerHTML = I('book-open'); $('#btn-learn').onclick = LEARN.glossary;
+        setDensity(set().density);
+        swipeTabs();
         $('#tabs').onclick = e => { const b = e.target.closest('[data-go]'); if (b) setPage(b.dataset.go); };
         let pg0 = 'trade'; try { pg0 = localStorage.getItem('wdTradePage') || 'trade'; } catch (e) { }
         setPage(pg0, true);
@@ -2032,7 +2077,7 @@
         renderSizer();
 
         // Render loops: chart & tape 4×/s, analysis 1×/s, contracts every 5 s, candles every minute.
-        setInterval(() => { renderChart(); renderTape(); feedPill(); }, 250);
+        setInterval(() => { if (shown('chart')) renderChart(); if (shown('tape')) renderTape(); feedPill(); }, 250);
         const analyse = () => {
             renderClock();
             S.risk = TA.riskStatus(S.data.journal, set(), Date.now());
@@ -2040,13 +2085,29 @@
             const m = compute();
             S.model = m;
             const ranked = renderMarkets(m);
-            renderWindow(m); renderRec(m, ranked); renderSignals(m); renderLadder(m); renderHeat();
+            renderWindow(m); renderRec(m, ranked);
+            if (shown('signals')) renderSignals(m);
+            if (shown('ladder')) renderLadder(m);
+            if (shown('heat')) renderHeat();
             const ck = renderChecklist(m, ranked); renderForecast(m); renderPositions(m); checkSmart(m, ck);
-            renderTicket(m); renderWhatIf(m); renderFocus(m); renderKbook(m); renderKflow(m); renderHourly(m); checkContractAlerts(m); renderFlips(m); renderHealth(); tabDots(); fades();
+            renderTicket(m); renderFocus(m); checkContractAlerts(m);
+            if (shown('whatif')) renderWhatIf(m);
+            if (shown('kbook')) renderKbook(m);
+            if (shown('kflow')) renderKflow(m);
+            if (shown('hourly')) renderHourly(m);
+            if (shown('flips')) renderFlips(m);
+            if (shown('health')) renderHealth();
+            tabDots(); fades();
         };
         analyse(); setInterval(analyse, 1000);
+        if (!LEARN.tourDone()) setTimeout(() => { if (!$('.modal') && !S.focus) { setPage('trade'); setTimeout(() => LEARN.tour(), 300); } }, 1500);
         renderHistory(); setInterval(renderHistory, 15000);
-        const slow = () => { settleAll(); renderPaper(); renderRisk(); renderMtf(); renderLevels(); renderVol(); renderEdge(); renderOutlook(); renderCalendar(); renderDiscipline(); renderKscore(); renderRecap(); };
+        const slow = () => {
+            settleAll(); renderPaper(); renderRisk(); renderMtf(); renderLevels(); renderKscore();
+            [['vol', renderVol], ['edge', renderEdge], ['outlook', renderOutlook], ['calendar', renderCalendar], ['discipline', renderDiscipline], ['recap', renderRecap]].forEach(([id, f]) => { if (shown(id)) f(); });
+        };
+        // Opening a tab draws its panels straight away.
+        S.redraw = () => { analyse(); slow(); renderHistory(); chartDirty = true; if (shown('chart')) renderChart(); if (shown('tape')) renderTape(); };
         slow(); setInterval(slow, 5000);
         const tests = () => { renderBacktest(); renderTiming(); flipHistory(); };
         tests(); setInterval(tests, 60000);

@@ -33,15 +33,16 @@
                 <div class="t-stat"><small>24h low</small><span id="lo" class="num">—</span></div>
                 <div class="t-stat"><small>24h vol</small><span id="vol" class="num">—</span></div>
             </div>
-            <span id="feed" class="feed" title="Market data source"><i></i><span>Connecting</span><em>…</em></span>
-            <div id="wclock" class="win-clock" title="Time left in this 15-minute window">
+            <span id="feed" class="feed" data-tip-title="Data feed" data-tip="Where live prices come from (Coinbase, or Kraken as a backup) and how fast they arrive. Green = live; amber = slow; red = reconnecting. Picks pause automatically if prices stop updating."><i></i><span>Connecting</span><em>…</em></span>
+            <div id="wclock" class="win-clock" data-tip-title="Window clock" data-tip="Time left in this 15-minute window and when it closes (ET). The ring fills as the window runs; it turns gold in the last minute, when the price is averaged for settlement.">
                 <svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="4"/><circle id="ring" cx="18" cy="18" r="15" fill="none" stroke="#5b7bff" stroke-width="4" stroke-linecap="round" stroke-dasharray="94.25" stroke-dashoffset="0"/></svg>
                 <div class="t"><small id="wlabel">Window</small><b id="wleft" class="num">--:--</b></div>
-                <span class="wc-p num" id="wc-p" title="Model P(UP) for this window"></span>
+                <span class="wc-p num" id="wc-p" data-tip-title="Model call" data-tip="The model’s chance this window settles UP (▲) or DOWN (▼), updated every second."></span>
             </div>
             <div class="t-icons">
                 <span id="clock" class="small dim num" title="New York time"></span>
                 <a class="btn sm rh-link" href="https://robinhood.com/crypto/BTC" target="_blank" rel="noopener noreferrer" title="Open Bitcoin on Robinhood">Robinhood ↗</a>
+                <button class="icon-btn" id="btn-learn" title="Glossary & tour (G)"></button>
                 <button class="icon-btn" id="btn-cmdk" title="Search panels & actions (Ctrl/⌘ K)"></button>
                 <button class="icon-btn" id="btn-focus" title="Focus view (F)"></button>
                 <button class="icon-btn" id="btn-layout" title="Customize layout (E)"></button>
@@ -276,6 +277,7 @@
     <script src="analysis.js" defer></script>
     <script src="charts.js" defer></script>
     <script src="feeds.js" defer></script>
+    <script src="learn.js" defer></script>
     <script src="terminal.js" defer></script>
 </body>
 </html>

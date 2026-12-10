@@ -607,3 +607,76 @@ input.switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2
 .cmdk-list button.on, .cmdk-list button:hover { background: rgba(255, 255, 255, .08); }
 .lock-legal { position: fixed; left: 0; right: 0; bottom: calc(10px + env(safe-area-inset-bottom)); margin: 0; text-align: center; font-size: 12px; color: var(--dim); pointer-events: none; }
 .lock-legal a { color: var(--muted); pointer-events: auto; }
+
+/* ═══ v0.51 — fits the window, learn as you go ═══ */
+/* The chart sizes itself to the window instead of a fixed 560 px, so the Trade
+   tab's top row (chart + pick + forecast) fits on one screen at any zoom. */
+.pn-b > .chart-wrap { min-height: clamp(300px, calc(100vh - 330px), 620px); }
+.page[data-page="trade"] .pn-b > .fan-wrap { height: clamp(96px, calc(18vh - 30px), 160px); }
+.why-more { margin-top: 2px; }
+.why-more summary { cursor: pointer; list-style: none; display: inline-flex; align-items: center; gap: 6px; margin: 6px 0 0 16px; font-size: 12px; font-weight: 600; color: var(--accent); }
+.why-more summary::-webkit-details-marker { display: none; }
+.why-more summary::before { content: '›'; display: inline-block; transition: transform .2s; font-size: 14px; }
+.why-more[open] summary::before { transform: rotate(90deg); }
+.why-more .why { margin-top: 4px; }
+.rec .why { margin-top: 8px; }
+
+/* ⓘ next to panel titles */
+.hint { display: inline-grid; place-items: center; width: 17px; height: 17px; padding: 0; margin-left: 2px; border: 1px solid rgba(255, 255, 255, .22); border-radius: 50%; background: rgba(255, 255, 255, .05); color: var(--muted); font: italic 700 10.5px/1 Georgia, 'Times New Roman', serif; text-transform: none; letter-spacing: 0; cursor: help; transition: background .15s, color .15s, border-color .15s; }
+.hint:hover, .hint:focus-visible { background: var(--accent); border-color: var(--accent); color: #fff; outline: none; }
+/* Labels that explain themselves on hover */
+.learn .kv > small, .learn .t-stat > small, .learn .tbl th { text-decoration: underline dotted rgba(255, 255, 255, .28); text-underline-offset: 3px; cursor: help; }
+[data-tip] { cursor: help; }
+.ltip { position: fixed; z-index: 120; padding: 10px 12px; border-radius: 14px; background: rgba(22, 20, 30, .98); border: 1px solid rgba(255, 255, 255, .14); box-shadow: 0 18px 40px -12px rgba(0, 0, 0, .7); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); font-size: 12.5px; line-height: 1.5; color: var(--muted); pointer-events: none; opacity: 0; transform: translateY(4px); transition: opacity .15s, transform .15s; }
+.ltip.in { opacity: 1; transform: none; }
+.ltip b { display: block; color: var(--text); font-size: 12.5px; margin-bottom: 2px; }
+.ltip b[hidden] { display: none; }
+
+/* Glossary */
+.gl-list { margin-top: 10px; display: grid; gap: 6px; }
+.gl-item { padding: 10px 12px; border-radius: 12px; background: rgba(255, 255, 255, .045); }
+.gl-item b { font-size: 13.5px; }
+.gl-item small { margin-left: 8px; font-size: 10.5px; color: var(--dim); text-transform: uppercase; letter-spacing: .05em; font-weight: 700; }
+.gl-item p { margin: 3px 0 0; font-size: 12.5px; color: var(--muted); }
+
+/* Guided tour */
+.tour { position: fixed; inset: 0; z-index: 110; }
+.tour-spot { position: fixed; border-radius: 22px; box-shadow: 0 0 0 9999px rgba(6, 6, 10, .62), 0 0 0 2px rgba(142, 162, 255, .9); transition: all .35s cubic-bezier(.3, .8, .3, 1); pointer-events: none; }
+.tour-card { position: fixed; padding: 16px 18px 14px; border-radius: 18px; background: rgba(26, 24, 34, .96); border: 1px solid rgba(255, 255, 255, .14); box-shadow: 0 24px 60px -16px rgba(0, 0, 0, .8); transition: left .35s, top .35s; }
+.tour-card > b { display: block; font-size: 16px; margin-bottom: 4px; }
+.tour-card > p { margin: 0 0 12px; font-size: 13.5px; color: var(--muted); line-height: 1.55; }
+.tour-foot { display: flex; align-items: center; gap: 6px; }
+.tour-foot small { flex: 1; color: var(--dim); font-size: 12px; }
+
+/* Compact layout */
+.dense .t-pages { --gap: 10px; --row: 250px; padding-top: 10px; }
+.dense .page { gap: 10px; }
+.dense .pn { padding: 10px 12px 9px; border-radius: 18px; }
+.dense .pn-h { margin-bottom: 6px; min-height: 26px; }
+.dense .kv { padding: 6px 8px; }
+.dense .kv b { font-size: 13.5px; }
+.dense .rec { padding: 10px; }
+.dense .rec .act { font-size: 18px; }
+.dense .pn-b > .chart-wrap { min-height: clamp(280px, calc(100vh - 280px), 620px); }
+.dense .t-top { padding-top: 6px; padding-bottom: 6px; }
+.pn-b > .chart-wrap { min-height: clamp(300px, calc(100vh - 360px), 620px); }
+.dense .pn-b > .chart-wrap { min-height: clamp(260px, calc(100vh - 300px), 620px); }
+.fc-more summary { cursor: pointer; list-style: none; display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 12px; font-weight: 600; color: var(--accent); }
+.fc-more summary::-webkit-details-marker { display: none; }
+.fc-more summary::before { content: '›'; display: inline-block; transition: transform .2s; font-size: 14px; }
+.fc-more[open] summary::before { transform: rotate(90deg); }
+.kv > small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* A calmer header on laptops: fewer stats instead of cut-off ones. */
+@media (max-width: 1560px) { #clock { display: none; } }
+@media (max-width: 1400px) { .t-stats .t-stat:nth-child(n+3) { display: none; } }
+@media (max-width: 1260px) { .t-stats .t-stat:nth-child(n+3) { display: none; } }
+.page[data-page="trade"] .pn-b > .fan-wrap { height: clamp(80px, calc(13vh - 20px), 150px); }
+.dense .page[data-page="trade"] .pn-b > .fan-wrap { height: clamp(70px, calc(11vh - 20px), 130px); }
+.dense .fc-head .big { font-size: 18px; }
+.dense .rec .why { font-size: 12px; margin-top: 6px; }
+.dense .rec .why li { margin-bottom: 2px; }
+.dense .rec-nums { margin-top: 8px; }
+.dense #fc-body > p.small { font-size: 12px; line-height: 1.45; }
+.pn-h > .hint { margin-left: -2px; }
+@media (max-width: 1400px) and (min-width: 761px) { .feed > span { display: none; } .feed { padding: 9px; } }
+.kv { min-width: 0; }
