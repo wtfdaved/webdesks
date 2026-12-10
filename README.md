@@ -199,6 +199,23 @@ the site, never indexed, never cached, same Glass look.
   sizer, trade journal (CSV export), price alerts and an alert when a contract
   shows edge. Keys: `1–4` timeframe, `L` lock, `S` settings, `J` journal, `A` alert.
 
+**v0.48 additions**
+- **Tabs instead of one long page** — Trade · Market · Analysis · Journal · Plan
+  (a bottom bar on phones; `Shift+1–5` or `[` `]` on a keyboard).
+- **Locked tiles** — every panel is a fixed-size tile (1×1, wide, tall or large)
+  that scrolls inside itself, so live updates never move the page.
+- Customize (`E`) now also resizes tiles and moves them between tabs.
+- **Trade ticket** — check any price/size before placing it: odds, break-even,
+  edge, payoff, Kelly size and the checklist at your price; logs to the journal.
+- **What-if explorer** — sliders for price and time left, plus the BTC price
+  needed for 60–90% UP.
+- **When the model is right** — accuracy and calibration by minutes left, and
+  your own results by entry time.
+- **Goals & discipline** — daily profit goal vs loss limit, results by checklist
+  verdict at entry, and a discipline score.
+- **Focus view** (`F`) — full-screen clock, price, P(UP) and the pick; keeps the
+  screen awake.
+
 **v0.47 additions**
 - **Mobile header** — three tidy rows (brand · feed · icons, price · window
   clock, swipeable stat chips) that fold into a single price/clock bar on scroll.

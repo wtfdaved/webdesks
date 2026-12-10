@@ -14,7 +14,7 @@
     const mmss = min => { const s = Math.max(0, Math.round(min * 60)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
     const etTime = ms => new Date(ms).toLocaleTimeString('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit' });
 
-    const DEFAULTS = { bankroll: 1000, riskPct: 2, brokerFee: 0.01, minEdge: 0.04, kellyFrac: 0.25, autoLock: 15, sound: true, notify: false, blend: 0.25, endAlert: true, edgeAlert: true, dailyLossPct: 5, maxTrades: 12, coolLosses: 3, coolMin: 30, autoCal: true, seasonal: true, bookGroup: 1, ov: { ema9: true, ema21: true, vwap: false, bb: false, levels: true } };
+    const DEFAULTS = { bankroll: 1000, riskPct: 2, brokerFee: 0.01, minEdge: 0.04, kellyFrac: 0.25, autoLock: 15, sound: true, notify: false, blend: 0.25, endAlert: true, edgeAlert: true, dailyLossPct: 5, maxTrades: 12, coolLosses: 3, coolMin: 30, dailyGoal: 0, autoCal: true, seasonal: true, bookGroup: 1, ov: { ema9: true, ema21: true, vwap: false, bb: false, levels: true } };
     const S = {
         role: 'member', data: { settings: { ...DEFAULTS, ov: { ...DEFAULTS.ov } }, journal: [], alerts: [], scorecard: [], paper: [] },
         gran: 900, series: {}, settledMk: [], settles: new Map(), avg: null, volProf: null, cal: null,
@@ -649,6 +649,10 @@
                     const fee = kind === 'contract' ? TA.exchangeFee(price, 100) / 100 + set().brokerFee : 0;
                     const v = { id: K.uid(), t: Date.now(), kind, side, qty, entry: price, cost: kind === 'contract' ? price + fee : price, q: pre.q || null, label: kind === 'contract' ? (side === 'yes' ? 'UP' : 'DOWN') + ' contract' : side + ' BTC', note: $('#j-note', b).value.slice(0, 140), window: S.win ? S.win.start : null };
                     if (kind === 'contract' && S.win) { v.end = S.win.end; v.strike = S.win.open; v.minute = +((Date.now() - S.win.start) / 60000).toFixed(2); if (pre.ticker) v.ticker = pre.ticker; else { const m = curMarket(S.win); if (m) v.ticker = m.ticker; } }
+                    // Discipline tracking: the checklist verdict and risk-guard state at entry.
+                    const ckv = pre.ck || (S.ck && S.ckSide === side ? S.ck.verdict : null);
+                    if (kind === 'contract' && ckv) v.ck = ckv;
+                    if (S.risk && S.risk.state !== 'ok') v.guard = true;
                     if (kind === 'spot') { const st = +$('#j-stop', b).value, tg = +$('#j-tgt', b).value; if (st > 0) v.stop = st; if (tg > 0) v.target = tg; }
                     return v;
                 }
@@ -657,7 +661,7 @@
         if (!v) return;
         S.data.journal.push(v);
         if (S.data.journal.length > 2000) S.data.journal.shift();
-        save(); renderJournal(); renderRisk(); posKey = '';
+        save(); renderJournal(); renderRisk(); renderDiscipline(); posKey = '';
     }
     function journalCsv() {
         const rows = [['time', 'kind', 'side', 'qty', 'entry', 'cost', 'exit', 'result', 'settled_by', 'strike', 'settle_price', 'pnl', 'model_prob', 'note']];
@@ -768,9 +772,13 @@
 
     // ── Keyboard ───────────────────────────────────────────────
     function keys(e) {
+        if (e.key === 'Escape' && S.focus && !$('.modal')) return setFocus(false);
         if (e.key === 'Escape' && S.editing && !$('.modal')) return setEditing(false);
         if (e.target.closest('input, textarea, select') || e.metaKey || e.ctrlKey || e.altKey || $('.modal')) return;
+        if (e.shiftKey && /^Digit[1-5]$/.test(e.code)) return setPage(PAGES[+e.code.slice(5) - 1]);
         const k = e.key.toLowerCase();
+        if (k === '[' || k === ']') return stepPage(k === ']' ? 1 : -1);
+        if (k === 'f') return setFocus(!S.focus);
         const g = { 1: 60, 2: 300, 3: 900, 4: 3600 }[k];
         if (g) return setGran(g);
         if (k === 'l') return TR.lock('locked');
@@ -778,7 +786,7 @@
         if (k === 'j') return addJournal();
         if (k === 'a') return addAlert();
         if (k === 'e') return setEditing(!S.editing);
-        if (k === '?') return K.modal({ title: 'Keyboard shortcuts', body: `<table class="tbl"><tbody>${[['1 – 4', 'Chart: 1m / 5m / 15m / 1h'], ['L', 'Lock now'], ['S', 'Settings'], ['J', 'Log a trade'], ['A', 'Add a price alert'], ['E', 'Customize layout'], ['Wheel / drag', 'Zoom / pan the chart · double-click to reset']].map(r => `<tr><td><kbd>${r[0]}</kbd></td><td>${r[1]}</td></tr>`).join('')}</tbody></table>` });
+        if (k === '?') return K.modal({ title: 'Keyboard shortcuts', body: `<table class="tbl"><tbody>${[['1 – 4', 'Chart: 1m / 5m / 15m / 1h'], ['L', 'Lock now'], ['S', 'Settings'], ['J', 'Log a trade'], ['A', 'Add a price alert'], ['Shift + 1 – 5', 'Tabs: Trade / Market / Analysis / Journal / Plan'], ['[ ]', 'Previous / next tab'], ['F', 'Focus view'], ['E', 'Customize layout'], ['Wheel / drag', 'Zoom / pan the chart · double-click to reset']].map(r => `<tr><td><kbd>${r[0]}</kbd></td><td>${r[1]}</td></tr>`).join('')}</tbody></table>` });
     }
     // Keep candles readable on narrow screens (~9 px per bar minimum).
     const fitBars = n => Math.max(30, Math.min(n, Math.round(($('#cv-candles').clientWidth || 900) / 9)));
@@ -997,21 +1005,32 @@
     }
 
 
-    // ══ Layout: move, hide and resize panels ═════════════════
-    // The layout is saved with your other settings (per member, synced).
+    // ══ Layout: tabs of equal tiles; move, resize and hide panels ═
+    // Saved with your other settings (per member, synced). v2 = tabbed layout.
+    const PAGES = ['trade', 'market', 'analysis', 'journal', 'plan'];
+    const PAGE_NAME = { trade: 'Trade', market: 'Market', analysis: 'Analysis', journal: 'Journal', plan: 'Plan' };
+    const DEF_SIZE = { chart: 'l', contracts: 'w', depth: 'w', levels: 'w', heat: 'w', timing: 'w', outlook: 'w', backtest: 'w', journal: 'w', edge: 'w', paper: 'w', ticket: 't', alerts: 'w' };
+    const SIZES = ['n', 'w', 't', 'l'], SIZE_NAME = { n: '1×1', w: 'Wide', t: 'Tall', l: 'Large' };
     let DEF_LAYOUT = null;
     const readLayout = () => {
-        const zones = {};
-        $$('.zone').forEach(z => { zones[z.dataset.zone] = [...z.children].filter(c => c.dataset.p).map(c => c.dataset.p); });
-        return { v: 1, zones, hidden: $$('[data-p]').filter(e => e.classList.contains('off') || e.hidden).map(e => e.dataset.p), full: $$('[data-p].full').map(e => e.dataset.p) };
+        const pages = {}, size = {};
+        $$('.page').forEach(pg => { pages[pg.dataset.page] = [...pg.children].filter(c => c.dataset.p).map(c => c.dataset.p); });
+        $$('[data-p]').forEach(e => { size[e.dataset.p] = e.dataset.size || 'n'; });
+        return { v: 2, pages, hidden: $$('[data-p]').filter(e => e.classList.contains('off') || e.hidden).map(e => e.dataset.p), size };
     };
     function applyLayout(L) {
+        if (!L || L.v !== 2) L = DEF_LAYOUT;              // layouts from before tabs start fresh
         const all = new Map($$('[data-p]').map(e => [e.dataset.p, e])), placed = new Set();
-        const put = (zn, id) => { const z = $(`.zone[data-zone="${zn}"]`), el = all.get(id); if (z && el && !placed.has(id)) { z.appendChild(el); placed.add(id); } };
-        Object.entries((L && L.zones) || {}).forEach(([zn, ids]) => Array.isArray(ids) && ids.forEach(id => put(zn, id)));
-        Object.entries(DEF_LAYOUT.zones).forEach(([zn, ids]) => ids.forEach(id => put(zn, id)));   // panels added since the layout was saved
-        const hidden = new Set((L && L.hidden) || []), full = new Set((L && L.full) || DEF_LAYOUT.full);
-        all.forEach((el, id) => { el.hidden = !S.editing && hidden.has(id); el.classList.toggle('off', !!S.editing && hidden.has(id)); el.classList.toggle('full', full.has(id)); });
+        const put = (pg, id) => { const page = $(`.page[data-page="${pg}"]`), el = all.get(id); if (page && el && !placed.has(id)) { page.appendChild(el); placed.add(id); } };
+        Object.entries(L.pages || {}).forEach(([pg, ids]) => Array.isArray(ids) && ids.forEach(id => put(pg, id)));
+        Object.entries(DEF_LAYOUT.pages).forEach(([pg, ids]) => ids.forEach(id => put(pg, id)));   // panels added since it was saved
+        const hidden = new Set(L.hidden || []), size = L.size || {};
+        all.forEach((el, id) => {
+            el.hidden = !S.editing && hidden.has(id);
+            el.classList.toggle('off', !!S.editing && hidden.has(id));
+            el.dataset.size = SIZES.includes(size[id]) ? size[id] : DEF_LAYOUT.size[id] || 'n';
+            const sb = $('.pn-tools [data-t="size"]', el); if (sb) sb.textContent = SIZE_NAME[el.dataset.size];
+        });
         chartDirty = true;
     }
     const saveLayout = () => { set().layout = readLayout(); save(); };
@@ -1019,8 +1038,9 @@
         if ($('.pn-tools', el)) return;
         const t = h('<div class="pn-tools"></div>');
         t.innerHTML = `<span class="grip" title="Drag to move">⠿</span><b>${esc(el.dataset.title || el.dataset.p)}</b>
-            <button data-t="up" title="Move up">${I('chevron-up', 'sm')}</button><button data-t="down" title="Move down">${I('chevron-down', 'sm')}</button>
-            <button data-t="size" title="Wide / normal">${I('maximize', 'sm')}</button><button data-t="hide" title="Hide / show">${I('eye-off', 'sm')}</button>`;
+            <select data-t="page" title="Move to another tab">${PAGES.map(p => `<option value="${p}">${PAGE_NAME[p]}</option>`).join('')}</select>
+            <button data-t="up" title="Move earlier">${I('chevron-up', 'sm')}</button><button data-t="down" title="Move later">${I('chevron-down', 'sm')}</button>
+            <button data-t="size" title="Tile size: 1×1 → wide → tall → large">${SIZE_NAME[el.dataset.size || 'n']}</button><button data-t="hide" title="Hide / show">${I('eye-off', 'sm')}</button>`;
         el.prepend(t);
     }
     function setEditing(on) {
@@ -1028,27 +1048,52 @@
         const L = readLayout();
         $('#app').classList.toggle('editing', on);
         $('#layout-bar').hidden = !on;
-        if (on) $$('[data-p]').forEach(toolsFor);
+        if (on) $$('[data-p]').forEach(el => { toolsFor(el); $('.pn-tools select', el).value = el.parentElement.dataset.page; });
         applyLayout(L);
         if (!on) saveLayout();
     }
-    const zoneOrder = () => $$('.zone');
+    // Tabs
+    function setPage(pg, quiet) {
+        if (!PAGES.includes(pg)) pg = 'trade';
+        S.page = pg;
+        $$('.page').forEach(p => p.classList.toggle('on', p.dataset.page === pg));
+        $$('#tabs [data-go]').forEach(b => { b.classList.toggle('on', b.dataset.go === pg); b.setAttribute('aria-current', b.dataset.go === pg ? 'page' : 'false'); });
+        try { localStorage.setItem('wdTradePage', pg); } catch (e) { }
+        if (!quiet) $('.t-app').scrollTo({ top: 0, behavior: 'instant' in document.documentElement.style ? 'instant' : 'auto' });
+        chartDirty = true;
+        requestAnimationFrame(fades);
+    }
+    const stepPage = d => setPage(PAGES[(PAGES.indexOf(S.page) + d + PAGES.length) % PAGES.length]);
+    // A soft fade at the bottom of a tile that has more to scroll.
+    const fade = b => b.classList.toggle('more', b.scrollHeight - b.scrollTop - b.clientHeight > 6);
+    const fades = () => $$('.page.on .pn-b').forEach(fade);
+    document.addEventListener('scroll', e => { const t = e.target; if (t.classList && t.classList.contains('pn-b')) fade(t); }, true);
+    function tabDots() {
+        const d = (pg, on, bad) => { const el = $(`#tabs [data-go="${pg}"] .dot`); if (el) { el.classList.toggle('on', !!on); el.classList.toggle('bad', !!bad); } };
+        d('market', S.rec && S.rec.kind === 'contract' && S.page !== 'market');
+        d('plan', S.risk && S.risk.state !== 'ok', true);
+    }
+
     function nudge(el, dir) {
         const sib = dir < 0 ? el.previousElementSibling : el.nextElementSibling;
-        if (sib && sib.dataset.p) { el.parentElement.insertBefore(el, dir < 0 ? sib : sib.nextSibling); return; }
-        // Past the end of a column: carry on into the next/previous one (the order they stack on a phone).
-        const zs = zoneOrder(), i = zs.indexOf(el.parentElement), z = zs[i + dir];
-        if (!z) return;
-        if (dir < 0) z.appendChild(el); else z.insertBefore(el, z.firstChild);
+        if (sib && sib.dataset.p) el.parentElement.insertBefore(el, dir < 0 ? sib : sib.nextSibling);
     }
     document.addEventListener('click', e => {
         const b = e.target.closest('.pn-tools button'); if (!b || !S.editing) return;
         const el = b.closest('[data-p]'), t = b.dataset.t;
         if (t === 'up' || t === 'down') nudge(el, t === 'up' ? -1 : 1);
-        else if (t === 'size') el.classList.toggle('full');
+        else if (t === 'size') { el.dataset.size = SIZES[(SIZES.indexOf(el.dataset.size || 'n') + 1) % SIZES.length]; b.textContent = SIZE_NAME[el.dataset.size]; }
         else if (t === 'hide') el.classList.toggle('off');
         el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
         saveLayout(); chartDirty = true;
+    });
+    document.addEventListener('change', e => {
+        const s = e.target.closest('.pn-tools select'); if (!s || !S.editing) return;
+        const el = s.closest('[data-p]'), pg = $(`.page[data-page="${s.value}"]`);
+        if (!pg || pg === el.parentElement) return;
+        pg.appendChild(el);
+        saveLayout(); chartDirty = true;
+        K.toast(`${el.dataset.title || 'Panel'} moved to ${PAGE_NAME[s.value]}`);
     });
     let drag = null;
     document.addEventListener('pointerdown', e => {
@@ -1063,19 +1108,17 @@
         const under = document.elementFromPoint(x, y);
         drag.el.style.pointerEvents = '';
         if (!under) return;
-        const tgt = under.closest('[data-p]'), zone = under.closest('.zone');
-        if (tgt && tgt !== drag.el) {
-            const r = tgt.getBoundingClientRect(), cols = getComputedStyle(tgt.parentElement).gridTemplateColumns.split(' ').length;
-            const before = cols > 1 && !tgt.classList.contains('full') ? x < r.left + r.width / 2 : y < r.top + r.height / 2;
-            const ref = before ? tgt : tgt.nextSibling;
-            if (ref !== drag.el && ref !== drag.el.nextSibling) { tgt.parentElement.insertBefore(drag.el, ref); drag.at = Date.now(); }
-        } else if (zone && !tgt && drag.el.parentElement !== zone) { zone.appendChild(drag.el); drag.at = Date.now(); }
+        const tgt = under.closest('[data-p]');
+        if (!tgt || tgt === drag.el || tgt.parentElement !== drag.el.parentElement) return;
+        const r = tgt.getBoundingClientRect(), cols = getComputedStyle(tgt.parentElement).gridTemplateColumns.split(' ').length;
+        const before = cols > 1 ? x < r.left + r.width / 2 : y < r.top + r.height / 2;
+        const ref = before ? tgt : tgt.nextSibling;
+        if (ref !== drag.el && ref !== drag.el.nextSibling) { tgt.parentElement.insertBefore(drag.el, ref); drag.at = Date.now(); }
     }
     document.addEventListener('pointermove', e => {
         if (!drag) return;
         const sc = $('.t-app');
-        drag.x = e.clientX; drag.y = e.clientY;
-        if (e.clientY < 90) sc.scrollTop -= 16; else if (e.clientY > innerHeight - 80) sc.scrollTop += 16;
+        if (e.clientY < 120) sc.scrollTop -= 16; else if (e.clientY > innerHeight - 100) sc.scrollTop += 16;
         if (Date.now() - drag.at < 140) return;
         dropAt(e.clientX, e.clientY);
     });
@@ -1155,7 +1198,7 @@
         $('#checklist').innerHTML = `<p class="small dim" style="margin:0 0 4px">For ${side === 'yes' ? 'UP' : 'DOWN'}${mk ? ' · ' + esc(mkLabel(mk)) : ''}</p>` + ck.items.map(i => `<div class="ck-row"><span class="ic ${i.ok ? 'ok' : 'no'}">${i.ok ? '✓' : '✕'}</span><span>${esc(i.label)}</span><small class="num">${esc(i.note)}</small></div>`).join('') +
             `<p class="note">Edge and the risk guard must pass. 7+ of 8 = green light; 5–6 = only with a strong edge.</p>`;
         $('#ck-badge').innerHTML = `<span class="ck-dots">${ck.items.map(i => `<i class="${i.ok ? 'ok' : 'no'}"></i>`).join('')}</span><span>Checklist <b class="${ck.verdict === 'go' ? 'up' : ck.verdict === 'skip' ? 'down' : ''}">${label}</b> · ${ck.score}/${ck.items.length}</span>`;
-        S.ck = ck;
+        S.ck = ck; S.ckSide = side;
         return ck;
     }
 
@@ -1288,6 +1331,192 @@
             <div class="win-grid num" style="margin-top:8px"><div class="kv"><small>Month</small><b class="${tot >= 0 ? 'up' : 'down'}">${vals.length ? usd(tot) : '—'}</b></div><div class="kv"><small>Green days</small><b>${vals.length ? `${green}/${vals.length}` : '—'}</b></div><div class="kv"><small>Best / worst</small><b style="font-size:12.5px">${vals.length ? `${usd(best, 0)} / ${usd(worst, 0)}` : '—'}</b></div></div>`;
     }
 
+    // ══ Feature: trade ticket — check any trade before you place it ═
+    S.tk = { side: 'yes', price: '', qty: '' };
+    const sideAsk = (mk, side) => !mk ? NaN : side === 'yes' ? mk.yes_ask : mk.no_ask > 0 ? mk.no_ask : mk.yes_bid > 0 ? 1 - mk.yes_bid : NaN;
+    const sideBid = (mk, side) => !mk ? NaN : side === 'yes' ? mk.yes_bid : mk.no_bid > 0 ? mk.no_bid : mk.yes_ask > 0 ? 1 - mk.yes_ask : NaN;
+    function ticketFrom(r) {
+        if (!r) return;
+        S.tk.side = r.side === 'no' ? 'no' : 'yes';
+        S.tk.price = r.price > 0 && r.price < 1 ? String(Math.round(r.price * 100)) : '';
+        S.tk.qty = r.qty > 0 ? String(r.qty) : '';
+        const box = $('#ticket'); if (!box.dataset.ready) return;
+        $('#tk-price').value = S.tk.price; $('#tk-qty').value = S.tk.qty;
+        $$('#tk-side button').forEach(b => b.classList.toggle('on', b.dataset.s === S.tk.side));
+        renderTicket(S.model);
+    }
+    function renderTicket(m) {
+        const box = $('#ticket');
+        if (!box.dataset.ready) {
+            box.dataset.ready = '1';
+            box.innerHTML = `<div class="seg full" id="tk-side"><button data-s="yes" class="on">▲ UP / Yes</button><button data-s="no">▼ DOWN / No</button></div>
+                <div class="tk-row"><div><label for="tk-price">Your price (¢)</label><input class="inp num" id="tk-price" type="number" inputmode="numeric" min="1" max="99" step="1" placeholder="ask"></div>
+                <div><label for="tk-qty">Contracts</label><input class="inp num" id="tk-qty" type="number" inputmode="numeric" min="1" step="1" placeholder="suggested"></div></div>
+                <p class="small dim" id="tk-mk" style="margin:0 0 8px"></p>
+                <div class="tk-out num" id="tk-out"></div>
+                <div id="tk-ck" style="margin-top:10px"></div>
+                <div class="tk-acts"><button class="btn sm" id="tk-best">Use best</button><button class="btn sm primary" id="tk-log">Log trade</button></div>
+                <p class="note">Checks a trade before you place it on Robinhood: the model’s odds for this window, your break-even after fees, the payoff, a Kelly-based size and the checklist at your price.</p>`;
+            $('#tk-side').onclick = e => { const b = e.target.closest('[data-s]'); if (!b) return; S.tk.side = b.dataset.s; $$('#tk-side button').forEach(x => x.classList.toggle('on', x === b)); renderTicket(S.model); };
+            $('#tk-price').oninput = e => { S.tk.price = e.target.value; renderTicket(S.model); };
+            $('#tk-qty').oninput = e => { S.tk.qty = e.target.value; renderTicket(S.model); };
+            $('#tk-best').onclick = () => S.rec ? ticketFrom(S.rec) : K.toast('No pick yet');
+            $('#tk-log').onclick = () => {
+                const t = S.tkOut; if (!t) return K.toast('Waiting for prices…');
+                addJournal({ kind: 'contract', side: S.tk.side, price: t.price, qty: t.qty || '', q: t.q, label: (S.tk.side === 'yes' ? 'UP' : 'DOWN') + ' · ticket', ticker: t.ticker, ck: t.verdict });
+            };
+        }
+        const pill = $('#tk-verdict');
+        if (!m) { $('#tk-out').innerHTML = '<p class="empty">Waiting for live prices…</p>'; return; }
+        const st = set(), side = S.tk.side, w = m.w, mk = curMarket(w);
+        const py = mk ? probYes(mk, m) : NaN, pw = isFinite(py) ? py : m.pUp;
+        const q = side === 'yes' ? pw : 1 - pw, ask = sideAsk(mk, side), bid = sideBid(mk, side);
+        const typed = +S.tk.price, price = typed >= 1 && typed <= 99 ? typed / 100 : ask > 0 ? ask : NaN;
+        const e = isFinite(price) ? TA.evaluate(q, price, st.brokerFee) : null;
+        $('#tk-mk').innerHTML = `${mk ? esc(mkLabel(mk)) : 'This window'} · ask ${cents(ask)} · bid ${cents(bid)} · ${mmss(w.left)} left${!(typed >= 1) && ask > 0 ? ' · <span class="dim">using the ask</span>' : ''}`;
+        if (!e) { S.tkOut = null; $('#tk-out').innerHTML = '<p class="empty">Enter a price, or wait for the contract’s quotes.</p>'; $('#tk-ck').innerHTML = ''; pill.className = 'pill'; pill.textContent = '—'; return; }
+        const guard = S.risk && S.risk.state !== 'ok';
+        const kQty = guard ? 0 : Math.max(0, Math.floor(Math.min(st.bankroll * st.kellyFrac * e.kelly, st.bankroll * st.riskPct / 100) / e.cost));
+        const qty = +S.tk.qty >= 1 ? Math.floor(+S.tk.qty) : kQty;
+        const ck = TA.checklist({ side, edge: e.edge, minEdge: st.minEdge, left: w.left, elapsed: w.elapsed, risk: S.risk, mtf: S.mtf, score: m.score, regime: m.regime, pModel: m.pModel, emp: m.emp.p, spread: ask > 0 && bid > 0 ? ask - bid : NaN });
+        S.tkOut = { price, qty, q, verdict: ck.verdict, ticker: mk ? mk.ticker : '' };
+        $('#tk-out').innerHTML = `
+            <div class="kv"><small>Model odds</small><b>${pct(q, 0)}</b></div>
+            <div class="kv"><small>Break-even</small><b>${pct(e.cost, 0)}</b></div>
+            <div class="kv"><small>Edge</small><b class="${e.edge >= st.minEdge ? 'up' : e.edge < 0 ? 'down' : ''}">${signed(e.edge, cents)}</b></div>
+            <div class="kv"><small>EV / contract</small><b class="${e.ev >= 0 ? 'up' : 'down'}">${usd(e.ev)}</b></div>
+            <div class="kv"><small>If right</small><b class="up">+${usd(qty * (1 - e.cost))}</b></div>
+            <div class="kv"><small>If wrong</small><b class="down">−${usd(qty * e.cost)}</b></div>
+            <div class="kv"><small>Cost</small><b>${usd(qty * e.cost)}</b></div>
+            <div class="kv"><small>Suggested size</small><b>${kQty}</b></div>
+            <div class="kv"><small>Fill</small><b style="font-size:12.5px">${!(ask > 0) ? '—' : price >= ask ? 'Now (at ask)' : 'Limit · waits'}</b></div>`;
+        const label = { go: 'Green light', caution: 'Caution', skip: 'Skip' }[ck.verdict];
+        pill.className = 'pill ' + (ck.verdict === 'go' ? 'ok' : ck.verdict === 'caution' ? 'warn' : 'bad');
+        pill.textContent = `${label} · ${ck.score}/${ck.items.length}`;
+        const fails = ck.items.filter(i => !i.ok);
+        $('#tk-ck').innerHTML = `${guard ? guardBanner(S.risk) : ''}<div class="ck-badge" style="margin:0"><span class="ck-dots">${ck.items.map(i => `<i class="${i.ok ? 'ok' : 'no'}"></i>`).join('')}</span><span>${fails.length ? 'Fails: ' + fails.map(i => esc(i.label.toLowerCase())).join(', ') : 'Every check passes'}</span></div>
+            <p class="small dim" style="margin:6px 0 0">${e.ev > 0 ? `Pays ${usd(e.ev)} per contract on average at ${cents(price)}. ` : `At ${cents(price)} this loses ${usd(-e.ev)} per contract on average — the model wants ${cents(Math.max(0, q - st.minEdge - e.fee))} or less. `}${price < ask ? `Below the ask (${cents(ask)}), so it only fills if the market comes to you.` : ''}</p>`;
+    }
+
+    // ══ Feature: what-if explorer ═════════════════════════════
+    S.wi = { live: true, d: 0, left: 10 };
+    function renderWhatIf(m) {
+        const box = $('#whatif');
+        if (!m) return;
+        const s15 = m.price * m.sigma * Math.sqrt(15), span = Math.max(50, Math.ceil(s15 * 3 / 10) * 10);
+        if (!box.dataset.ready) {
+            box.dataset.ready = '1';
+            box.innerHTML = `<div class="wi-big"><b class="num" id="wi-p">—</b><span class="small dim num" id="wi-fair"></span></div>
+                <p class="small dim num" id="wi-desc" style="margin:0"></p>
+                <div class="wi-s"><div class="lab"><span>BTC vs strike</span><b class="num" id="wi-dv"></b></div><input type="range" id="wi-d" step="1"></div>
+                <div class="wi-s"><div class="lab"><span>Minutes left</span><b class="num" id="wi-lv"></b></div><input type="range" id="wi-l" min="0.5" max="15" step="0.25"></div>
+                <table class="tbl num" style="margin-top:8px"><thead><tr><th>For UP to be</th><th>BTC needs</th><th>vs now</th></tr></thead><tbody id="wi-need"></tbody></table>
+                <p class="note">Same model as the live panels (volatility, drift and calibration). Drag a slider to explore; “Now” snaps back to live.</p>`;
+            $('#wi-d').oninput = e => { S.wi.live = false; S.wi.d = +e.target.value; renderWhatIf(S.model); };
+            $('#wi-l').oninput = e => { S.wi.live = false; S.wi.left = +e.target.value; renderWhatIf(S.model); };
+            $('#wi-now').onclick = () => { S.wi.live = true; renderWhatIf(S.model); };
+        }
+        const open = S.win.open;
+        if (S.wi.live) { S.wi.d = Math.round(m.price - open); S.wi.left = Math.max(0.5, Math.round(m.w.left * 4) / 4); }
+        const dIn = $('#wi-d'); dIn.min = -span; dIn.max = span;
+        if (document.activeElement !== dIn) dIn.value = TA.clamp(S.wi.d, -span, span);
+        if (document.activeElement !== $('#wi-l')) $('#wi-l').value = S.wi.left;
+        const px = open + S.wi.d, left = S.wi.left;
+        const p = TA.calibrate(TA.probAbove(px, open, left, m.sigma, m.drift), m.cal);
+        $('#wi-p').className = 'num ' + (p >= 0.55 ? 'up' : p <= 0.45 ? 'down' : '');
+        $('#wi-p').textContent = `${pct(p, 0)} UP`;
+        $('#wi-fair').textContent = `fair UP ${cents(p)} · DOWN ${cents(1 - p)}`;
+        $('#wi-dv').textContent = signed(S.wi.d, v => usd(v, 0));
+        $('#wi-lv').textContent = mmss(left);
+        $('#wi-desc').textContent = `${S.wi.live ? 'Live: ' : 'If '}BTC is at ${fmt(px, 0)} with ${mmss(left)} left (${fmt(S.wi.d / Math.max(1e-9, m.price * Math.sqrt(Math.max(TA.effVar(m.sigma, left), 1e-12))), 1)}σ from the strike).`;
+        $('#wi-need').innerHTML = [0.6, 0.7, 0.8, 0.9].map(t => {
+            const need = TA.priceFor(t, open, left, m.sigma, m.drift, m.cal);
+            return `<tr><td>${pct(t, 0)}</td><td>${fmt(need, 0)}</td><td class="${need <= m.price ? 'up' : ''}">${isFinite(need) ? signed(need - m.price, v => usd(v, 0)) : '—'}</td></tr>`;
+        }).join('');
+    }
+
+    // ══ Feature: when the model is right ══════════════════════
+    function renderTiming() {
+        const bt = TA.backtest(FEED.c1, [2, 4, 6, 8, 10, 12, 13], 60, set().seasonal ? S.volProf : null);
+        const tm = TA.timing(bt.samples || [], S.data.journal);
+        const box = $('#timing');
+        if (!tm.model.length) { box.innerHTML = '<p class="empty">Needs a few hours of 1-minute history…</p>'; return; }
+        $('#tm-sum').textContent = `${Math.round(bt.windows || 0)} windows`;
+        const lo = 0.5, hi = Math.max(0.8, ...tm.model.map(r => r.hit));
+        const youRows = tm.you.filter(r => r.n);
+        box.innerHTML = `<div class="tm-bars num">${tm.model.slice().reverse().map(r => `<div title="${r.n} calls · Brier ${fmt(r.brier, 3)} · confidence ${pct(r.conf, 0)}"><span>${pct(r.hit, 0)}</span><i class="${r.left === tm.bestLeft ? 'best' : ''}" style="height:${Math.max(4, (r.hit - lo) / (hi - lo) * 100).toFixed(0)}%"></i>${r.left}m</div>`).join('')}</div>
+            <p class="small dim" style="margin:2px 0 8px">Bars: how often the model’s call was right, by minutes left. <span class="up">Green</span> = where its confidence matches reality best.</p>
+            <table class="tbl num"><thead><tr><th>Min left</th><th>Calls</th><th>Right</th><th>It said</th><th>Verdict</th></tr></thead><tbody>${tm.model.slice().reverse().map(r => `<tr${r.left === tm.bestLeft ? ' class="best"' : ''}><td>${r.left}</td><td>${r.n}</td><td>${pct(r.hit, 0)}</td><td>${pct(r.conf, 0)}</td><td class="${Math.abs(r.gap) < 0.04 ? 'up' : r.gap < 0 ? 'down' : 'dim'}">${Math.abs(r.gap) < 0.04 ? 'trust it' : r.gap < 0 ? 'over-confident' : 'too cautious'}</td></tr>`).join('')}</tbody></table>
+            <p class="small" style="margin:12px 0 4px"><b>Your entries</b> <span class="dim">(settled contracts, by minutes left when you entered)</span></p>
+            ${youRows.length ? `<table class="tbl num"><thead><tr><th>Min left</th><th>Trades</th><th>Won</th><th>P&amp;L</th></tr></thead><tbody>${youRows.map(r => `<tr${tm.bestYou && r.lo === tm.bestYou.lo ? ' class="best"' : ''}><td>${r.lo}–${r.hi}</td><td>${r.n}</td><td>${pct(r.win, 0)}</td><td class="${r.pnl >= 0 ? 'up' : 'down'}">${usd(r.pnl)}</td></tr>`).join('')}</tbody></table>` : '<p class="empty">Log contract trades to see your best entry timing.</p>'}
+            <p class="note">${isFinite(tm.bestLeft) ? `The model is best calibrated with about ${tm.bestLeft} min left. ` : ''}${tm.bestYou && tm.bestYou.pnl > 0 ? `Your trades have done best entered with ${tm.bestYou.lo}–${tm.bestYou.hi} min left. ` : ''}Earlier calls are less certain but contracts are cheaper; late calls are surer but usually priced in.</p>`;
+    }
+
+    // ══ Feature: goals & discipline ═══════════════════════════
+    function renderDiscipline() {
+        const st = set(), d = TA.discipline(S.data.journal, st, Date.now());
+        const pill = $('#dc-score');
+        pill.className = 'pill ' + (!isFinite(d.score) ? '' : d.score >= 85 ? 'ok' : d.score >= 65 ? 'warn' : 'bad');
+        pill.textContent = isFinite(d.score) ? `Discipline ${d.score}` : 'No data yet';
+        const pnl = d.today.pnl, goal = d.goal, lim = d.limit;
+        const wPos = goal > 0 ? Math.min(50, Math.max(0, pnl) / goal * 50) : 0, wNeg = lim > 0 ? Math.min(50, Math.max(0, -pnl) / lim * 50) : 0;
+        const g = d.groups, row = (k, name) => `<tr><td>${name}</td><td>${g[k].n}</td><td>${pct(g[k].win, 0)}</td><td class="${g[k].pnl >= 0 ? 'up' : 'down'}">${g[k].settled ? usd(g[k].pnl) : '—'}</td></tr>`;
+        const msg = d.reached ? `<p class="guard" style="background:var(--up-soft);border-color:rgba(52,210,123,.45);color:#b6f2cf">${I('target', 'sm')} Daily goal reached — protecting a green day is a win. Consider stopping here.</p>`
+            : S.risk && S.risk.state !== 'ok' ? guardBanner(S.risk) : '';
+        const box = $('#discipline');
+        const prev = $('[data-dg]', box), focused = prev && document.activeElement === prev;
+        if (focused) return;   // don't redraw under the cursor
+        box.innerHTML = `${msg}<div class="goal"><div class="lab num"><span>Today <b class="${pnl >= 0 ? 'up' : 'down'}">${usd(pnl)}</b> · ${d.today.trades} trade${d.today.trades === 1 ? '' : 's'}</span><span>${lim > 0 ? `−${usd(lim, 0)}` : 'no limit'} · ${goal > 0 ? `+${usd(goal, 0)}` : 'no goal'}</span></div>
+                <div class="track"><u></u><i style="left:${50 - wNeg}%;width:${wNeg}%;background:var(--down)"></i><i style="left:50%;width:${wPos}%;background:var(--up)"></i></div></div>
+            <label class="check" style="margin:0 0 8px">Daily profit goal $<input class="inp num xs" data-dg type="number" min="0" step="5" value="${goal || ''}" placeholder="off" style="width:72px"></label>
+            <table class="tbl num"><thead><tr><th>Checklist at entry</th><th>Trades</th><th>Won</th><th>P&amp;L</th></tr></thead><tbody>
+                ${row('go', '<span class="up">Green light</span>')}${row('caution', '<span style="color:var(--gold)">Caution</span>')}${row('skip', '<span class="down">Skip</span>')}${g.none.n ? row('none', '<span class="dim">Not recorded</span>') : ''}</tbody></table>
+            <p class="note">Last 30 days. Discipline = share of trades taken when the checklist wasn’t “Skip” and the risk guard was clear${d.breaks ? ` (${d.breaks} broke the rules)` : ''}. If “Skip” trades lose money, the checklist is doing its job — trust it.</p>`;
+    }
+    document.addEventListener('change', e => {
+        const i = e.target.closest('[data-dg]'); if (!i) return;
+        set().dailyGoal = Math.max(0, Math.min(1e7, +i.value || 0)); save();
+        i.blur(); renderDiscipline();
+    });
+
+    // ══ Feature: focus view — one glance, screen stays awake ══
+    let wake = null;
+    const keepAwake = () => { try { if (navigator.wakeLock && !wake) navigator.wakeLock.request('screen').then(l => { wake = l; l.addEventListener('release', () => { wake = null; }); }).catch(() => { }); } catch (e) { } };
+    function setFocus(on) {
+        S.focus = on;
+        $('#focus').hidden = !on;
+        if (on) { keepAwake(); renderFocus(S.model); $('#focus-x').focus(); }
+        else if (wake) { wake.release().catch(() => { }); wake = null; }
+    }
+    document.addEventListener('visibilitychange', () => { if (S.focus && !document.hidden) keepAwake(); });
+    function renderFocus(m) {
+        if (!S.focus) return;
+        const box = $('#focus-in');
+        if (!box.dataset.ready) {
+            box.dataset.ready = '1';
+            box.innerHTML = `<div class="fo-ring"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="45" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="5"/><circle id="fo-ring" cx="50" cy="50" r="45" fill="none" stroke="#5b7bff" stroke-width="5" stroke-linecap="round" stroke-dasharray="282.74" stroke-dashoffset="0" style="transition:stroke-dashoffset 1s linear, stroke .3s"/></svg><div class="c"><small id="fo-wl">Window</small><b class="num" id="fo-left">--:--</b></div></div>
+                <div><div class="fo-px num" id="fo-px">—</div><div class="fo-sub num" id="fo-sub"></div></div>
+                <div class="fo-bar num"><div class="pu" id="fo-pu" style="width:50%">▲ 50%</div><div class="pd" id="fo-pd">50% ▼</div></div>
+                <div class="fo-act" id="fo-act"></div>
+                <div class="fo-chips num" id="fo-chips"></div>
+                <p class="fo-hint">Your screen stays awake while this is open · Esc or F to close</p>`;
+        }
+        if (!m) return;
+        const w = m.w, open = S.win.open, p = m.pUp, d = m.price - open;
+        $('#fo-left').textContent = mmss(w.left);
+        $('#fo-wl').textContent = etTime(w.end) + ' close';
+        const ring = $('#fo-ring'); ring.setAttribute('stroke-dashoffset', String(282.74 * (w.elapsed / 15))); ring.setAttribute('stroke', w.left < 1 ? '#ffbd59' : '#5b7bff');
+        $('#fo-px').textContent = fmt(m.price, 2);
+        $('#fo-sub').innerHTML = `<span class="${d >= 0 ? 'up' : 'down'}">${signed(d, v => usd(v, 0))}</span> vs strike ${fmt(open, 2)}`;
+        $('#fo-pu').style.width = `${(p * 100).toFixed(1)}%`;
+        $('#fo-pu').textContent = `▲ ${pct(p, 0)}`; $('#fo-pd').textContent = `${pct(1 - p, 0)} ▼`;
+        const r = S.rec, ck = S.ck, act = $('#fo-act');
+        act.className = 'fo-act ' + (r && r.kind === 'contract' ? (r.side === 'yes' ? 'long' : 'short') : '');
+        act.innerHTML = r ? `<b>${r.kind === 'contract' ? `Buy ${r.side === 'yes' ? 'UP' : 'DOWN'} @ ${cents(r.price)}${r.qty ? ` · ${r.qty}×` : ''}` : esc(r.label.replace(/\s*\(.*\)$/, ''))}</b><span class="small dim">${ck ? `Checklist ${{ go: 'green light', caution: 'caution', skip: 'skip' }[ck.verdict]} · ${ck.score}/${ck.items.length}` : ''}${r.kind === 'contract' ? ` · model ${pct(r.q, 0)}` : ''}</span>` : '<span class="dim">Analysing…</span>';
+        const fc = TA.forecast(m.price, open, w.left, m.sigma, m.drift, m.cal), mk = curMarket(w), mid = mk && mk.yes_bid > 0 && mk.yes_ask > 0 ? (mk.yes_bid + mk.yes_ask) / 2 : NaN;
+        $('#fo-chips').innerHTML = `<span>80% range <b>${fmt(fc.p80[0], 0)}–${fmt(fc.p80[1], 0)}</b></span>${isFinite(mid) ? `<span>Market <b>${pct(mid, 0)}</b> UP</span>` : ''}<span>Flip <b>${signed(fc.flip, v => usd(v, 0))}</b></span>${$('#pos-sum').textContent !== 'None' ? `<span>Open <b>${esc($('#pos-sum').textContent)}</b></span>` : ''}`;
+    }
+
     // ── Boot ───────────────────────────────────────────────────
     async function boot() {
         const g = await TR.guard();
@@ -1303,8 +1532,17 @@
         TR.autoLock(set().autoLock);
 
         $('#boot').hidden = true; $('#app').hidden = false;
+        // Each panel = fixed header + a body that scrolls inside the tile.
+        $$('[data-p]').forEach(el => { const b = h('<div class="pn-b"></div>'); [...el.children].filter(c => !c.classList.contains('pn-h')).forEach(c => b.appendChild(c)); el.appendChild(b); el.dataset.size = DEF_SIZE[el.dataset.p] || 'n'; });
         DEF_LAYOUT = readLayout();
         applyLayout(set().layout || DEF_LAYOUT);
+        $$('#tabs [data-go]').forEach(b => { $('.ti', b).innerHTML = I(b.dataset.ic); });
+        $('#tabs').onclick = e => { const b = e.target.closest('[data-go]'); if (b) setPage(b.dataset.go); };
+        let pg0 = 'trade'; try { pg0 = localStorage.getItem('wdTradePage') || 'trade'; } catch (e) { }
+        setPage(pg0, true);
+        $('#btn-focus').innerHTML = I('maximize'); $('#btn-focus').onclick = () => setFocus(true);
+        $('#focus-x').innerHTML = I('x'); $('#focus-x').onclick = () => setFocus(false);
+        $('#btn-ticket-rec').onclick = () => { if (S.rec) ticketFrom(S.rec); setPage('plan'); };
         headerScroll();
         $('#btn-layout').innerHTML = I('layout-grid'); $('#btn-layout').onclick = () => setEditing(!S.editing);
         $('#lb-done').onclick = () => setEditing(false);
@@ -1323,7 +1561,7 @@
         $('#tf').onclick = e => { const b = e.target.closest('[data-g]'); if (b) setGran(+b.dataset.g); };
         $('#drange').onclick = e => { const b = e.target.closest('[data-r]'); if (!b) return; $$('#drange button').forEach(x => x.classList.toggle('on', x === b)); depth.set({ range: +b.dataset.r }); };
         $('#sz-side').onclick = e => { const b = e.target.closest('[data-s]'); if (!b) return; S.sizeSide = b.dataset.s; $$('#sz-side button').forEach(x => x.classList.toggle('on', x === b)); $('#sizer').dataset.ready = ''; renderSizer(); };
-        $('#btn-log-rec').onclick = () => { const r = S.rec; if (!r) return addJournal(); addJournal({ kind: 'contract', side: r.side, price: r.price > 0 ? r.price : '', qty: r.qty || '', q: r.q, label: r.label, ticker: r.ticker }); };
+        $('#btn-log-rec').onclick = () => { const r = S.rec; if (!r) return addJournal(); addJournal({ kind: 'contract', side: r.side, price: r.price > 0 ? r.price : '', qty: r.qty || '', q: r.q, label: r.label, ticker: r.ticker, ck: S.ck && S.ckSide === r.side ? S.ck.verdict : null }); };
         $('#btn-jadd').onclick = () => addJournal();
         $('#btn-jcsv').onclick = journalCsv;
         $('#btn-aadd').onclick = addAlert;
@@ -1342,7 +1580,7 @@
         FEED.on('book', renderBook);
         FEED.on('candles', () => { chartDirty = true; });
         const profile = () => { S.volProf = TA.volProfile(S.series[900] || [], FEED.c1); };
-        FEED.on('history', () => { profile(); renderBacktest(); renderHistory(); });
+        FEED.on('history', () => { profile(); renderBacktest(); renderTiming(); renderHistory(); });
         renderJournal(); renderAlerts(); renderEdge();
 
         await Promise.all([FEED.start(), loadSeries(900), loadSeries(3600), loadMarkets()]);
@@ -1359,12 +1597,14 @@
             const ranked = renderMarkets(m);
             renderWindow(m); renderRec(m, ranked); renderSignals(m); renderLadder(m); renderHeat();
             const ck = renderChecklist(m, ranked); renderForecast(m); renderPositions(m); checkSmart(m, ck);
+            renderTicket(m); renderWhatIf(m); renderFocus(m); tabDots(); fades();
         };
         analyse(); setInterval(analyse, 1000);
         renderHistory(); setInterval(renderHistory, 15000);
-        const slow = () => { settleAll(); renderPaper(); renderRisk(); renderMtf(); renderLevels(); renderVol(); renderEdge(); renderOutlook(); renderCalendar(); };
+        const slow = () => { settleAll(); renderPaper(); renderRisk(); renderMtf(); renderLevels(); renderVol(); renderEdge(); renderOutlook(); renderCalendar(); renderDiscipline(); };
         slow(); setInterval(slow, 5000);
-        renderBacktest(); setInterval(renderBacktest, 60000);
+        const tests = () => { renderBacktest(); renderTiming(); };
+        tests(); setInterval(tests, 60000);
         setInterval(loadMarkets, 5000);
         loadSettled(); setInterval(loadSettled, 60000);
         setInterval(() => { if (S.series[900]) profile(); }, 600000);
