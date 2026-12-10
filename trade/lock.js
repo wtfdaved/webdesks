@@ -113,9 +113,11 @@
             <div class="kv"><small>Your account</small><b>${esc(K.user.email)}</b></div>
             <label class="lbl" for="wl-why">Why do you want access? (optional)</label>
             <textarea class="inp" id="wl-why" maxlength="300" rows="3" placeholder="How you trade, how you know the owner…"></textarea>
+            <label class="check" style="margin-top:10px"><input type="checkbox" id="wl-terms"> I am 18+ and agree to the <a href="/trade-terms" target="_blank" rel="noopener">Terms of use</a> and <a href="/disclaimer" target="_blank" rel="noopener">Risk disclaimer</a>.</label>
             <button class="btn primary lg wide" data-join style="margin-top:12px">${I('user-plus', 'sm')} Join the waitlist</button>
             <p class="note"><a href="/">Back to WebDesks</a></p>`, 1);
         $('[data-join]', el).onclick = async e => {
+            if (!$('#wl-terms', el).checked) return K.toast('Please agree to the Terms of use first');
             e.target.disabled = true;
             try {
                 const r = await TR.rpc('trade_waitlist_join', { p_reason: $('#wl-why', el).value });

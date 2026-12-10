@@ -175,6 +175,8 @@
         if (r.status === 401) { const e = new Error('locked'); e.locked = true; throw e; }
         const j = await r.json();
         if (!j.ok) throw new Error(j.error || 'markets unavailable');
+        // Server time vs this device's clock (the window timer depends on the device clock).
+        if (j.at > 0) F.serverAt = { at: j.at, local: Date.now() };
         return j.markets;
     };
 

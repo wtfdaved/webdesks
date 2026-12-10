@@ -42,6 +42,7 @@
             <div class="t-icons">
                 <span id="clock" class="small dim num" title="New York time"></span>
                 <a class="btn sm rh-link" href="https://robinhood.com/crypto/BTC" target="_blank" rel="noopener noreferrer" title="Open Bitcoin on Robinhood">Robinhood ↗</a>
+                <button class="icon-btn" id="btn-cmdk" title="Search panels & actions (Ctrl/⌘ K)"></button>
                 <button class="icon-btn" id="btn-focus" title="Focus view (F)"></button>
                 <button class="icon-btn" id="btn-layout" title="Customize layout (E)"></button>
                 <a class="icon-btn" id="admin-link" href="/trade/admin/" title="Admin — who has access" hidden></a>
@@ -148,6 +149,10 @@
                     <div class="heat-wrap"><canvas class="cv" id="cv-heat" aria-label="Probability of UP by minutes left and distance from the strike"></canvas></div>
                     <p class="note">White line: this window so far. Dot: now. Green = UP favoured, red = DOWN; the deeper the colour, the surer the model.</p>
                 </section>
+                <section class="pn glass" data-p="flips" data-title="Late flips">
+                    <div class="pn-h"><h2>Late flips</h2><span class="sp"></span><span class="pill" id="lf-pill">—</span></div>
+                    <div id="flips"></div>
+                </section>
                 <section class="pn glass" data-p="kscore" data-title="Model vs market">
                     <div class="pn-h"><h2>Model vs market</h2><span class="sp"></span><span class="pill" id="ks-n">—</span></div>
                     <div id="kscore"></div>
@@ -186,6 +191,10 @@
                     <div class="pn-h"><h2>Journal</h2><span class="sp"></span><button class="btn sm" id="btn-jcsv">CSV</button><button class="btn sm" id="btn-jadd">Add</button></div>
                     <div id="jstats"></div>
                     <div class="scroll" id="journal"></div>
+                </section>
+                <section class="pn glass" data-p="recap" data-title="Today’s recap">
+                    <div class="pn-h"><h2>Today’s recap</h2><span class="sp"></span><button class="btn sm" id="btn-recap">Copy</button></div>
+                    <div id="recap"></div>
                 </section>
                 <section class="pn glass" data-p="calendar" data-title="P&amp;L calendar">
                     <div class="pn-h"><h2>P&amp;L calendar</h2><span class="sp"></span><button class="icon-btn xs" id="cal-prev" title="Previous month"></button><span class="small num" id="cal-title"></span><button class="icon-btn xs" id="cal-next" title="Next month"></button></div>
@@ -227,6 +236,10 @@
                     <div class="pn-h"><h2>Alerts</h2><span class="sp"></span><button class="btn sm" id="btn-aadd">Add</button></div>
                     <div id="alerts"></div>
                 </section>
+                <section class="pn glass" data-p="health" data-title="System health">
+                    <div class="pn-h"><h2>System health</h2><span class="sp"></span><span class="pill" id="hl-pill">—</span></div>
+                    <div id="health"></div>
+                </section>
             </div>
         </main>
         <nav class="t-tabs dock" id="tabs" aria-label="Sections">
@@ -237,7 +250,7 @@
             <button data-go="journal" data-ic="notebook-pen" title="Journal (Shift+4)"><span class="ti"></span><span class="tl">Journal</span><i class="dot"></i></button>
             <button data-go="plan" data-ic="target" title="Plan (Shift+5)"><span class="ti"></span><span class="tl">Plan</span><i class="dot"></i></button>
         </nav>
-        <p class="disclaimer">For information only — not financial advice. Probabilities come from a statistical model of recent price behaviour and can be wrong; event contracts and crypto can lose all of the money you put in. Prices are the Coinbase / Kraken BTC-USD order books, which Robinhood’s quotes track closely but not exactly.</p>
+        <p class="disclaimer">For information only — not financial advice. Probabilities come from a statistical model of recent price behaviour and can be wrong; event contracts and crypto can lose all of the money you put in. Prices are the Coinbase / Kraken BTC-USD order books, which Robinhood’s quotes track closely but not exactly. Not affiliated with Robinhood, Kalshi, Coinbase or Kraken. <a href="/disclaimer">Risk disclaimer</a> · <a href="/trade-terms">Terms of use</a></p>
     </div>
 
     <div class="layout-bar" id="layout-bar" hidden>

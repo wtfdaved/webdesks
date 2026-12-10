@@ -518,8 +518,11 @@
         add(!c.regime || c.regime.label !== 'Extreme', 'Volatility', c.regime ? `${c.regime.label.toLowerCase()} ×${c.regime.ratio.toFixed(2)}` : 'n/a');
         add(!isFinite(c.emp) || Math.abs(c.pModel - c.emp) < 0.12, 'Model vs history', isFinite(c.emp) ? `${Math.round(c.pModel * 100)}% vs ${Math.round(c.emp * 100)}%` : 'no history');
         add(!isFinite(c.spread) || c.spread <= 0.04, 'Contract spread', isFinite(c.spread) ? `${Math.round(c.spread * 100)}¢` : 'n/a');
-        const score = items.filter(i => i.ok).length;
-        const verdict = !items[0].ok || !items[2].ok ? 'skip' : score >= 7 ? 'go' : score >= 5 ? 'caution' : 'skip';
+        // Late-flip risk (only near the close, with enough history): backing the side in front
+        // when leaders that close, that late, have often been overtaken.
+        if (c.flip && c.flip.n >= 15 && c.left <= 5) add(!(c.flip.lead === dir && c.flip.hold < 0.65), 'Late-flip risk', `leaders this close held ${Math.round(c.flip.hold * 100)}% (${c.flip.n})`);
+        const score = items.filter(i => i.ok).length, n = items.length;
+        const verdict = !items[0].ok || !items[2].ok ? 'skip' : score >= n - 1 ? 'go' : score >= n - 3 ? 'caution' : 'skip';
         return { items, score, verdict };
     };
 
@@ -611,6 +614,77 @@
         const score = tagged.length ? Math.round(100 * followed / tagged.length) : NaN;
         const breaks = recent.filter(j => j.ck === 'skip' || j.guard).length;
         return { today: { pnl, trades: today.length }, goal, limit, reached: goal > 0 && pnl >= goal, groups, score, tagged: tagged.length, breaks };
+    };
+
+
+    // ── Late flips: how often price crosses the strike near the close ──
+    // Replays complete windows in 1-minute history. For the last `lastMin`
+    // minutes: flips = changes of side between minute closes (the final side is
+    // the settlement), touches = minutes whose range spans the strike. Also the
+    // side leading with L minutes left and how far ahead it was, so we can ask
+    // "how often does a leader this close, this late, hold on?"
+    const FLIP_BPS = [0, 3, 8, 20, Infinity];
+    TA.flipBucket = bps => { for (let i = 0; i < FLIP_BPS.length - 1; i++) if (bps < FLIP_BPS[i + 1]) return i; return FLIP_BPS.length - 2; };
+    TA.flipBucketLabel = i => (FLIP_BPS[i + 1] === Infinity ? `≥ ${FLIP_BPS[i]} bp` : `${FLIP_BPS[i]}–${FLIP_BPS[i + 1]} bp`);
+    TA.lateFlips = (c1, lastMin = 5) => {
+        const idx = new Map((c1 || []).map((c, i) => [c.t, i])), wins = [];
+        for (const w of TA.windowHistory(c1 || [])) {
+            const i0 = idx.get(w.start);
+            if (i0 == null || i0 + 14 >= c1.length || c1[i0 + 14].t !== w.start + 840) continue;
+            const open = c1[i0].o, fin = TA.settleEstimate(null, c1[i0 + 14]) - open;
+            if (!fin) continue;
+            const up = fin > 0;
+            const sideAt = k => Math.sign(c1[i0 + k - 1].c - open); // after minute k (1…14)
+            let prev = 0, flips = 0, touches = 0;
+            for (let k = 15 - lastMin; k <= 15; k++) {
+                const s = k === 15 ? (up ? 1 : -1) : sideAt(k);
+                if (k > 15 - lastMin) {
+                    if (s && prev && s !== prev) flips++;
+                    const c = c1[i0 + k - 1];
+                    if (c.l <= open && c.h >= open) touches++;
+                }
+                if (s) prev = s;
+            }
+            const lead = {};
+            for (let L = 1; L <= 5; L++) { const c = c1[i0 + 14 - L]; lead[L] = { s: Math.sign(c.c - open), bps: Math.abs(c.c - open) / open * 1e4 }; }
+            wins.push({ start: w.start, flips, touches, up, lead });
+        }
+        const n = wins.length;
+        if (!n) return { n: 0, wins };
+        const rev = [5, 4, 3, 2, 1].map(L => {
+            const a = wins.filter(x => x.lead[L].s);
+            const r = a.filter(x => (x.lead[L].s > 0) !== x.up).length;
+            return { left: L, n: a.length, rate: a.length ? r / a.length : NaN };
+        });
+        const byDist = [];
+        for (let b = 0; b < FLIP_BPS.length - 1; b++) {
+            const a = wins.filter(x => x.lead[3].s && TA.flipBucket(x.lead[3].bps) === b);
+            byDist.push({ b, label: TA.flipBucketLabel(b), n: a.length, hold: a.length ? a.filter(x => (x.lead[3].s > 0) === x.up).length / a.length : NaN });
+        }
+        return {
+            n, wins, lastMin, rev, byDist,
+            avgFlips: TA.mean(wins.map(x => x.flips)), anyFlip: wins.filter(x => x.flips > 0).length / n,
+            avgTouches: TA.mean(wins.map(x => x.touches)), recent: wins.slice(-16).map(x => x.flips)
+        };
+    };
+    // Of past windows where the leader with `left` minutes to go was this far
+    // ahead (same distance bucket), how many did the leader hold? → {n, hold}
+    TA.flipHold = (lf, left, bps) => {
+        if (!lf || !lf.n) return { n: 0, hold: NaN };
+        const L = Math.max(1, Math.min(5, Math.ceil(left))), b = TA.flipBucket(bps);
+        const a = lf.wins.filter(x => x.lead[L].s && TA.flipBucket(x.lead[L].bps) === b);
+        return { n: a.length, hold: a.length ? a.filter(x => (x.lead[L].s > 0) === x.up).length / a.length : NaN, L, b };
+    };
+    // Live: count side changes of price vs strike. A small dead-band (default
+    // 0.2 bp) stops ticks sitting on the strike from counting as flips.
+    // state = {side, crosses:[ms]} → returns {state, flipped}
+    TA.flipStep = (state, price, open, nowMs, band = 0.00002) => {
+        const st = state || { side: 0, crosses: [] };
+        const d = (price - open) / open, s = d > band ? 1 : d < -band ? -1 : 0;
+        let flipped = 0;
+        if (s && st.side && s !== st.side) { st.crosses.push(nowMs); flipped = s; }
+        if (s) st.side = s;
+        return { state: st, flipped };
     };
 
     // ── Kalshi order book ──────────────────────────────────────
