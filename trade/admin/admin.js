@@ -16,9 +16,9 @@
         unlock: 'Unlocked', unlock_failed: 'Wrong code', lockout: 'Locked out', unlock_while_locked: 'Tried while locked', code_set: 'Created access code',
         code_changed: 'Changed access code', change_code_failed: 'Wrong current code', owner_claimed: 'Claimed ownership', owner_set_by_sql: 'Owner set (SQL)',
         member_added: 'Access granted', admin_suspend: 'Access paused', admin_activate: 'Access resumed', admin_remove: 'Access removed',
-        admin_reset_code: 'Code reset', admin_clear_lock: 'Lockout cleared', admin_sign_out: 'Sessions ended', admin_note: 'Note edited', admin_search: 'Account search'
+        admin_reset_code: 'Code reset', admin_clear_lock: 'Lockout cleared', admin_sign_out: 'Sessions ended', admin_note: 'Note edited', admin_search: 'Account search', site_access: 'Features changed', site_ban: 'Banned', site_unban: 'Unbanned', waitlist_join: 'Joined waitlist', waitlist_approved: 'Waitlist approved', waitlist_declined: 'Waitlist declined'
     };
-    const BAD = /failed|lockout|while_locked/;
+    const BAD = /failed|lockout|while_locked|ban|declined/;
 
     async function members() {
         const box = $('#members');
@@ -87,6 +87,111 @@
         $('#audit').innerHTML = rows.length ? `<table class="tbl audit"><thead><tr><th>When</th><th>Event</th><th>Member</th><th>By</th><th>Detail</th></tr></thead><tbody>${rows.map(r => `<tr><td>${esc(when(r.at))}</td><td class="${BAD.test(r.event) ? 'down' : ''}">${esc(EVENTS[r.event] || r.event)}</td><td>${esc(r.who || '—')}</td><td>${esc(r.by || '—')}</td><td class="dim">${esc(r.detail && Object.keys(r.detail).length ? Object.entries(r.detail).map(([k, v]) => k + ': ' + String(v).slice(0, 60)).join(', ') : '')}</td></tr>`).join('')}</tbody></table>` : '<p class="empty">No events yet.</p>';
     }
 
+
+    // ══ Site-wide: every account, feature access, bans, waitlist ══
+    const FEATURES = [['trade', 'Trade', 'activity'], ['circle', 'Circle', 'heart'], ['cut', 'Cut', 'clapperboard'], ['studio', 'Studio', 'palette'], ['fitness', 'Fitness', 'flame']];
+    const FNAME = Object.fromEntries(FEATURES.map(f => [f[0], f[1]]));
+    const U = { q: '', filter: 'all', off: 0, lim: 25, rows: new Map() };
+    const nameOf = u => u.display_name || (u.username ? '@' + u.username : u.email);
+
+    async function stats() {
+        let s; try { s = await call('site_admin_stats'); } catch (e) { return; }
+        const t = (k, v, sub) => `<div class="kv glass-in"><small>${k}</small><b>${v}</b>${sub ? `<span class="small dim">${sub}</span>` : ''}</div>`;
+        $('#stats').innerHTML = t('Accounts', s.users, `+${s.new_7d} this week`) + t('Active 7 days', s.active_7d) + t('Two-step on', s.with_2fa, s.users ? Math.round(100 * s.with_2fa / s.users) + '%' : '') +
+            t('Trade members', s.trade_members) + t('Waitlist', s.waitlist) + t('Restricted', s.restricted) + t('Banned', s.banned);
+        $('#wl-n').textContent = s.waitlist || '';
+    }
+
+    async function users() {
+        const box = $('#users');
+        let r;
+        try { r = await call('site_admin_users', { p_query: U.q, p_filter: U.filter, p_offset: U.off, p_limit: U.lim }); } catch (e) { box.innerHTML = `<p class="err">${esc(e.message)}</p>`; return; }
+        U.rows = new Map(r.users.map(u => [u.user_id, u]));
+        $('#users-h').innerHTML = `${I('users', 'sm')} Accounts · ${r.total}`;
+        box.innerHTML = r.users.map(u => {
+            const off = u.blocked || [];
+            const pills = [
+                u.is_me ? '<span class="pill warn">You · owner</span>' : '',
+                u.banned ? '<span class="pill bad">Banned</span>' : '',
+                u.has_2fa ? `<span class="pill ok">${I('shield-check', 'sm')} 2-step</span>` : '<span class="pill">No 2-step</span>',
+                u.trade ? `<span class="pill ${u.trade.status === 'active' ? 'ok' : 'warn'}">Trade ${u.trade.role === 'owner' ? 'owner' : u.trade.status === 'active' ? 'member' : 'paused'}</span>` : '',
+                u.waitlist && u.waitlist.status === 'pending' ? '<span class="pill warn">Waitlist</span>' : '',
+                ...off.map(f => `<span class="pill bad">${esc(FNAME[f] || f)} off</span>`)
+            ].join(' ');
+            return `<div class="member" data-uu="${esc(u.user_id)}">
+                <div class="avatar">${esc(u.avatar || '👤')}</div>
+                <div><b>${esc(nameOf(u))}</b> ${pills}
+                    <div class="meta"><span>${esc(u.email || '')}</span>${u.username ? `<span>@${esc(u.username)}</span>` : ''}<span>Joined ${esc(when(u.created_at))}</span><span>Last sign-in ${esc(ago(u.last_sign_in_at))}</span>${u.note ? `<span>“${esc(u.note)}”</span>` : ''}</div></div>
+                <div class="acts">${u.is_me ? '' : `<button class="btn sm" data-u-act="access">${I('sliders-horizontal', 'sm')} Access</button>
+                    ${!u.trade && !off.includes('trade') && !u.banned ? `<button class="btn sm" data-u-act="trade">${I('user-plus', 'sm')} Give Trade</button>` : ''}
+                    ${u.banned ? '<button class="btn sm" data-u-act="unban">Unban</button>' : '<button class="btn sm danger" data-u-act="ban">Ban</button>'}`}</div></div>`;
+        }).join('') || '<p class="empty">No accounts match.</p>';
+        const pages = Math.ceil(r.total / U.lim), pg = Math.floor(U.off / U.lim);
+        $('#u-pager').innerHTML = pages > 1 ? `<button class="btn sm" data-pg="-1" ${pg === 0 ? 'disabled' : ''}>${I('chevron-left', 'sm')}</button><span class="small dim num">Page ${pg + 1} of ${pages}</span><button class="btn sm" data-pg="1" ${pg >= pages - 1 ? 'disabled' : ''}>${I('chevron-right', 'sm')}</button>` : '';
+    }
+
+    async function editAccess(u) {
+        const off = new Set(u.blocked || []);
+        const v = await K.modal({
+            title: `Access for ${nameOf(u)}`,
+            body: `<p class="small dim" style="margin-top:0">Switch off anything this account shouldn’t see. It takes effect at once: open Trade sessions end, and the database refuses that feature’s data.</p>
+                <div class="acc-grid">${FEATURES.map(([k, label, ic]) => `<label class="acc"><span>${I(ic, 'sm')} ${label}</span><input type="checkbox" class="switch" data-f="${k}" ${off.has(k) ? '' : 'checked'}></label>`).join('')}</div>
+                <label class="lbl" for="acc-note">Private note (optional)</label><input class="inp" id="acc-note" maxlength="200" value="${esc(u.note || '')}">`,
+            actions: [{ label: 'Cancel' }, { label: 'Save', primary: true, value: b => ({ blocked: [...b.querySelectorAll('[data-f]')].filter(i => !i.checked).map(i => i.dataset.f), note: $('#acc-note', b).value }) }]
+        });
+        if (!v) return;
+        try {
+            const r = await call('site_admin_set_access', { p_user: u.user_id, p_blocked: v.blocked, p_note: v.note });
+            if (!r.ok) return K.toast(r.error, 4000);
+            K.toast(v.blocked.length ? `Turned off: ${v.blocked.map(f => FNAME[f]).join(', ')}` : 'Everything on'); users(); stats(); audit();
+        } catch (e) { K.toast(e.message, 4000); }
+    }
+
+    async function userAct(id, act) {
+        const u = U.rows.get(id); if (!u) return;
+        try {
+            if (act === 'access') return editAccess(u);
+            if (act === 'ban' || act === 'unban') {
+                const ban = act === 'ban';
+                if (ban && !await K.confirm(`Ban ${nameOf(u)}?`, 'They are signed out everywhere, can’t sign in again, and every feature refuses their data until you unban them. Nothing is deleted.', 'Ban')) return;
+                const r = await call('site_admin_ban', { p_user: id, p_ban: ban });
+                if (!r.ok) return K.toast(r.error, 4000);
+                K.toast(ban ? (r.auth ? 'Banned' : 'Banned in WebDesks (couldn’t update the sign-in service — they may stay signed in until their session expires)') : 'Unbanned', 5000);
+            } else if (act === 'trade') {
+                const r = await call('trade_admin_add', { p_user: id });
+                if (!r.ok) return K.toast(r.error, 4000);
+                K.toast('Trade access granted ✓');
+                members();
+            }
+            users(); stats(); audit();
+        } catch (e) { K.toast(e.message, 4000); }
+    }
+
+    async function waitlist() {
+        const box = $('#waitlist');
+        let list; try { list = await call('site_admin_waitlist'); } catch (e) { box.innerHTML = `<p class="err">${esc(e.message)}</p>`; return; }
+        const pend = list.filter(w => w.status === 'pending');
+        $('#wl-h').innerHTML = `${I('clock', 'sm')} Waitlist · ${pend.length} waiting`;
+        box.innerHTML = list.map(w => `<div class="member" data-wl="${esc(w.user_id)}">
+            <div class="avatar">${esc(w.avatar || '👤')}</div>
+            <div><b>${esc(nameOf(w))}</b> ${w.status === 'pending' ? '<span class="pill warn">Waiting</span>' : w.status === 'approved' ? '<span class="pill ok">Approved</span>' : '<span class="pill bad">Declined</span>'} ${w.has_2fa ? `<span class="pill ok">${I('shield-check', 'sm')} 2-step</span>` : '<span class="pill">No 2-step yet</span>'}
+                <div class="meta"><span>${esc(w.email || '')}</span><span>Asked ${esc(ago(w.since))}</span><span>Account since ${esc(when(w.joined))}</span></div>
+                ${w.reason ? `<p class="small" style="margin:6px 0 0">“${esc(w.reason)}”</p>` : ''}</div>
+            <div class="acts">${w.status === 'pending' ? `<button class="btn sm" data-wl-act="0">Decline</button><button class="btn primary sm" data-wl-act="1">${I('check', 'sm')} Approve</button>` : ''}</div></div>`).join('') || '<p class="empty">Nobody is waiting.</p>';
+    }
+    async function decide(id, approve) {
+        try {
+            const r = await call('site_admin_waitlist_decide', { p_user: id, p_approve: approve });
+            if (!r.ok) return K.toast(r.error, 4000);
+            K.toast(approve ? 'Approved — they can open Trade once two-step is on' : 'Declined'); waitlist(); stats(); members(); audit();
+        } catch (e) { K.toast(e.message, 4000); }
+    }
+    function tab(t) {
+        document.querySelectorAll('#a-tabs [data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
+        document.querySelectorAll('[data-tabp]').forEach(p => { p.hidden = p.dataset.tabp !== t; });
+        try { sessionStorage.setItem('wdAdminTab', t); } catch (e) { }
+    }
+
     async function boot() {
         await TR.guard({ owner: true });
         TR.autoLock(10);
@@ -111,8 +216,19 @@
                 } catch (x) { g.disabled = false; K.toast(x.message, 4000); }
             }
         });
-        members(); audit();
-        setInterval(() => { if (!document.hidden) members(); }, 30000);
+        $('#u-refresh').innerHTML = `${I('refresh-cw', 'sm')} Refresh`; $('#u-refresh').onclick = () => { users(); stats(); };
+        $('#u-find').onsubmit = e => { e.preventDefault(); U.q = $('#u-q').value.trim(); U.filter = $('#u-filter').value; U.off = 0; users(); };
+        $('#u-filter').onchange = () => { U.filter = $('#u-filter').value; U.off = 0; users(); };
+        $('#a-tabs').onclick = e => { const b = e.target.closest('[data-tab]'); if (b) tab(b.dataset.tab); };
+        let t0 = 'users'; try { t0 = sessionStorage.getItem('wdAdminTab') || 'users'; } catch (e) { }
+        tab(t0);
+        document.addEventListener('click', e => {
+            const a = e.target.closest('[data-u-act]'); if (a) return userAct(a.closest('[data-uu]').dataset.uu, a.dataset.uAct);
+            const w = e.target.closest('[data-wl-act]'); if (w) { w.disabled = true; return decide(w.closest('[data-wl]').dataset.wl, w.dataset.wlAct === '1'); }
+            const p = e.target.closest('[data-pg]'); if (p) { U.off = Math.max(0, U.off + (+p.dataset.pg) * U.lim); users(); }
+        });
+        stats(); users(); waitlist(); members(); audit();
+        setInterval(() => { if (!document.hidden) { members(); stats(); waitlist(); } }, 30000);
     }
     const run = () => boot().catch(e => K.toast(e.message, 6000));
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run); else run();

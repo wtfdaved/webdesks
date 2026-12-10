@@ -199,6 +199,36 @@ the site, never indexed, never cached, same Glass look.
   sizer, trade journal (CSV export), price alerts and an alert when a contract
   shows edge. Keys: `1–4` timeframe, `L` lock, `S` settings, `J` journal, `A` alert.
 
+**v0.49 additions**
+- **Glass interface** — frosted, translucent tiles over a slow aurora, and a
+  floating **liquid-glass dock** for the tabs (on every screen size) whose lens
+  slides to the open tab.
+- **No scrolling inside boxes** — tiles grow to fit what they show and line up
+  in rows; a tile keeps its tallest height on a tab, so live updates never make
+  the page jump. Long lists are capped (journal: 8, with “Show all”).
+- **Site-wide admin** (`/trade/admin/`) — every WebDesks account: search,
+  filters, site stats; switch off Trade, Circle, Cut, Studio or Fitness per
+  person (enforced by the database, not just hidden), private notes, and ban /
+  unban for the whole site.
+- **Trade waitlist** — people without access can ask to join from the lock
+  screen; approve or decline from the admin Waitlist tab.
+- **Kalshi data** (`/api/trade/kalshi`, members only) — the contract's order
+  book, trade flow and 1-minute quote history.
+- Five tools to help win:
+  1. **Model vs market** — the model's and Kalshi's odds at minutes 5 and 10 of
+     settled windows: who is better calibrated, the best blend, and what backing
+     the model when they disagree has paid.
+  2. **Consensus odds** — the model blended with the market by that weight
+     (shown everywhere; can drive the picks from Settings).
+  3. **Hourly strikes** — the same model priced against the hourly Bitcoin
+     strikes (KXBTCD), with the best edge highlighted.
+  4. **Book fill** — the average price an order would really fill at on the
+     Kalshi book (in the ticket and the book panel).
+  5. **Contract price alerts** — “Alert at price” in the ticket notifies once
+     when that side's ask reaches your price.
+- **Database:** apply `supabase/migrations/20261210120000_site_admin.sql` for
+  the site admin, feature switches, bans and the waitlist.
+
 **v0.48 additions**
 - **Tabs instead of one long page** — Trade · Market · Analysis · Journal · Plan
   (a bottom bar on phones; `Shift+1–5` or `[` `]` on a keyboard).

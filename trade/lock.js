@@ -80,7 +80,8 @@
         try { st = await TR.rpc('trade_status'); }
         catch (e) { return card(`<h1>Not set up yet</h1><p class="lead">The terminal’s database isn’t ready. If you run this site, apply <span class="mono">supabase/migrations/20261209120000_trade_terminal.sql</span>.</p><p class="err">${esc(e.message)}</p>`, 2); }
 
-        if (!st.member) return st.can_claim ? claim() : noAccess();
+        if (st.blocked) return card(`<h1>Not available</h1><p class="lead">Trade isn’t available on your WebDesks account.</p><p class="note"><a href="/">Back to WebDesks</a></p>`, 1);
+        if (!st.member) return st.can_claim ? claim() : noAccess(st);
         if (st.status !== 'active') return card(`<h1>Access paused</h1><p class="lead">The owner has paused your access to the terminal.</p>`, 2);
         if (!st.code_set) return setCode(st);
         return enterCode(st);
@@ -94,11 +95,34 @@
         $('[data-on]', el).onclick = async () => { if (await K.mfa.enroll()) { const sb = await K.client(); await sb.auth.refreshSession().catch(() => { }); start(); } };
     }
 
-    function noAccess() {
-        card(`<h1>No access</h1>
-            <p class="lead">This terminal is private. Ask the owner to add your WebDesks account, then come back here.</p>
+    // Not a member: ask to join the waitlist (the owner approves in admin).
+    function noAccess(st = {}) {
+        const w = st.waitlist;
+        if (w && w.status === 'pending') {
+            const el = card(`<div class="shield-ico" style="margin-top:22px">${I('clock', 'big')}</div>
+                <h1>You’re on the waitlist</h1>
+                <p class="lead">The owner will review your request. Come back here once you’re approved — you’ll set your own access code then.</p>
+                <div class="kv"><small>Requested</small><b>${esc(new Date(w.since).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' }))}</b></div>
+                <p class="note"><button class="btn sm" data-leave>Leave the waitlist</button> · <a href="/">Back to WebDesks</a></p>`, 1);
+            $('[data-leave]', el).onclick = async () => { try { await TR.rpc('trade_waitlist_leave'); start(); } catch (e) { K.toast(e.message, 4000); } };
+            return;
+        }
+        const declined = w && w.status === 'declined';
+        const el = card(`<h1>Request access</h1>
+            <p class="lead">This terminal is private. ${declined ? 'Your last request wasn’t approved. You can ask again 30 days after it was declined.' : 'Join the waitlist and the owner will review your request.'}</p>
             <div class="kv"><small>Your account</small><b>${esc(K.user.email)}</b></div>
+            <label class="lbl" for="wl-why">Why do you want access? (optional)</label>
+            <textarea class="inp" id="wl-why" maxlength="300" rows="3" placeholder="How you trade, how you know the owner…"></textarea>
+            <button class="btn primary lg wide" data-join style="margin-top:12px">${I('user-plus', 'sm')} Join the waitlist</button>
             <p class="note"><a href="/">Back to WebDesks</a></p>`, 1);
+        $('[data-join]', el).onclick = async e => {
+            e.target.disabled = true;
+            try {
+                const r = await TR.rpc('trade_waitlist_join', { p_reason: $('#wl-why', el).value });
+                if (!r.ok) { e.target.disabled = false; return K.toast(r.error, 5000); }
+                K.toast('You’re on the list ✓'); start();
+            } catch (err) { e.target.disabled = false; K.toast(err.message, 5000); }
+        };
     }
 
     function claim() {
