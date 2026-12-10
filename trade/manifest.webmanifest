@@ -1,0 +1,16 @@
+{
+  "name": "WebDesks Trade",
+  "short_name": "Trade",
+  "description": "Private BTC 15-minute terminal",
+  "start_url": "/trade/app/",
+  "scope": "/trade/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#100e14",
+  "theme_color": "#17141f",
+  "icons": [
+    { "src": "/trade/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "/trade/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/trade/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
