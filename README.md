@@ -199,6 +199,18 @@ the site, never indexed, never cached, same Glass look.
   sizer, trade journal (CSV export), price alerts and an alert when a contract
   shows edge. Keys: `1–4` timeframe, `L` lock, `S` settings, `J` journal, `A` alert.
 
+**Site update — reading & reply comforts**
+- **Articles:** a thin reading-progress bar and an “On this page” contents list
+  (open on desktop, folded on phones) that highlights where you are (`ux.js`).
+- **Blog index:** instant search across every article plus topic filters.
+- **Back to top** on long pages (returns focus to the heading).
+- **Contact form:** drafts are kept on the device until sent (restored after a
+  refresh), with a 4,000-character counter.
+- **Admin Inbox reply templates:** “You’re in — how to open Trade”, “Create an
+  account first”, “Not right now”, “Thanks — looking into it” or blank; your
+  email app opens with it filled in and their message quoted. The home sneak
+  peek also remembers that you already asked.
+
 **Site update — Trade sneak peek, inbox, support links**
 - **Trade sneak peek on the home page** — a glass preview of the terminal
   (live BTC price and window clock; the model's numbers are blurred sample

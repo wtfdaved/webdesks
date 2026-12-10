@@ -196,18 +196,44 @@
         $('#ib-h').innerHTML = `${I('inbox', 'sm')} Inbox · ${list.length}${open ? ` · ${open} open` : ''}`;
         box.innerHTML = list.map(m => {
             const isReq = m.kind === 'trade_access';
-            const subj = isReq ? 'Your WebDesks Trade access request' : 'Re: ' + (m.subject || 'your message to WebDesks');
-            const mail = `mailto:${encodeURIComponent(m.email).replace(/%40/g, '@')}?subject=${encodeURIComponent(subj)}`;
             const acct = m.account_id ? (m.trade_status ? `<span class="pill ok">Trade ${esc(m.trade_status === 'active' ? 'member' : m.trade_status)}</span>` : '<span class="pill">Has an account</span>') : (isReq ? '<span class="pill warn">No account yet</span>' : '');
+            IB.set(String(m.id), m);
             return `<div class="member ib ${m.handled ? 'done' : ''}" data-ib="${esc(String(m.id))}" ${m.account_id ? `data-acct="${esc(m.account_id)}"` : ''}>
                 <div class="avatar">${isReq ? '🔑' : '✉️'}</div>
                 <div><b>${esc(m.name || m.email)}</b> <span class="pill ${isReq ? 'warn' : ''}">${isReq ? 'Trade access' : 'Contact'}</span> ${acct} ${m.emailed ? '<span class="pill ok">Emailed</span>' : ''} ${m.handled ? '<span class="pill">Done</span>' : ''}
                     <div class="meta"><span>${esc(m.email)}</span><span>${esc(ago(m.created_at))}</span>${m.subject ? `<span>${esc(m.subject)}</span>` : ''}</div>
                     ${m.message ? `<p class="small ib-msg">${esc(m.message)}</p>` : ''}</div>
-                <div class="acts"><a class="btn sm" href="${esc(mail)}">${I('mail', 'sm')} Reply</a>
+                <div class="acts"><button class="btn sm" data-ib-act="reply">${I('mail', 'sm')} Reply</button>
                     ${isReq && m.account_id && !m.trade_status ? `<button class="btn sm primary" data-ib-act="grant">${I('user-plus', 'sm')} Give Trade</button>` : ''}
                     <button class="btn sm" data-ib-act="${m.handled ? 'reopen' : 'done'}">${m.handled ? 'Reopen' : `${I('check', 'sm')} Done`}</button></div></div>`;
         }).join('') || `<p class="empty">${$('#ib-open').checked ? 'Nothing open — all caught up.' : 'No messages yet.'}</p>`;
+    }
+    // Reply templates: pick one, your email app opens with it filled in (edit before sending).
+    const IB = new Map();
+    const TPL = {
+        invite: { t: 'You’re in — how to open Trade', when: m => m.kind === 'trade_access', body: () => `Hi,\n\nThanks for your interest in WebDesks Trade — you now have access.\n\nTo open it:\n1. Sign in to WebDesks at https://webdesks.app/login (create a free account with this email if you haven’t).\n2. Turn on two-step verification in your account’s Security center (required for Trade).\n3. Go to https://webdesks.app/trade and create your own access code.\n\nTrade is an information tool — please read the risk disclaimer: https://webdesks.app/disclaimer\n\nEnjoy,\nWebDesks` },
+        account: { t: 'Create an account first', when: m => m.kind === 'trade_access' && !m.account_id, body: () => `Hi,\n\nThanks for asking about WebDesks Trade. Access is tied to a WebDesks account, so the first step is to create a free one with this email address at https://webdesks.app/login?mode=signup.\n\nOnce you have, reply here (or request access from https://webdesks.app/trade) and I’ll set you up.\n\nThanks,\nWebDesks` },
+        later: { t: 'Not right now (waitlist)', when: m => m.kind === 'trade_access', body: () => `Hi,\n\nThanks for your interest in WebDesks Trade. It’s a small private beta and I’m not adding new members right now, but you’re on the list and I’ll email you as soon as a spot opens.\n\nThanks for your patience,\nWebDesks` },
+        thanks: { t: 'Thanks — looking into it', when: m => m.kind === 'contact', body: m => `Hi${m.name ? ' ' + m.name : ''},\n\nThanks for getting in touch about “${m.subject || 'WebDesks'}”. I’m looking into it and will follow up shortly.\n\nBest,\nWebDesks` },
+        blank: { t: 'Blank reply', when: () => true, body: () => '' }
+    };
+    function replyTo(m) {
+        const subj = m.kind === 'trade_access' ? 'Your WebDesks Trade access request' : 'Re: ' + (m.subject || 'your message to WebDesks');
+        const opts = Object.entries(TPL).filter(([, x]) => x.when(m));
+        const quote = m.message ? `\n\n— You wrote —\n${m.message.split('\n').map(l => '> ' + l).join('\n')}` : '';
+        K.modal({
+            title: `Reply to ${m.email}`,
+            body: `<p class="small dim" style="margin-top:0">Pick a starting point — your email app opens with it filled in, so you can edit before sending.</p><div class="tpl-list">${opts.map(([k, x]) => `<button class="btn" data-tpl="${k}">${esc(x.t)}</button>`).join('')}</div>`,
+            onOpen: (b, close) => b.addEventListener('click', e => {
+                const k = e.target.closest('[data-tpl]'); if (!k) return;
+                const body = TPL[k.dataset.tpl].body(m) + quote;
+                const a = document.createElement('a');
+                a.href = `mailto:${encodeURIComponent(m.email).replace(/%40/g, '@')}?subject=${encodeURIComponent(subj)}${body ? '&body=' + encodeURIComponent(body) : ''}`;
+                a.click();
+                close();
+            }),
+            actions: [{ label: 'Cancel' }]
+        });
     }
     async function inboxCount() { try { const n = await call('site_admin_inbox_count'); $('#ib-n').textContent = n || ''; } catch (e) { } }
     async function inboxAct(row, act) {
@@ -265,7 +291,7 @@
             const a = e.target.closest('[data-u-act]'); if (a) return userAct(a.closest('[data-uu]').dataset.uu, a.dataset.uAct);
             const w = e.target.closest('[data-wl-act]'); if (w) { w.disabled = true; return decide(w.closest('[data-wl]').dataset.wl, w.dataset.wlAct === '1'); }
             const p = e.target.closest('[data-pg]'); if (p) { U.off = Math.max(0, U.off + (+p.dataset.pg) * U.lim); users(); }
-            const ib = e.target.closest('[data-ib-act]'); if (ib) { ib.disabled = true; return inboxAct(ib.closest('[data-ib]'), ib.dataset.ibAct); }
+            const ib = e.target.closest('[data-ib-act]'); if (ib) { if (ib.dataset.ibAct === 'reply') return replyTo(IB.get(ib.closest('[data-ib]').dataset.ib)); ib.disabled = true; return inboxAct(ib.closest('[data-ib]'), ib.dataset.ibAct); }
         });
         $('#ib-kind').onchange = inbox; $('#ib-open').onchange = inbox;
         stats(); users(); waitlist(); members(); audit(); inbox(); inboxCount();

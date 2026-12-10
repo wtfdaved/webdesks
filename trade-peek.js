@@ -32,6 +32,7 @@
         '.ht-btn:disabled{opacity:.6;cursor:default}',
         '.ht-ghost{display:inline-flex;align-items:center;min-height:2.9rem;padding:0 1rem;border-radius:.9rem;color:#fff;border:1px solid rgba(255,255,255,.2);text-decoration:none;font-weight:700}',
         '.ht-note{width:100%;font-size:.75rem;color:rgba(242,238,233,.55);margin:.35rem 0 0}.ht-note a{color:rgba(242,238,233,.8)}',
+        '.ht-link{background:none;border:0;padding:0;font:inherit;color:rgba(242,238,233,.85);text-decoration:underline;cursor:pointer}',
         '.ht-hp{position:absolute!important;left:-9999px!important;width:1px;height:1px;opacity:0}',
         '.ht-msg{width:100%;font-size:.88rem;margin:.4rem 0 0;font-weight:600}.ht-msg.ok{color:#5fe39b}.ht-msg.bad{color:#ff9a9a}',
         // the mock terminal
@@ -108,6 +109,14 @@
     // Request access (guests)
     var form = document.getElementById('ht-form');
     if (!form) return;
+    // Already asked from this device: say so instead of showing the form again.
+    var asked = ''; try { asked = localStorage.getItem('wdTradeAsked') || ''; } catch (e) { }
+    if (asked) {
+        var note = document.createElement('div');
+        note.innerHTML = '<p class="ht-msg ok" role="status">✓ Request received' + (asked.indexOf('@') > 0 ? ' for <b>' + esc(asked) + '</b>' : '') + ' — we’ll email you about access.</p><p class="ht-note"><button type="button" class="ht-link" id="ht-again">Use a different email</button> · <a href="/login?mode=signup">Create a free account</a> to request from Trade.</p>';
+        form.hidden = true; form.parentNode.insertBefore(note, form);
+        document.getElementById('ht-again').onclick = function () { note.remove(); form.hidden = false; try { localStorage.removeItem('wdTradeAsked'); } catch (e) { } document.getElementById('ht-email').focus(); };
+    }
     form.addEventListener('submit', function (e) {
         e.preventDefault();
         var email = document.getElementById('ht-email'), btn = document.getElementById('ht-send'), msg = document.getElementById('ht-msg');
@@ -120,7 +129,7 @@
         }).then(function (r) { return r.json().catch(function () { return { ok: false }; }); }).then(function (j) {
             if (j && j.ok) {
                 form.innerHTML = '<p class="ht-msg ok" role="status">✓ Thanks! We’ll email <b>' + esc(v) + '</b> about access.</p><p class="ht-note">Want it sooner? <a href="/login?mode=signup">Create a free account</a> and request from Trade.</p>';
-                try { localStorage.setItem('wdTradeAsked', '1'); } catch (x) { }
+                try { localStorage.setItem('wdTradeAsked', v); } catch (x) { }
             } else {
                 btn.disabled = false; btn.textContent = 'Request access';
                 msg.className = 'ht-msg bad'; msg.textContent = (j && j.error) || 'Something went wrong — please email hello@webdesks.app.';

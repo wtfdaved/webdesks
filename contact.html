@@ -177,7 +177,8 @@
 
                 <div>
                     <label for="message" class="form-label">Message <span class="text-red-500">*</span></label>
-                    <textarea id="message" name="message" rows="6" class="form-input" placeholder="Describe your question, bug, or idea in detail…" required></textarea>
+                    <textarea id="message" name="message" rows="6" class="form-input" placeholder="Describe your question, bug, or idea in detail…" required maxlength="4000" aria-describedby="msg-count"></textarea>
+                    <div class="flex justify-between text-xs text-slate-400 mt-1"><span id="draft-note" aria-live="polite"></span><span id="msg-count">0 / 4000</span></div>
                 </div>
 
                 <div class="flex items-start gap-3">
@@ -260,6 +261,33 @@
             var path = function (v) { return /^\/[\w\-./%~]{0,200}$/.test(v) ? v : ''; };
             if (topic === 'bug' && msg && path(page)) msg.value = 'Broken link: https://webdesks.app' + path(page) + (path(from) ? '\nI followed it from: https://webdesks.app' + path(from) : '') + '\nWhat I expected to find: ';
         })();
+        // Draft: what you type is kept on this device until it is sent, so a refresh
+        // or a closed tab doesn't lose a long message. Never sent anywhere until you press Send.
+        (function () {
+            var KEY = 'wdContactDraft', form = document.getElementById('contact-form'), msg = document.getElementById('message');
+            var count = document.getElementById('msg-count'), note = document.getElementById('draft-note');
+            var fields = ['name', 'email', 'subject', 'tool', 'message'];
+            var upd = function () { count.textContent = msg.value.length + ' / 4000'; count.style.color = msg.value.length > 3800 ? '#dc2626' : ''; };
+            var prefilled = /[?&](topic|page|u)=/.test(location.search);
+            try {
+                var d = JSON.parse(localStorage.getItem(KEY) || 'null');
+                if (d && Date.now() - d.at < 14 * 864e5) {
+                    fields.forEach(function (k) { var el = form.elements[k]; if (el && d[k] && !(prefilled && (k === 'message' || k === 'subject') && el.value)) el.value = d[k]; });
+                    if (d.message) note.textContent = 'Draft restored from your last visit.';
+                }
+            } catch (e) { }
+            var t = 0;
+            form.addEventListener('input', function () {
+                upd(); clearTimeout(t);
+                t = setTimeout(function () {
+                    var d = { at: Date.now() }; fields.forEach(function (k) { var el = form.elements[k]; if (el) d[k] = el.value; });
+                    try { if (d.message || d.name) { localStorage.setItem(KEY, JSON.stringify(d)); note.textContent = 'Draft saved on this device.'; } } catch (e) { }
+                }, 500);
+            });
+            form.addEventListener('change', function () { form.dispatchEvent(new Event('input')); });
+            window.clearContactDraft = function () { try { localStorage.removeItem(KEY); } catch (e) { } note.textContent = ''; upd(); };
+            upd();
+        })();
         // Sends to /api/inbox: stored for the team and emailed to hello@webdesks.app.
         var formOpenedAt = Date.now();
         function handleFormSubmit(e) {
@@ -285,7 +313,7 @@
                 body: JSON.stringify({ kind: 'contact', name: f.name.value, email: f.email.value, subject: topic + (tool ? ' · ' + tool : ''), message: f.message.value, website: f.website.value, t: Date.now() - formOpenedAt })
             }).then(function (r) { return r.json().catch(function () { return { ok: false }; }); }).then(function (j) {
                 if (j && j.ok) {
-                    form.reset();
+                    form.reset(); if (window.clearContactDraft) clearContactDraft();
                     successMsg.style.display = 'block';
                     successMsg.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
                     btn.textContent = 'Message Sent ✓';
@@ -305,5 +333,6 @@
     </script>
 
     <script src="/coffee.js" defer></script>
+    <script src="/ux.js" defer></script>
 </body>
 </html>
