@@ -555,6 +555,64 @@
         return { state, reason, today: { trades: today.length, pnl }, streak, coolUntil, limit };
     };
 
+    // ── What-if: the BTC price that gives a target P(UP) ───────
+    // Bisection on the full model (drift + calibration), so it matches what the panels show.
+    TA.priceFor = (target, K, minutes, sigma, drift = 0, cal = null) => {
+        const f = S => TA.calibrate(TA.probAbove(S, K, minutes, sigma, drift), cal);
+        let lo = K * 0.8, hi = K * 1.2;
+        if (!(f(lo) < target && f(hi) > target)) return NaN;
+        for (let i = 0; i < 60; i++) { const mid = (lo + hi) / 2; if (f(mid) < target) lo = mid; else hi = mid; }
+        return (lo + hi) / 2;
+    };
+
+    // ── When is the model right? (by minutes left) ─────────────
+    // samples: backtest samples {p, up, cp}. journal: your trades (minute = entry minute).
+    // → { model:[{left, n, hit, brier, conf, gap}], you:[{lo, hi, n, win, pnl}], bestLeft, bestYou }
+    TA.timing = (samples, journal = []) => {
+        const by = new Map();
+        (samples || []).forEach(s => { if (!by.has(s.cp)) by.set(s.cp, []); by.get(s.cp).push(s); });
+        const model = [...by.entries()].sort((a, b) => a[0] - b[0]).map(([cp, a]) => {
+            const conf = TA.mean(a.map(s => Math.max(s.p, 1 - s.p)));
+            const hit = a.filter(s => (s.p >= 0.5) === s.up).length / a.length;
+            return { left: 15 - cp, n: a.length, hit, conf, gap: hit - conf, brier: TA.mean(a.map(s => (s.p - (s.up ? 1 : 0)) ** 2)) };
+        });
+        // Best-calibrated checkpoint with enough calls (smallest |hit − confidence|).
+        const ok = model.filter(r => r.n >= 20);
+        const bestLeft = ok.length ? ok.reduce((a, b) => (Math.abs(b.gap) < Math.abs(a.gap) ? b : a)).left : NaN;
+        const buckets = [[0, 3], [3, 6], [6, 9], [9, 12], [12, 15]];
+        const done = journal.filter(j => j.kind === 'contract' && isFinite(j.minute) && TA.pnlOf(j) != null);
+        const you = buckets.map(([lo, hi]) => {
+            const a = done.filter(j => 15 - j.minute > lo && 15 - j.minute <= hi);
+            return { lo, hi, n: a.length, win: a.length ? a.filter(j => TA.pnlOf(j) > 0).length / a.length : NaN, pnl: TA.sum(a.map(TA.pnlOf)) };
+        });
+        const good = you.filter(r => r.n >= 3);
+        const bestYou = good.length ? good.reduce((a, b) => (b.pnl > a.pnl ? b : a)) : null;
+        return { model, you, bestLeft, bestYou, trades: done.length };
+    };
+
+    // ── Goals & discipline ─────────────────────────────────────
+    // Trades carry the checklist verdict at entry (ck) and whether the risk
+    // guard was tripped (guard). → today's P&L vs goal/limit, results by verdict,
+    // and a discipline score: % of tagged trades taken on go/caution with the guard clear.
+    TA.discipline = (journal, st, nowMs) => {
+        const d = new Date(nowMs), day0 = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+        const today = journal.filter(j => j.t >= day0);
+        const pnl = TA.sum(today.map(j => TA.pnlOf(j) || 0));
+        const goal = st.dailyGoal > 0 ? st.dailyGoal : 0;
+        const limit = st.bankroll * (st.dailyLossPct || 0) / 100;
+        const recent = journal.filter(j => j.t >= nowMs - 30 * 86400000);
+        const groups = {};
+        ['go', 'caution', 'skip', 'none'].forEach(k => {
+            const a = recent.filter(j => (j.ck || 'none') === k), s = a.filter(j => TA.pnlOf(j) != null);
+            groups[k] = { n: a.length, settled: s.length, win: s.length ? s.filter(j => TA.pnlOf(j) > 0).length / s.length : NaN, pnl: TA.sum(s.map(TA.pnlOf)) };
+        });
+        const tagged = recent.filter(j => j.ck);
+        const followed = tagged.filter(j => j.ck !== 'skip' && !j.guard).length;
+        const score = tagged.length ? Math.round(100 * followed / tagged.length) : NaN;
+        const breaks = recent.filter(j => j.ck === 'skip' || j.guard).length;
+        return { today: { pnl, trades: today.length }, goal, limit, reached: goal > 0 && pnl >= goal, groups, score, tagged: tagged.length, breaks };
+    };
+
     if (typeof module === 'object' && module.exports) module.exports = TA;
     else root.TA = TA;
 })(typeof window !== 'undefined' ? window : globalThis);
