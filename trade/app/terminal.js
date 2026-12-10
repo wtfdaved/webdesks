@@ -1954,6 +1954,7 @@
             ['Take the tour', '', 'sparkles', () => { setPage('trade'); setTimeout(() => LEARN.tour(), 350); }],
             [`Explain on hover: turn ${LEARN.on ? 'off' : 'on'}`, '', 'info', () => { LEARN.setOn(!LEARN.on); K.toast(LEARN.on ? 'Hover explanations on' : 'Hover explanations off'); }],
             [`${$('#app').classList.contains('dense') ? 'Comfortable' : 'Compact'} layout`, '', 'layout-grid', () => { set().density = $('#app').classList.contains('dense') ? 'comfortable' : 'compact'; setDensity(set().density); resetRatchet(); save(); }], ['Risk disclaimer', '', 'shield-alert', () => window.open('/disclaimer', '_blank', 'noopener')],
+            ['Buy us a coffee — support WebDesks', '', 'coffee', () => window.open('https://buymeacoffee.com/webdesks', '_blank', 'noopener')],
             ['Terms of use', '', 'info', () => window.open('/trade-terms', '_blank', 'noopener')], ['Lock now', 'L', 'lock', () => TR.lock('locked')]
         ].map(([label, hint, icon, run]) => ({ label, hint, icon, run }));
         const tabs = PAGES.map((p, i) => ({ label: 'Go to ' + PAGE_NAME[p], hint: 'Shift+' + (i + 1), icon: 'arrow-right', run: () => setPage(p) }));
@@ -2146,6 +2147,7 @@
             ['tour', 'sparkles', 'Take the tour', 'A quick walk-through'],
             ...(S.role === 'owner' ? [['admin', 'users', 'Admin', 'Users, access and the waitlist']] : []),
             ['settings', 'settings', 'Settings', 'Bankroll, risk, alerts, backup'],
+            ['coffee', 'coffee', 'Buy us a coffee', 'Helps pay for data and hosting'],
             ['lock', 'lock', 'Lock now', 'Locks the terminal on this device']
         ];
         const el = h(`<div class="sheet" role="dialog" aria-modal="true" aria-label="Menu"><div class="sheet-bg"></div><div class="sheet-card"><div class="sheet-grab"></div><div class="sheet-grid">${items.map(([k, ic, t, d]) => `<button data-m="${k}" title="${esc(d)}">${I(ic, 'sm')}<b>${esc(t)}</b></button>`).join('')}</div></div></div>`);
@@ -2158,7 +2160,7 @@
             const b = e.target.closest('[data-m]'); if (!b) return;
             close();
             const k = b.dataset.m;
-            ({ glossary: LEARN.glossary, focus: () => setFocus(true), awake: () => { setAwake(!S.awake); K.toast(S.awake ? 'Screen stays on' : 'Screen can sleep'); }, install, layout: () => setEditing(true), tour: () => { setPage('trade'); setTimeout(() => LEARN.tour(), 300); }, admin: () => { location.href = '/trade/admin/'; }, settings, lock: () => TR.lock('locked') })[k]();
+            ({ glossary: LEARN.glossary, focus: () => setFocus(true), awake: () => { setAwake(!S.awake); K.toast(S.awake ? 'Screen stays on' : 'Screen can sleep'); }, install, layout: () => setEditing(true), tour: () => { setPage('trade'); setTimeout(() => LEARN.tour(), 300); }, admin: () => { location.href = '/trade/admin/'; }, coffee: () => window.open('https://buymeacoffee.com/webdesks', '_blank', 'noopener'), settings, lock: () => TR.lock('locked') })[k]();
         };
         $('button', el).focus();
     }

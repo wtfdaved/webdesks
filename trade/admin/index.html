@@ -33,7 +33,7 @@
         <div class="a-wrap">
             <div class="a-stats num" id="stats"></div>
             <div class="seg a-tabs" id="a-tabs" role="tablist">
-                <button data-tab="users" class="on">Users</button><button data-tab="waitlist">Waitlist <span class="badge" id="wl-n"></span></button><button data-tab="members">Trade members</button><button data-tab="audit">Security log</button>
+                <button data-tab="users" class="on">Users</button><button data-tab="waitlist">Waitlist <span class="badge" id="wl-n"></span></button><button data-tab="inbox">Inbox <span class="badge" id="ib-n"></span></button><button data-tab="members">Trade members</button><button data-tab="audit">Security log</button>
             </div>
 
             <section class="pn glass" data-tabp="users">
@@ -69,6 +69,15 @@
                 <div id="members"><span class="spinner"></span></div>
             </section>
             </div>
+
+            <section class="pn glass" data-tabp="inbox" hidden>
+                <div class="pn-h"><h2 id="ib-h"></h2><span class="sp"></span>
+                    <select class="inp" id="ib-kind" style="width:auto;min-height:32px"><option value="all">Everything</option><option value="trade_access">Trade access requests</option><option value="contact">Contact messages</option></select>
+                    <label class="check" style="margin:0"><input type="checkbox" id="ib-open" checked> Open only</label>
+                </div>
+                <p class="small dim" style="margin:0 0 10px">Contact-form messages and Trade access requests from the home page. Each is also emailed to hello@webdesks.app when an email service is set up (see the README). Reply opens your email app; if the sender has a WebDesks account you can give them Trade here.</p>
+                <div id="inbox"><span class="spinner"></span></div>
+            </section>
 
             <section class="pn glass" data-tabp="audit" hidden>
                 <div class="pn-h"><h2 id="aud-h"></h2><span class="sp"></span><span class="small dim">last 200 events · kept 180 days</span></div>

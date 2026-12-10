@@ -93,7 +93,7 @@
 
             // Retire the now-empty old sections ("At a glance", "Daily life").
             home.querySelectorAll(':scope > section').forEach(sec => {
-                if (sec === toolkit || sec.id === 'home-guest' || sec.id === 'desk-sponsor' || sec.classList.contains('home-hero')) return;
+                if (sec === toolkit || sec.id === 'home-guest' || sec.id === 'desk-sponsor' || sec.hasAttribute('data-keep') || sec.classList.contains('home-hero')) return;
                 if (!sec.querySelector('.widget')) sec.remove();
             });
 
