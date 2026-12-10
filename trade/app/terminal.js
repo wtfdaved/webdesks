@@ -1892,6 +1892,16 @@
             `Green-light trades: ${r.go.n} (${usd(r.go.pnl)}) · others: ${r.other.n} (${usd(r.other.pnl)})`,
             isFinite(r.hit) ? `Model calls right: ${Math.round(r.hit * 100)}% of ${r.calls}` : '', isFinite(r.flips) ? `Avg late flips (last 3 min): ${r.flips.toFixed(1)}` : ''].filter(Boolean).join('\n');
     }
+    // Email the recap to your own account address (5 a day).
+    async function mailRecap() {
+        const b = $('#btn-recap-mail'); if (b) b.disabled = true;
+        try {
+            const d = new Date().toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
+            const r = await TR.mail('recap', { subject: `Your WebDesks Trade recap — ${d}`, body: recapText() });
+            K.toast(`Recap sent to ${r.to} ✓`, 4000);
+        } catch (e) { if (e.message !== 'Locked') K.toast(e.message, 5000); }
+        if (b) b.disabled = false;
+    }
     async function copyRecap() {
         try { await navigator.clipboard.writeText(recapText()); K.toast('Recap copied ✓'); }
         catch (e) { K.modal({ title: 'Today’s recap', body: `<pre class="recap-pre">${esc(recapText())}</pre>`, actions: [{ label: 'Close' }] }); }
@@ -1948,7 +1958,7 @@
         const acts = [
             ['Focus view', 'F', 'maximize', () => setFocus(true)], ['Settings', 'S', 'settings', settings], ['Log a trade', 'J', 'notebook-pen', () => addJournal()],
             ['Add a price alert', 'A', 'bell', addAlert], ['Open the trade ticket with the pick', '', 'target', () => { if (S.rec) ticketFrom(S.rec); setPage('plan'); }],
-            ['Customize layout', 'E', 'layout-grid', () => setEditing(true)], ['Copy today’s recap', '', 'copy', copyRecap], ['Export a backup', '', 'download', exportBackup],
+            ['Customize layout', 'E', 'layout-grid', () => setEditing(true)], ['Copy today’s recap', '', 'copy', copyRecap], ['Email me today’s recap', '', 'mail', mailRecap], ['Export a backup', '', 'download', exportBackup],
             ['Restore from a backup', '', 'upload', importBackup], ['Glossary — every term and panel explained', 'G', 'book-open', LEARN.glossary],
             ['Install as an app', '', 'smartphone', install], [`${S.awake ? 'Let the screen sleep' : 'Keep the screen on'}`, '', 'sun', () => setAwake(!S.awake)],
             ['Take the tour', '', 'sparkles', () => { setPage('trade'); setTimeout(() => LEARN.tour(), 350); }],
@@ -2212,6 +2222,7 @@
         applyLayout(set().layout || DEF_LAYOUT);
         $$('#tabs [data-go]').forEach(b => { $('.ti', b).innerHTML = I(b.dataset.ic); });
         $('#btn-recap').innerHTML = `${I('copy', 'sm')} Copy`; $('#btn-recap').onclick = copyRecap;
+        $('#btn-recap-mail').innerHTML = `${I('mail', 'sm')} Email me`; $('#btn-recap-mail').onclick = mailRecap;
         $('#btn-cmdk').innerHTML = I('search'); $('#btn-cmdk').onclick = palette;
         $('#btn-learn').innerHTML = I('book-open'); $('#btn-learn').onclick = LEARN.glossary;
         $('#btn-more').innerHTML = I('ellipsis'); $('#btn-more').onclick = menu;

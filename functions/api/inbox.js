@@ -11,8 +11,8 @@
 // Spam protection: same-origin only, small JSON bodies, a hidden honeypot field,
 // a minimum time on the form, and per-IP / per-email / daily limits in the database.
 import { config } from '../../lib/trade-guard.js';
+import { INBOX, sendMail, mailConfigured, ackMail } from '../../lib/mail.js';
 
-const TO = 'hello@webdesks.app';
 const EMAIL = /^[A-Za-z0-9._%+'-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,24}$/;
 const H = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' };
 const reply = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: H });
@@ -31,28 +31,6 @@ function emailText(m) {
 }
 function emailSubject(m) {
     return m.kind === 'trade_access' ? `Trade access request — ${m.email}` : `Contact: ${m.subject || 'message'} — ${m.name || m.email}`;
-}
-
-async function sendResend(env, m) {
-    const res = await fetch('https://api.resend.com/emails', {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ from: env.MAIL_FROM || 'WebDesks <noreply@webdesks.app>', to: [TO], reply_to: m.email, subject: oneLine(emailSubject(m), 180), text: emailText(m) }),
-        signal: AbortSignal.timeout(8000)
-    });
-    return res.ok;
-}
-async function sendCloudflare(env, m) {
-    const { EmailMessage } = await import('cloudflare:email');
-    const from = env.MAIL_FROM_ADDRESS || 'noreply@webdesks.app';
-    const raw = [
-        `From: WebDesks <${from}>`, `To: ${TO}`, `Reply-To: ${m.email}`,
-        `Subject: ${oneLine(emailSubject(m), 180)}`, `Date: ${new Date().toUTCString()}`,
-        `Message-ID: <${crypto.randomUUID()}@webdesks.app>`, 'MIME-Version: 1.0',
-        'Content-Type: text/plain; charset=utf-8', 'Content-Transfer-Encoding: 8bit', '', emailText(m)
-    ].join('\r\n');
-    await env.SEND_EMAIL.send(new EmailMessage(from, TO, raw));
-    return true;
 }
 
 export async function onRequest({ request, env }) {
@@ -103,17 +81,20 @@ export async function onRequest({ request, env }) {
     } catch (e) { err = 'store'; }
     if (stored && stored.duplicate) return reply({ ok: true, duplicate: true });
 
-    // 2) Email the inbox, if a mail service is set up.
-    let emailed = false;
-    try {
-        if (env.RESEND_API_KEY) emailed = await sendResend(env, m);
-        else if (env.SEND_EMAIL) emailed = await sendCloudflare(env, m);
-    } catch (e) { emailed = false; }
-    if (emailed && stored && stored.id) {
-        try {
-            const cfg = await config(request, env);
-            await fetch(`${cfg.url}/rest/v1/rpc/site_inbox_mark_emailed`, { method: 'POST', headers: { apikey: cfg.key, Authorization: `Bearer ${cfg.key}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ p_id: stored.id }), signal: AbortSignal.timeout(5000) });
-        } catch (e) { }
+    // 2) Email the inbox (Reply-To the sender), then record how it went.
+    const sent = mailConfigured(env) ? await sendMail(env, { to: INBOX, replyTo: m.email, subject: emailSubject(m), text: emailText(m) }) : { ok: false, error: 'email not configured' };
+    const emailed = sent.ok;
+    const cfg = stored && stored.id ? await config(request, env).catch(() => null) : null;
+    const call = (fn, args) => cfg ? fetch(`${cfg.url}/rest/v1/rpc/${fn}`, { method: 'POST', headers: { apikey: cfg.key, Authorization: `Bearer ${cfg.key}`, 'Content-Type': 'application/json' }, body: JSON.stringify(args), signal: AbortSignal.timeout(5000) }).then(r => r.ok ? r.json().catch(() => null) : null).catch(() => null) : Promise.resolve(null);
+    if (cfg && mailConfigured(env)) await call('site_inbox_notify_result', { p_id: stored.id, p_ok: emailed, p_error: sent.error || null });
+    // 3) A short confirmation to the sender (fixed text; once per address per day).
+    if (cfg && mailConfigured(env)) {
+        const claim = await call('site_inbox_ack_claim', { p_id: stored.id });
+        if (claim && claim.ok) {
+            const a = ackMail(claim.kind);
+            const r = await sendMail(env, { to: claim.email, replyTo: INBOX, subject: a.subject, text: a.text });
+            await call('site_inbox_ack_result', { p_id: stored.id, p_ok: r.ok, p_error: r.error || null });
+        }
     }
     if (!stored && !emailed) return reply({ ok: false, error: 'We couldn’t send that right now — please email hello@webdesks.app.' }, 502);
     return reply({ ok: true });

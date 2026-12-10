@@ -167,9 +167,11 @@
         } catch (e) { K.toast(e.message, 4000); }
     }
 
+    const WL = new Map();
     async function waitlist() {
         const box = $('#waitlist');
         let list; try { list = await call('site_admin_waitlist'); } catch (e) { box.innerHTML = `<p class="err">${esc(e.message)}</p>`; return; }
+        WL.clear(); list.forEach(w => WL.set(w.user_id, w));
         const pend = list.filter(w => w.status === 'pending');
         $('#wl-h').innerHTML = `${I('clock', 'sm')} Waitlist · ${pend.length} waiting`;
         box.innerHTML = list.map(w => `<div class="member" data-wl="${esc(w.user_id)}">
@@ -184,6 +186,8 @@
             const r = await call('site_admin_waitlist_decide', { p_user: id, p_approve: approve });
             if (!r.ok) return K.toast(r.error, 4000);
             K.toast(approve ? 'Approved — they can open Trade once two-step is on' : 'Declined'); waitlist(); stats(); members(); audit();
+            const w = WL.get(id);
+            if (approve && w && w.email) compose({ kind: 'welcome', user: id, to: w.email, subject: 'You’re in — welcome to WebDesks Trade', body: TPL.invite.body(w) });
         } catch (e) { K.toast(e.message, 4000); }
     }
     // ── Inbox: contact messages + Trade access requests ──
@@ -200,7 +204,7 @@
             IB.set(String(m.id), m);
             return `<div class="member ib ${m.handled ? 'done' : ''}" data-ib="${esc(String(m.id))}" ${m.account_id ? `data-acct="${esc(m.account_id)}"` : ''}>
                 <div class="avatar">${isReq ? '🔑' : '✉️'}</div>
-                <div><b>${esc(m.name || m.email)}</b> <span class="pill ${isReq ? 'warn' : ''}">${isReq ? 'Trade access' : 'Contact'}</span> ${acct} ${m.emailed ? '<span class="pill ok">Emailed</span>' : ''} ${m.handled ? '<span class="pill">Done</span>' : ''}
+                <div><b>${esc(m.name || m.email)}</b> <span class="pill ${isReq ? 'warn' : ''}">${isReq ? 'Trade access' : 'Contact'}</span> ${acct} ${m.emailed ? '<span class="pill ok">Emailed</span>' : m.mail_error ? `<span class="pill bad" title="${esc(m.mail_error)}">Alert failed</span>` : ''} ${m.acked ? '<span class="pill">Confirmed to sender</span>' : ''} ${m.replied_at ? `<span class="pill ok">Replied ${esc(ago(m.replied_at))}</span>` : ''} ${m.handled ? '<span class="pill">Done</span>' : ''}
                     <div class="meta"><span>${esc(m.email)}</span><span>${esc(ago(m.created_at))}</span>${m.subject ? `<span>${esc(m.subject)}</span>` : ''}</div>
                     ${m.message ? `<p class="small ib-msg">${esc(m.message)}</p>` : ''}</div>
                 <div class="acts"><button class="btn sm" data-ib-act="reply">${I('mail', 'sm')} Reply</button>
@@ -217,24 +221,64 @@
         thanks: { t: 'Thanks — looking into it', when: m => m.kind === 'contact', body: m => `Hi${m.name ? ' ' + m.name : ''},\n\nThanks for getting in touch about “${m.subject || 'WebDesks'}”. I’m looking into it and will follow up shortly.\n\nBest,\nWebDesks` },
         blank: { t: 'Blank reply', when: () => true, body: () => '' }
     };
+    // Pick a template → edit it → send from WebDesks (or open your email app).
     function replyTo(m) {
-        const subj = m.kind === 'trade_access' ? 'Your WebDesks Trade access request' : 'Re: ' + (m.subject || 'your message to WebDesks');
         const opts = Object.entries(TPL).filter(([, x]) => x.when(m));
-        const quote = m.message ? `\n\n— You wrote —\n${m.message.split('\n').map(l => '> ' + l).join('\n')}` : '';
         K.modal({
             title: `Reply to ${m.email}`,
-            body: `<p class="small dim" style="margin-top:0">Pick a starting point — your email app opens with it filled in, so you can edit before sending.</p><div class="tpl-list">${opts.map(([k, x]) => `<button class="btn" data-tpl="${k}">${esc(x.t)}</button>`).join('')}</div>`,
+            body: `<p class="small dim" style="margin-top:0">Pick a starting point — you can edit it before it goes.</p><div class="tpl-list">${opts.map(([k, x]) => `<button class="btn" data-tpl="${k}">${esc(x.t)}</button>`).join('')}</div>`,
             onOpen: (b, close) => b.addEventListener('click', e => {
                 const k = e.target.closest('[data-tpl]'); if (!k) return;
-                const body = TPL[k.dataset.tpl].body(m) + quote;
-                const a = document.createElement('a');
-                a.href = `mailto:${encodeURIComponent(m.email).replace(/%40/g, '@')}?subject=${encodeURIComponent(subj)}${body ? '&body=' + encodeURIComponent(body) : ''}`;
-                a.click();
                 close();
+                const quote = m.message ? `\n\n— You wrote —\n${m.message.split('\n').map(l => '> ' + l).join('\n')}` : '';
+                compose({ kind: k.dataset.tpl === 'invite' ? 'welcome' : 'reply', id: m.id, to: m.email, subject: m.kind === 'trade_access' ? (k.dataset.tpl === 'invite' ? 'You’re in — welcome to WebDesks Trade' : 'Your WebDesks Trade access request') : 'Re: ' + (m.subject || 'your message to WebDesks'), body: TPL[k.dataset.tpl].body(m) + quote });
             }),
             actions: [{ label: 'Cancel' }]
         });
     }
+    // The editor. `id` = inbox message, or `user` = account (welcome after the waitlist).
+    async function compose(o) {
+        const v = await K.modal({
+            title: `Email ${o.to}`, wide: true,
+            body: `<label class="lbl" for="cm-subj">Subject</label><input class="inp" id="cm-subj" maxlength="180" value="${esc(o.subject || '')}">
+                <label class="lbl" for="cm-body" style="margin-top:10px">Message</label><textarea class="inp cm-body" id="cm-body" rows="12" maxlength="8000">${esc(o.body || '')}</textarea>
+                <p class="small dim" style="margin:8px 0 0">Sent from ${esc(MAIL.from || 'WebDesks')} · replies come back to ${esc(MAIL.inbox || 'hello@webdesks.app')}.${MAIL.configured === false ? ' <b class="down">Email isn’t set up on the site — use “Open in my email app”.</b>' : ''}</p>`,
+            actions: [{ label: 'Cancel' }, { label: 'Open in my email app', value: b => ({ app: true, subject: $('#cm-subj', b).value, body: $('#cm-body', b).value }) },
+                { label: 'Send', primary: true, value: async b => {
+                    const subject = $('#cm-subj', b).value.trim(), body = $('#cm-body', b).value;
+                    if (!subject || body.trim().length < 2) { K.toast('Write a subject and a message'); return false; }
+                    const btn = b.closest('.modal-card').querySelector('footer .primary'); btn.disabled = true; btn.textContent = 'Sending…';
+                    try { await TR.mail(o.kind, { id: o.id || undefined, user: o.user || undefined, subject, body }); return { sent: true }; }
+                    catch (e) { btn.disabled = false; btn.textContent = 'Send'; K.toast(e.message, 5000); return false; }
+                } }]
+        });
+        if (!v) return;
+        if (v.app) {
+            const a = document.createElement('a');
+            a.href = `mailto:${encodeURIComponent(o.to).replace(/%40/g, '@')}?subject=${encodeURIComponent(v.subject)}&body=${encodeURIComponent(v.body)}`;
+            a.click();
+            return;
+        }
+        K.toast(`Sent to ${o.to} ✓`);
+        inbox(); inboxCount(); mailStatus(); audit();
+    }
+    // Email health: is sending set up, how it's going, a test button and the log.
+    let MAIL = {};
+    async function mailStatus() {
+        const el = $('#ib-mail');
+        try { MAIL = await TR.mail('status'); } catch (e) { el.innerHTML = `<span class="pill bad">Email status unavailable</span>`; return; }
+        el.innerHTML = MAIL.configured
+            ? `<span class="pill ok">${I('mail', 'sm')} Email on · ${esc(MAIL.via)}</span><span class="small dim">from ${esc(MAIL.from)} · ${MAIL.sent_24h || 0} sent today${MAIL.failed_24h ? ` · <b class="down">${MAIL.failed_24h} failed</b>` : ''}${MAIL.last_ok ? ` · last ${esc(ago(MAIL.last_ok))}` : ''}</span>`
+            : `<span class="pill bad">${I('mail', 'sm')} Email off</span><span class="small dim">Add RESEND_API_KEY in Cloudflare → Workers &amp; Pages → your project → Settings → Variables and Secrets, then redeploy.</span>`;
+        el.insertAdjacentHTML('beforeend', `<span class="sp"></span><button class="btn sm" id="mail-test">Send test email</button><button class="btn sm" id="mail-log">Delivery log</button>`);
+        $('#mail-test').onclick = async e => { e.target.disabled = true; try { const r = await TR.mail('test'); K.toast(`Test sent to ${r.to} — check your inbox ✓`, 5000); } catch (x) { K.toast(x.message, 6000); } e.target.disabled = false; mailStatus(); };
+        $('#mail-log').onclick = () => K.modal({
+            title: 'Email delivery log', wide: true,
+            body: (MAIL.log || []).length ? `<table class="tbl audit"><thead><tr><th>When</th><th>Type</th><th>To</th><th>Result</th></tr></thead><tbody>${MAIL.log.map(l => `<tr><td>${esc(when(l.at))}</td><td>${esc(MAILKIND[l.kind] || l.kind)}</td><td>${esc(l.to_email)}</td><td>${l.ok ? '<span class="ok-t">Sent</span>' : `<span class="down">Failed</span> <span class="small dim">${esc(l.error || '')}</span>`}</td></tr>`).join('')}</tbody></table>` : '<p class="empty">Nothing sent yet.</p>',
+            actions: [{ label: 'Close' }]
+        });
+    }
+    const MAILKIND = { notify: 'New-message alert', ack: 'Confirmation to sender', reply: 'Reply', welcome: 'Welcome', recap: 'Member recap', test: 'Test' };
     async function inboxCount() { try { const n = await call('site_admin_inbox_count'); $('#ib-n').textContent = n || ''; } catch (e) { } }
     async function inboxAct(row, act) {
         try {
@@ -242,7 +286,9 @@
                 const r = await call('trade_admin_add', { p_user: row.dataset.acct });
                 if (!r.ok) return K.toast(r.error, 4000);
                 await call('site_admin_inbox_handle', { p_id: +row.dataset.ib, p_handled: true });
-                K.toast('Trade access granted ✓ — reply to let them know'); members(); users();
+                K.toast('Trade access granted ✓'); members(); users();
+                const m = IB.get(row.dataset.ib);
+                if (m) compose({ kind: 'welcome', id: m.id, to: m.email, subject: 'You’re in — welcome to WebDesks Trade', body: TPL.invite.body(m) });
             } else {
                 const r = await call('site_admin_inbox_handle', { p_id: +row.dataset.ib, p_handled: act === 'done' });
                 if (!r.ok) return K.toast(r.error, 4000);
@@ -294,7 +340,7 @@
             const ib = e.target.closest('[data-ib-act]'); if (ib) { if (ib.dataset.ibAct === 'reply') return replyTo(IB.get(ib.closest('[data-ib]').dataset.ib)); ib.disabled = true; return inboxAct(ib.closest('[data-ib]'), ib.dataset.ibAct); }
         });
         $('#ib-kind').onchange = inbox; $('#ib-open').onchange = inbox;
-        stats(); users(); waitlist(); members(); audit(); inbox(); inboxCount();
+        stats(); users(); waitlist(); members(); audit(); inbox(); inboxCount(); mailStatus();
         setInterval(() => { if (!document.hidden) { members(); stats(); waitlist(); inbox(); inboxCount(); } }, 30000);
     }
     const run = () => boot().catch(e => K.toast(e.message, 6000));
