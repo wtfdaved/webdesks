@@ -12,6 +12,7 @@
 // rate-limits; every send is logged.
 import { readCookie, sameOrigin, config, json } from '../../../lib/trade-guard.js';
 import { INBOX, sendMail, mailConfigured, mailVia, mailFrom, oneLine } from '../../../lib/mail.js';
+import { verifyKey, keyFingerprint } from '../../../lib/verify.js';
 
 async function rpc(request, env, jwt, fn, args) {
     const { url, key } = await config(request, env);
@@ -43,7 +44,33 @@ export async function onRequest({ request, env }) {
     try {
         if (action === 'status') {
             const log = await rpc(request, env, jwt, 'site_admin_mail_log', { p_token: token, p_limit: 30 });
-            return json({ ok: true, configured: mailConfigured(env), via: mailVia(env), from: mailFrom(env), inbox: INBOX, ...log });
+            // Pair email verification: hand the edge-derived key to the database
+            // (owner session only) when it's missing or has changed.
+            let verify = { available: false, paired: false };
+            const key = await verifyKey(env);
+            if (key && mailConfigured(env)) {
+                const trust = await rpc(request, env, jwt, 'site_admin_trust', { p_token: token }).catch(() => null);
+                const fp = await keyFingerprint(key);
+                if (trust && trust.paired_fp !== fp) await rpc(request, env, jwt, 'site_admin_verify_pair', { p_token: token, p_key: key }).catch(() => null);
+                verify = { available: true, paired: !!trust };
+            }
+            return json({ ok: true, configured: mailConfigured(env), via: mailVia(env), from: mailFrom(env), inbox: INBOX, verify, ...log });
+        }
+        if (action === 'nudge') {
+            // "Please verify your email" to up to 50 accounts.
+            const users = Array.isArray(b.users) ? b.users.filter(u => typeof u === 'string' && /^[0-9a-f-]{36}$/.test(u)).slice(0, 50) : [];
+            if (!users.length) return json({ ok: false, error: 'Choose some accounts.' }, 400);
+            if (!mailConfigured(env)) return json({ ok: false, error: 'Email isn’t set up yet.' }, 503);
+            let sent = 0, failed = 0, skipped = 0;
+            for (const u of users) {
+                const p = await rpc(request, env, jwt, 'site_admin_mail_prepare', { p_token: token, p_kind: 'nudge', p_inbox: null, p_user: u }).catch(() => null);
+                if (!p || !p.ok) { skipped++; continue; }
+                const subj = 'Please confirm your WebDesks email';
+                const r = await sendMail(env, { to: p.to, replyTo: INBOX, subject: subj, text: `Hi${p.name && p.name !== p.to ? ' ' + p.name : ''},\n\nWe’re making sure every WebDesks account belongs to a real person. Please confirm your email address — it takes a few seconds:\n\n1. Open https://webdesks.app/?verify=1 and sign in.\n2. Press “Send code”, then enter the 6-digit code we email you.\n\nAccounts that aren’t confirmed may lose access to member features.\n\nThanks,\nWebDesks` });
+                await rpc(request, env, jwt, 'site_admin_mail_done', { p_token: token, p_kind: 'nudge', p_to: p.to, p_subject: subj, p_ok: r.ok, p_error: r.error || null, p_inbox: null }).catch(() => null);
+                if (r.ok) sent++; else failed++;
+            }
+            return json({ ok: true, sent, failed, skipped });
         }
         if (action === 'test' || action === 'reply' || action === 'welcome') {
             const p = await rpc(request, env, jwt, 'site_admin_mail_prepare', { p_token: token, p_kind: action, p_inbox: action === 'test' ? null : id, p_user: action === 'test' ? null : user });

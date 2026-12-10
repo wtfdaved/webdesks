@@ -80,7 +80,7 @@
         try { st = await TR.rpc('trade_status'); }
         catch (e) { return card(`<h1>Not set up yet</h1><p class="lead">The terminal’s database isn’t ready. If you run this site, apply <span class="mono">supabase/migrations/20261209120000_trade_terminal.sql</span>.</p><p class="err">${esc(e.message)}</p>`, 2); }
 
-        if (st.blocked) return card(`<h1>Not available</h1><p class="lead">Trade isn’t available on your WebDesks account.</p><p class="note"><a href="/">Back to WebDesks</a></p>`, 1);
+        if (st.blocked) return card(`<h1>Not available</h1><p class="lead">Trade isn’t available on your WebDesks account.</p><p class="small dim">If you were asked to confirm your email address, <a href="/?verify=1">confirm it here</a> — access comes back as soon as you do.</p><p class="note"><a href="/">Back to WebDesks</a></p>`, 1);
         if (!st.member) return st.can_claim ? claim() : noAccess(st);
         if (st.status !== 'active') return card(`<h1>Access paused</h1><p class="lead">The owner has paused your access to the terminal.</p>`, 2);
         if (!st.code_set) return setCode(st);

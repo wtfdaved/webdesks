@@ -6928,6 +6928,9 @@
             }
         };
 
+        // Shared with other scripts (e.g. /secure/access.js hides tools that are turned off).
+        window.app = app;
+
         // Initialize on load
         window.addEventListener('load', () => app.init());
     </script>

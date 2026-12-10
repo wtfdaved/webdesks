@@ -199,6 +199,29 @@ the site, never indexed, never cached, same Glass look.
   sizer, trade journal (CSV export), price alerts and an alert when a contract
   shows edge. Keys: `1–4` timeframe, `L` lock, `S` settings, `J` journal, `A` alert.
 
+**Site update — real users, account deletion, access to every tool**
+- **Email verification:** members confirm their address with a 6-digit code
+  (`/api/account/verify`). The database accepts a “verified” mark only when it
+  is signed with a key shared by the edge and the database (paired
+  automatically when the owner opens Admin; derived from `RESEND_API_KEY`, or
+  set `VERIFY_SECRET`). 5 guesses per code, 1 code a minute, 5 a day.
+  Policy in Admin → Safety: Off · Ask (banner) · Required (after N days,
+  counted from sign-up or from the day it was switched on).
+- **Real-user score** for every account: verified, two-step, saved data,
+  came back after sign-up, minus throwaway domain / random-looking address /
+  never returned. “Look suspicious” filter.
+- **Delete accounts** (one or up to 50): type the email (or `DELETE n`) and
+  re-enter the Trade access code (valid 5 minutes; 5 wrong tries lock the
+  session). The owner can never be deleted; a record is kept.
+- **Access to every app and tool:** per person (allow / block / invite) and a
+  site-wide mode per feature (everyone · invite-only · off). Apps are enforced
+  by the database; browser-only tools are hidden and refused for that account.
+- **Extras:** bulk actions (ask to verify, turn off/on, delete), account
+  details with activity, CSV export, blocked email domains, and a sign-up hook
+  that refuses throwaway/blocked domains — enable it in Supabase →
+  Authentication → Hooks → *Before user created* → `public.hook_before_user_created`.
+- **Database:** apply `supabase/migrations/20261213120000_site_trust.sql`.
+
 **Site update — email you can work with**
 - **Confirmations:** people who use the contact form or request Trade access
   get a short fixed-text confirmation (once per address per day, at most 200 a
