@@ -199,6 +199,26 @@ the site, never indexed, never cached, same Glass look.
   sizer, trade journal (CSV export), price alerts and an alert when a contract
   shows edge. Keys: `1–4` timeframe, `L` lock, `S` settings, `J` journal, `A` alert.
 
+**v0.51 additions**
+- **Fits the window** — the chart sizes itself to your screen, and the pick
+  and forecast beside it are tighter (top two reasons shown, the rest one click
+  away; secondary forecast chips under “More detail”), so the Trade tab's top
+  row sits above the dock at common sizes (1366×768 to 2560×1440).
+- **Learn as you go** — an ⓘ next to every panel title explains what it does
+  and how to read it; labels with a dotted underline (stat tiles, table
+  headers, header stats) define themselves on hover (tap on phones). Switch it
+  off in Settings.
+- Five improvements:
+  1. **Guided tour** — six steps on first open (replay from Ctrl/⌘ K).
+  2. **Glossary** (`G` or the book icon) — every term and panel, searchable.
+  3. **Battery saver** — only the open tab's panels are redrawn, and none
+     while the browser tab is hidden; the model, picks and alerts keep running.
+  4. **Swipe between tabs** on phones.
+  5. **Compact layout** — on by itself for short screens, or choose it in
+     Settings.
+- Fix: the device-clock check now uses the server's `Date` header (cached
+  responses could falsely report a stale clock and pause picks).
+
 **v0.50 additions**
 - **Late flips** — how often price crosses the strike in a window's last
   minutes: live counts (last 3 and 5 min), the replayed history (average flips,

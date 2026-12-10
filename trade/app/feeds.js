@@ -176,7 +176,9 @@
         const j = await r.json();
         if (!j.ok) throw new Error(j.error || 'markets unavailable');
         // Server time vs this device's clock (the window timer depends on the device clock).
-        if (j.at > 0) F.serverAt = { at: j.at, local: Date.now() };
+        // (The response body can be cached, so use the live Date header, not j.at.)
+        const sd = Date.parse(r.headers.get('date') || '');
+        if (sd > 0) F.serverAt = { at: sd, local: Date.now() };
         return j.markets;
     };
 
