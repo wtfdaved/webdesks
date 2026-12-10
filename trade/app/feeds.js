@@ -177,4 +177,13 @@
         if (!j.ok) throw new Error(j.error || 'markets unavailable');
         return j.markets;
     };
+
+    // ── Kalshi data for one Bitcoin contract (members-only edge endpoint) ──
+    F.kalshi = async (kind, ticker, extra = '') => {
+        const r = await fetch(`/api/trade/kalshi?kind=${kind}&ticker=${encodeURIComponent(ticker)}${extra}`, { credentials: 'same-origin', cache: 'no-store' });
+        if (r.status === 401) { const e = new Error('locked'); e.locked = true; throw e; }
+        const j = await r.json();
+        if (!j.ok) throw new Error(j.error || 'kalshi unavailable');
+        return j;
+    };
 })();

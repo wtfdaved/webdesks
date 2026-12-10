@@ -17,6 +17,7 @@
 </head>
 <body>
     <div class="room" aria-hidden="true"></div>
+    <div class="aurora" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
     <div id="boot" class="boot"><span class="spinner"></span></div>
 
     <div id="app" class="t-app" hidden>
@@ -48,13 +49,6 @@
                 <button class="icon-btn" id="btn-lock" title="Lock now (L)"></button>
             </div>
         </header>
-            <nav class="t-tabs" id="tabs" aria-label="Sections">
-                <button data-go="trade" data-ic="activity" title="Trade (Shift+1)"><span class="ti"></span><span class="tl">Trade</span><i class="dot"></i></button>
-                <button data-go="market" data-ic="layers" title="Market (Shift+2)"><span class="ti"></span><span class="tl">Market</span><i class="dot"></i></button>
-                <button data-go="analysis" data-ic="gauge" title="Analysis (Shift+3)"><span class="ti"></span><span class="tl">Analysis</span><i class="dot"></i></button>
-                <button data-go="journal" data-ic="notebook-pen" title="Journal (Shift+4)"><span class="ti"></span><span class="tl">Journal</span><i class="dot"></i></button>
-                <button data-go="plan" data-ic="target" title="Plan (Shift+5)"><span class="ti"></span><span class="tl">Plan</span><i class="dot"></i></button>
-            </nav>
         </div>
 
         <main class="t-pages" id="pages">
@@ -113,6 +107,18 @@
                     <div class="scroll" id="markets"></div>
                     <p class="note">Robinhood’s “Bitcoin up or down” 15-minute event contracts (exchange-listed, series KXBTC15M). Edge = model probability − ask; EV is after the exchange fee and your per-contract fee.</p>
                 </section>
+                <section class="pn glass" data-p="kbook" data-title="Kalshi order book">
+                    <div class="pn-h"><h2>Kalshi order book</h2><span class="sp"></span><span class="pill" id="kb-state">—</span></div>
+                    <div id="kbook"></div>
+                </section>
+                <section class="pn glass" data-p="kflow" data-title="Kalshi flow">
+                    <div class="pn-h"><h2>Kalshi flow</h2><span class="sp"></span><span class="pill" id="kf-lean">—</span></div>
+                    <div id="kflow"></div>
+                </section>
+                <section class="pn glass" data-p="hourly" data-title="Hourly strikes">
+                    <div class="pn-h"><h2>Hourly strikes</h2><span class="sp"></span><span class="small dim" id="hr-close"></span></div>
+                    <div id="hourly"></div>
+                </section>
                 <section class="pn glass" data-p="book" data-title="Order book">
                     <div class="pn-h"><h2>Order book</h2><div class="seg" id="bgroup" title="Group price levels"><button data-g="0.01">0.01</button><button data-g="1">$1</button><button data-g="5">$5</button><button data-g="10">$10</button></div><span class="sp"></span><span class="small dim num" id="book-spr"></span><span class="small dim" id="book-src"></span></div>
                     <div class="book num" id="book"></div>
@@ -141,6 +147,10 @@
                     <div class="pn-h"><h2>Probability map</h2><span class="sp"></span><span class="small dim num" id="heat-tip">P(UP) by time left × distance from strike</span></div>
                     <div class="heat-wrap"><canvas class="cv" id="cv-heat" aria-label="Probability of UP by minutes left and distance from the strike"></canvas></div>
                     <p class="note">White line: this window so far. Dot: now. Green = UP favoured, red = DOWN; the deeper the colour, the surer the model.</p>
+                </section>
+                <section class="pn glass" data-p="kscore" data-title="Model vs market">
+                    <div class="pn-h"><h2>Model vs market</h2><span class="sp"></span><span class="pill" id="ks-n">—</span></div>
+                    <div id="kscore"></div>
                 </section>
                 <section class="pn glass" data-p="whatif" data-title="What-if explorer">
                     <div class="pn-h"><h2>What-if explorer</h2><span class="sp"></span><button class="btn sm" id="wi-now">Now</button></div>
@@ -219,6 +229,14 @@
                 </section>
             </div>
         </main>
+        <nav class="t-tabs dock" id="tabs" aria-label="Sections">
+        <span class="lens" aria-hidden="true"></span>
+            <button data-go="trade" data-ic="activity" title="Trade (Shift+1)"><span class="ti"></span><span class="tl">Trade</span><i class="dot"></i></button>
+            <button data-go="market" data-ic="layers" title="Market (Shift+2)"><span class="ti"></span><span class="tl">Market</span><i class="dot"></i></button>
+            <button data-go="analysis" data-ic="gauge" title="Analysis (Shift+3)"><span class="ti"></span><span class="tl">Analysis</span><i class="dot"></i></button>
+            <button data-go="journal" data-ic="notebook-pen" title="Journal (Shift+4)"><span class="ti"></span><span class="tl">Journal</span><i class="dot"></i></button>
+            <button data-go="plan" data-ic="target" title="Plan (Shift+5)"><span class="ti"></span><span class="tl">Plan</span><i class="dot"></i></button>
+        </nav>
         <p class="disclaimer">For information only — not financial advice. Probabilities come from a statistical model of recent price behaviour and can be wrong; event contracts and crypto can lose all of the money you put in. Prices are the Coinbase / Kraken BTC-USD order books, which Robinhood’s quotes track closely but not exactly.</p>
     </div>
 

@@ -613,6 +613,56 @@
         return { today: { pnl, trades: today.length }, goal, limit, reached: goal > 0 && pnl >= goal, groups, score, tagged: tagged.length, breaks };
     };
 
+    // ── Kalshi order book ──────────────────────────────────────
+    // Kalshi lists only bids: YES bids and NO bids. Buying YES at the ask = matching
+    // a NO bid at (1 − price), so YES asks are the NO bids flipped (and vice versa).
+    // book: {yes:[[p,q]...], no:[[p,q]...]} (bids, best first) → asks for a side.
+    TA.kalshiAsks = (book, side) => ((book && book[side === 'yes' ? 'no' : 'yes']) || []).map(([p, q]) => [+(1 - p).toFixed(4), q]).sort((a, b) => a[0] - b[0]);
+    // Walk the asks to fill qty contracts → { filled, avg, worst, cost, short }.
+    TA.bookFill = (asks, qty) => {
+        let left = qty, cost = 0, worst = NaN;
+        for (const [p, q] of asks || []) { if (left <= 0) break; const take = Math.min(left, q); cost += take * p; left -= take; worst = p; }
+        const filled = qty - Math.max(0, left);
+        return { filled, avg: filled ? cost / filled : NaN, worst, cost, short: Math.max(0, left) };
+    };
+
+    // ── Kalshi trade flow ──────────────────────────────────────
+    // trades: [{t, yes, count, side}] (side = taker). → contracts and $ bought on
+    // each side within `sec` seconds, the lean (−1 … +1, + = buying UP), big prints.
+    TA.kflow = (trades, nowMs, sec = 300, big = 500) => {
+        const a = (trades || []).filter(t => t.t >= nowMs - sec * 1000);
+        let up = 0, dn = 0, upUsd = 0, dnUsd = 0;
+        a.forEach(t => { if (t.side === 'yes') { up += t.count; upUsd += t.count * t.yes; } else { dn += t.count; dnUsd += t.count * (1 - t.yes); } });
+        const tot = up + dn;
+        return { n: a.length, up, dn, upUsd, dnUsd, lean: tot ? (up - dn) / tot : 0, big: a.filter(t => t.count * (t.side === 'yes' ? t.yes : 1 - t.yes) >= big) };
+    };
+
+    // ── Model vs market scoreboard ─────────────────────────────
+    // rows: [{model, market, up}] — the model's and the market's P(UP) at the same
+    // minute of settled windows. → accuracy of each, the best blend weight for the
+    // model, and what "trade when they disagree by ≥ gap" would have made per contract.
+    TA.scoreboard = (rows, brokerFee = 0.01) => {
+        const r = (rows || []).filter(x => isFinite(x.model) && isFinite(x.market) && x.market > 0 && x.market < 1);
+        const n = r.length;
+        if (!n) return { n: 0 };
+        const brier = f => TA.mean(r.map(x => (f(x) - (x.up ? 1 : 0)) ** 2));
+        const hit = f => r.filter(x => (f(x) >= 0.5) === x.up).length / n;
+        let w = 0.5, best = Infinity;
+        for (let k = 0; k <= 20; k++) { const ww = k / 20, b = brier(x => ww * x.model + (1 - ww) * x.market); if (b < best - 1e-12) { best = b; w = ww; } }
+        const strat = [0.05, 0.1, 0.15].map(gap => {
+            const t = r.filter(x => Math.abs(x.model - x.market) >= gap);
+            const pnl = t.map(x => {
+                const yes = x.model > x.market, price = TA.clamp(yes ? x.market + 0.01 : 1 - x.market + 0.01, 0.01, 0.99);
+                const cost = price + TA.exchangeFee(price, 100) / 100 + brokerFee;
+                return (yes === x.up ? 1 : 0) - cost;
+            });
+            return { gap, n: t.length, pnl: TA.sum(pnl), avg: t.length ? TA.mean(pnl) : NaN, win: t.length ? pnl.filter(v => v > 0).length / t.length : NaN };
+        });
+        return { n, brierModel: brier(x => x.model), brierMarket: brier(x => x.market), hitModel: hit(x => x.model), hitMarket: hit(x => x.market), w, brierBlend: best, strat };
+    };
+    // Blend of model and market (weight from the scoreboard; 0.5 until there is history).
+    TA.consensus = (model, market, w = 0.5) => (isFinite(market) && market > 0 && market < 1 ? TA.clamp(w * model + (1 - w) * market, 0.001, 0.999) : model);
+
     if (typeof module === 'object' && module.exports) module.exports = TA;
     else root.TA = TA;
 })(typeof window !== 'undefined' ? window : globalThis);

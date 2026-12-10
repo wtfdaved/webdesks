@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <title>WebDesks Trade — Admin</title>
+    <title>WebDesks — Admin</title>
     <meta name="robots" content="noindex, nofollow, noarchive">
     <meta name="referrer" content="no-referrer">
     <meta name="theme-color" content="#1d1916">
@@ -17,16 +17,44 @@
 </head>
 <body>
     <div class="room" aria-hidden="true"></div>
+    <div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div>
     <div id="boot" class="boot"><span class="spinner"></span></div>
-    <div id="app" class="t-app" hidden>
+    <div id="app" class="t-app a-app" hidden>
+        <div class="t-head">
         <header class="t-top">
-            <a class="brand sm" href="/trade/app/"><span class="logo trade-logo">₿</span><span class="brand-txt">Trade admin<small>Who can open the terminal</small></span></a>
-            <div class="t-right">
+            <a class="brand sm" href="/trade/app/"><span class="logo trade-logo">₿</span><span class="brand-txt">WebDesks admin<small>Accounts · access · Trade</small></span></a>
+            <span class="sp" style="flex:1"></span>
+            <div class="t-right row" style="gap:6px">
                 <a class="btn sm" href="/trade/app/" id="to-term"></a>
                 <button class="icon-btn" id="btn-lock" title="Lock now"></button>
             </div>
         </header>
+        </div>
         <div class="a-wrap">
+            <div class="a-stats num" id="stats"></div>
+            <div class="seg a-tabs" id="a-tabs" role="tablist">
+                <button data-tab="users" class="on">Users</button><button data-tab="waitlist">Waitlist <span class="badge" id="wl-n"></span></button><button data-tab="members">Trade members</button><button data-tab="audit">Security log</button>
+            </div>
+
+            <section class="pn glass" data-tabp="users">
+                <div class="pn-h"><h2 id="users-h"></h2><span class="sp"></span><button class="btn sm" id="u-refresh"></button></div>
+                <p class="small dim" style="margin:0 0 10px">Every WebDesks account. Turn features off for someone, ban an account from the whole site, or give Trade access. Restrictions are enforced by the database, not just hidden.</p>
+                <form id="u-find" class="row" style="gap:8px;flex-wrap:wrap" autocomplete="off">
+                    <input class="inp" id="u-q" placeholder="Search name, @username or email" maxlength="120" spellcheck="false" autocapitalize="off" style="flex:1;min-width:200px">
+                    <select class="inp" id="u-filter" style="width:auto"><option value="all">Everyone</option><option value="trade">Trade members</option><option value="waitlist">On the waitlist</option><option value="restricted">Restricted</option><option value="banned">Banned</option><option value="no2fa">No two-step</option></select>
+                    <button class="btn primary">Search</button>
+                </form>
+                <div id="users" style="margin-top:12px"><span class="spinner"></span></div>
+                <div class="row" style="justify-content:center;gap:8px;margin-top:10px" id="u-pager"></div>
+            </section>
+
+            <section class="pn glass" data-tabp="waitlist" hidden>
+                <div class="pn-h"><h2 id="wl-h"></h2></div>
+                <p class="small dim" style="margin:0 0 10px">People asking for Trade access from the lock screen. Approving adds them as a member; they still need two-step verification and their own access code.</p>
+                <div id="waitlist"><span class="spinner"></span></div>
+            </section>
+
+            <div data-tabp="members" hidden style="display:grid;gap:12px">
             <section class="pn glass">
                 <div class="pn-h"><h2 id="add-h"></h2></div>
                 <p class="small dim" style="margin:0 0 10px">Members are WebDesks accounts. Search by their exact WebDesks username or the exact email they signed up with. They’ll need two-step verification on their account and will create their own access code the first time they open <span class="mono">webdesks.app/trade</span>.</p>
@@ -40,9 +68,11 @@
                 <div class="pn-h"><h2 id="mem-h"></h2><span class="sp"></span><button class="btn sm" id="refresh"></button></div>
                 <div id="members"><span class="spinner"></span></div>
             </section>
-            <section class="pn glass">
+            </div>
+
+            <section class="pn glass" data-tabp="audit" hidden>
                 <div class="pn-h"><h2 id="aud-h"></h2><span class="sp"></span><span class="small dim">last 200 events · kept 180 days</span></div>
-                <div class="scroll" id="audit" style="max-height:420px"></div>
+                <div id="audit"></div>
             </section>
         </div>
     </div>

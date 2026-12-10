@@ -58,7 +58,7 @@ export async function onRequest({ request, env }) {
         const u = new URL(API);
         u.searchParams.set('series_ticker', series);
         u.searchParams.set('status', status);
-        u.searchParams.set('limit', status === 'open' ? '60' : '40');
+        u.searchParams.set('limit', status === 'open' ? (series === SERIES.btch ? '200' : '60') : '40');
         const res = await fetch(u, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(6000) });
         if (!res.ok) return json({ ok: false, error: 'markets ' + res.status }, 502);
         const data = await res.json();

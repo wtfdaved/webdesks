@@ -14,7 +14,7 @@
     const mmss = min => { const s = Math.max(0, Math.round(min * 60)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
     const etTime = ms => new Date(ms).toLocaleTimeString('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit' });
 
-    const DEFAULTS = { bankroll: 1000, riskPct: 2, brokerFee: 0.01, minEdge: 0.04, kellyFrac: 0.25, autoLock: 15, sound: true, notify: false, blend: 0.25, endAlert: true, edgeAlert: true, dailyLossPct: 5, maxTrades: 12, coolLosses: 3, coolMin: 30, dailyGoal: 0, autoCal: true, seasonal: true, bookGroup: 1, ov: { ema9: true, ema21: true, vwap: false, bb: false, levels: true } };
+    const DEFAULTS = { bankroll: 1000, riskPct: 2, brokerFee: 0.01, minEdge: 0.04, kellyFrac: 0.25, autoLock: 15, sound: true, notify: false, blend: 0.25, endAlert: true, edgeAlert: true, dailyLossPct: 5, maxTrades: 12, coolLosses: 3, coolMin: 30, dailyGoal: 0, autoCal: true, seasonal: true, consensus: false, bookGroup: 1, ov: { ema9: true, ema21: true, vwap: false, bb: false, levels: true } };
     const S = {
         role: 'member', data: { settings: { ...DEFAULTS, ov: { ...DEFAULTS.ov } }, journal: [], alerts: [], scorecard: [], paper: [] },
         gran: 900, series: {}, settledMk: [], settles: new Map(), avg: null, volProf: null, cal: null,
@@ -131,7 +131,7 @@
             const wall = l.kind && l.kind.startsWith('wall');
             lines.push({ kind: wall ? 'wall' : 'level', price: l.price, weight: l.weight, label: l.name, color: l.kind === 'wall-bid' ? '#34d27b' : l.kind === 'wall-ask' ? '#ff5b5b' : '#5fd1c9' });
         });
-        S.data.alerts.filter(a => a.on).forEach(a => lines.push({ kind: 'alert', price: a.price, color: '#ffbd59', ink: '#1d1916' }));
+        S.data.alerts.filter(a => a.on && a.kind !== 'contract').forEach(a => lines.push({ kind: 'alert', price: a.price, color: '#ffbd59', ink: '#1d1916' }));
         if (FEED.last) {
             // Tag colour follows the current candle (up/down on its open), not each tick.
             const lc = d[d.length - 1], up = lc ? FEED.last.price >= lc.o : true;
@@ -212,7 +212,7 @@
         return { buy, sell };
     }
     function renderTape() {
-        const rows = S.trades.slice(0, 60);
+        const rows = S.trades.slice(0, 14);
         $('#tape').innerHTML = rows.length ? rows.map(t => `<div class="${t.size * t.price > 50000 ? 'big' : ''}"><span class="dim">${new Date(t.time).toLocaleTimeString([], { hour12: false })}</span><span class="${t.side === 'buy' ? 'up' : 'down'}">${fmt(t.price, 2)}</span><span style="text-align:right">${fmt(t.size, 5)}${t.size * t.price > 50000 ? ' 🐋' : ''}</span></div>`).join('') : '<p class="empty">Waiting for trades…</p>';
         const f = flow();
         const tot = f.buy + f.sell;
@@ -254,7 +254,11 @@
         const pModel = inAvg ? TA.settleProb(avg, w.left * 60, price, op.price, sigma, drift) : TA.calibrate(TA.probAbove(price, op.price, w.left, sigma, drift), cal);
         const emp = TA.empiricalAbove(closes, price, op.price, w.left);
         const blend = isFinite(emp.p) && w.left >= 1 ? set().blend : 0;
-        const pUp = TA.clamp(blend ? (1 - blend) * pModel + blend * emp.p : pModel, 0.001, 0.999);
+        const pRaw = TA.clamp(blend ? (1 - blend) * pModel + blend * emp.p : pModel, 0.001, 0.999);
+        // Consensus: lean the odds toward the market by the weight the scoreboard found best.
+        const mk0 = curMarket(w), mid0 = midOf(mk0);
+        const pCons = TA.consensus(pRaw, mid0, S.consW);
+        const pUp = set().consensus && !inAvg ? pCons : pRaw;
         const probAt = (K, minutes = w.left) => {
             const pm = TA.calibrate(TA.probAbove(price, K, minutes, sigma, drift), cal);
             if (!blend) return pm;
@@ -262,24 +266,23 @@
             return isFinite(e.p) ? (1 - blend) * pm + blend * e.p : pm;
         };
         const atr = TA.atr(FEED.c1.slice(-60), 14);
-        const model = { now, w, price, sigma, ewma, cal, avg, inAvg, sigs, score, drift, pModel, emp, pUp, probAt, atr1m: atr[atr.length - 1], regime: TA.regime(ewma, S.volProf, now) };
+        const model = { now, w, price, sigma, ewma, cal, avg, inAvg, sigs, score, drift, pModel, emp, pUp, pRaw, pCons, pMkt: mid0, probAt, atr1m: atr[atr.length - 1], regime: TA.regime(ewma, S.volProf, now) };
         // P(up) track for the sparkline + scorecard snapshots.
         if (!S.ptrack.length || S.ptrack[0].start !== w.start) S.ptrack = [{ start: w.start }];
-        const mk = curMarket(w), mid = mk && mk.yes_bid > 0 && mk.yes_ask > 0 ? (mk.yes_bid + mk.yes_ask) / 2 : NaN;
-        S.ptrack.push({ x: w.elapsed / 15, y: pUp, m: mid, d: price - op.price });
+        S.ptrack.push({ x: w.elapsed / 15, y: pUp, m: mid0, d: price - op.price });
         if (S.ptrack.length > 1000) S.ptrack.splice(1, 1);
-        snap(w, pUp, op.price);
+        snap(w, pRaw, op.price, mid0);
         return model;
     }
 
     // ── Scorecard: how well does the model call windows? ───────
-    function snap(w, p, open) {
+    function snap(w, p, open, mid) {
         const sc = S.data.scorecard;
         let r = sc.find(x => x.start === w.start);
         if (!r) { r = { start: w.start, open }; sc.push(r); if (sc.length > 300) sc.splice(0, sc.length - 300); }
         r.open = open;
-        if (w.elapsed >= 5 && r.p5 == null) { r.p5 = +p.toFixed(4); save(); }
-        if (w.elapsed >= 10 && r.p10 == null) { r.p10 = +p.toFixed(4); save(); }
+        if (w.elapsed >= 5 && r.p5 == null) { r.p5 = +p.toFixed(4); if (isFinite(mid)) r.m5 = +mid.toFixed(4); save(); }
+        if (w.elapsed >= 10 && r.p10 == null) { r.p10 = +p.toFixed(4); if (isFinite(mid)) r.m10 = +mid.toFixed(4); save(); }
     }
     function onWindowEnd(win, price) {
         if (S.avg && S.avg.end === win.end && S.avg.samples.length >= 20) S.settles.set(win.end, TA.mean(S.avg.samples));
@@ -291,6 +294,7 @@
         setTimeout(settleAll, 3000);
     }
     const curMarket = w => S.markets.find(m => /15M/i.test(m.ticker) && Math.abs(Date.parse(m.close_time) - w.end) < 90000);
+    const midOf = mk => (mk && mk.yes_bid > 0 && mk.yes_ask > 0 ? (mk.yes_bid + mk.yes_ask) / 2 : NaN);
     // Per-second samples of the price through each window's settlement minute
     // (gaps filled with the last price), so the average is time-weighted.
     function sampleAvg(price, nowMs) {
@@ -349,7 +353,9 @@
     async function loadSettled() {
         const now = Date.now();
         const waiting = [...S.data.journal, ...S.data.paper].some(t => (t.kind || 'contract') === 'contract' && tEnd(t) && now > tEnd(t) && now < tEnd(t) + 12 * 3600000 && t.src !== 'official' && t.result !== 'void' && !(t.result && t.src === 'manual'));
-        if (!waiting || document.hidden) return;
+        // Also every 5 minutes for the model-vs-market scoreboard.
+        if (document.hidden || (!waiting && now - (S.settledAt || 0) < 300000)) return;
+        S.settledAt = now;
         try { S.settledMk = await FEED.markets('settled'); settleAll(); } catch (e) { if (e.locked) TR.lock('expired'); }
     }
     // Spot trades with a stop or target close themselves when price gets there.
@@ -367,7 +373,7 @@
     }
 
     // ── Contracts ──────────────────────────────────────────────
-    const probYes = (m, model) => {
+    const probYesRaw = (m, model) => {
         const close = Date.parse(m.close_time);
         if (!isFinite(close)) return NaN;
         const mins = (close - model.now) / 60000;
@@ -379,6 +385,11 @@
         if (st === 'between' && K1 > 0 && K2 > 0) return model.probAt(K1, mins) - model.probAt(K2, mins);
         if (st.startsWith('less')) return 1 - model.probAt(K2 > 0 ? K2 : K1, mins);
         return model.probAt(K1 > 0 ? K1 : K2, mins);
+    };
+    const probYes = (m, model) => {
+        const p = probYesRaw(m, model);
+        if (!set().consensus || !isFinite(p)) return p;
+        return TA.consensus(p, midOf(m), S.consW);
     };
     const mkLabel = m => {
         if (/15M/i.test(m.ticker)) return 'Up/Down · closes ' + etTime(Date.parse(m.close_time));
@@ -540,7 +551,7 @@
         const step = [10, 25, 50, 100, 250, 500, 1000].find(s => s >= sd / 2.5) || 1000;
         const c = Math.round(px / step) * step;
         const strikes = new Set([S.win.open]);
-        for (let i = -7; i <= 7; i++) strikes.add(c + i * step);
+        for (let i = -5; i <= 5; i++) strikes.add(c + i * step);
         const rows = [...strikes].sort((a, b) => b - a).map(K => ({ K, p: model.probAt(K) }));
         $('#ladder').innerHTML = `<table class="tbl num"><thead><tr><th>Close ≥</th><th>Distance</th><th>P(above)</th><th>P(below)</th></tr></thead><tbody>${rows.map(r => `<tr class="${r.K === S.win.open ? 'hl' : ''}"><td>${fmt(r.K, r.K === S.win.open ? 2 : 0)}${r.K === S.win.open ? ' <span class="small dim">open</span>' : ''}</td><td class="${r.K >= px ? 'down' : 'up'}">${signed(r.K - px, v => fmt(v, 0))}</td><td><span class="pbar" style="width:${Math.round(r.p * 50)}px"></span>${pct(r.p, 1)}</td><td>${pct(1 - r.p, 1)}</td></tr>`).join('')}</tbody></table>`;
     }
@@ -610,12 +621,14 @@
         const net = done.reduce((s, j) => s + pnlOf(j), 0);
         const wins = done.filter(j => pnlOf(j) > 0).length;
         $('#jstats').innerHTML = `<div class="win-grid num" style="margin-bottom:8px"><div class="kv"><small>Trades${pend ? ` · ${pend} open` : ''}</small><b>${js.length}</b></div><div class="kv"><small>Win rate</small><b>${done.length ? pct(wins / done.length, 0) : '—'}</b></div><div class="kv"><small>Net P&amp;L</small><b class="${net >= 0 ? 'up' : 'down'}">${done.length ? usd(net) : '—'}</b></div></div>`;
-        $('#journal').innerHTML = js.length ? js.slice(0, 50).map(j => {
+        const cap = S.jAll ? 60 : 8;
+        $('#journal').innerHTML = js.length ? js.slice(0, cap).map(j => {
             const p = pnlOf(j);
             return `<div class="sig" data-j="${esc(j.id)}"><div><b>${esc(j.label || (j.side + ' ' + j.kind))}</b> <span class="num dim">${j.kind === 'contract' ? `${j.qty} × ${usd(j.cost)}` : `${fmt(j.qty, 5)} ₿ @ ${fmt(j.entry, 0)}`}</span><small>${esc(new Date(j.t).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }))}${j.q ? ` · model ${pct(j.q, 0)}` : ''}${j.strike ? ` · strike ${fmt(j.strike, 0)}` : ''}${j.close ? ` → ${fmt(j.close, 0)}` : ''}${j.exitWhy ? ` · hit ${j.exitWhy}` : ''}${j.note ? ' · ' + esc(j.note) : ''}</small></div>
                 <div style="text-align:right">${p != null ? `<b class="num ${p >= 0 ? 'up' : 'down'}">${usd(p)}</b>${srcTag(j)}` : j.kind === 'contract' ? `${tEnd(j) ? `<span class="pill" title="Settles automatically at the window close">auto ${esc(etTime(tEnd(j)))}</span>` : ''}<button class="icon-btn xs" data-won title="Mark won">${I('check', 'sm')}</button><button class="icon-btn xs" data-lost title="Mark lost">${I('x', 'sm')}</button>` : `${j.stop > 0 || j.target > 0 ? `<span class="pill" title="Closes itself at the stop or target">auto ${j.stop > 0 ? 'S ' + fmt(j.stop, 0) : ''}${j.target > 0 ? ' T ' + fmt(j.target, 0) : ''}</span>` : ''}<button class="btn sm" data-exit>Exit</button>`}<button class="icon-btn xs" data-del title="Delete">${I('trash-2', 'sm')}</button></div></div>`;
-        }).join('') : '<p class="empty">No trades yet. “Log it” saves the current recommendation.</p>';
+        }).join('') + (js.length > 8 ? `<button class="btn sm ghost j-more" data-jall>${S.jAll ? 'Show fewer' : `Show all ${Math.min(js.length, 60)}`}</button>` : '') : '<p class="empty">No trades yet. “Log it” saves the current recommendation.</p>';
     }
+    document.addEventListener('click', e => { if (e.target.closest('[data-jall]')) { S.jAll = !S.jAll; resetRatchet(); renderJournal(); } });
     document.addEventListener('click', async e => {
         const row = e.target.closest('[data-j]'); if (!row) return;
         const j = S.data.journal.find(x => x.id === row.dataset.j); if (!j) return;
@@ -674,7 +687,7 @@
     // ── Alerts ─────────────────────────────────────────────────
     function renderAlerts() {
         const st = set();
-        $('#alerts').innerHTML = (S.data.alerts.length ? S.data.alerts.map(a => `<div class="sig" data-a="${esc(a.id)}"><div><b class="num">${a.dir === 'above' ? '≥' : '≤'} ${fmt(a.price, 2)}</b><small>${a.on ? 'Armed' : 'Triggered ' + esc(new Date(a.hit).toLocaleTimeString())}</small></div><div style="text-align:right">${a.on ? '' : `<button class="btn sm" data-rearm>Re-arm</button>`}<button class="icon-btn xs" data-adel>${I('trash-2', 'sm')}</button></div></div>`).join('') : '<p class="empty">No price alerts.</p>') +
+        $('#alerts').innerHTML = (S.data.alerts.length ? S.data.alerts.map(a => a.kind === 'contract' ? `<div class="sig" data-a="${esc(a.id)}"><div><b class="num">${a.side === 'yes' ? 'UP' : 'DOWN'} ask ≤ ${cents(a.price)}</b><small>${a.on ? (Date.now() < a.end ? 'Armed · until ' + esc(etTime(a.end)) : 'Expired') : 'Triggered ' + esc(new Date(a.hit).toLocaleTimeString())}</small></div><div style="text-align:right"><button class="icon-btn xs" data-adel>${I('trash-2', 'sm')}</button></div></div>` : `<div class="sig" data-a="${esc(a.id)}"><div><b class="num">${a.dir === 'above' ? '≥' : '≤'} ${fmt(a.price, 2)}</b><small>${a.on ? 'Armed' : 'Triggered ' + esc(new Date(a.hit).toLocaleTimeString())}</small></div><div style="text-align:right">${a.on ? '' : `<button class="btn sm" data-rearm>Re-arm</button>`}<button class="icon-btn xs" data-adel>${I('trash-2', 'sm')}</button></div></div>`).join('') : '<p class="empty">No price alerts.</p>') +
             `<label class="check"><input type="checkbox" id="al-end" ${st.endAlert ? 'checked' : ''}> Beep 1 minute before each window closes</label>
              <label class="check"><input type="checkbox" id="al-edge" ${st.edgeAlert ? 'checked' : ''}> Alert when a contract shows ${cents(Math.max(st.minEdge, 0.06))}+ edge</label>` + smartUi();
         $('#al-end').onchange = e => { st.endAlert = e.target.checked; save(); };
@@ -700,7 +713,7 @@
     function checkAlerts(price) {
         let hit = false;
         S.data.alerts.forEach(a => {
-            if (!a.on) return;
+            if (!a.on || a.kind === 'contract') return;
             if ((a.dir === 'above' && price >= a.price) || (a.dir === 'below' && price <= a.price)) { a.on = false; a.hit = Date.now(); hit = true; notify(`BTC ${a.dir === 'above' ? 'above' : 'below'} ${fmt(a.price, 0)}`, 'Now ' + fmt(price, 2)); }
         });
         if (hit) { save(); renderAlerts(); chartDirty = true; }
@@ -721,6 +734,7 @@
             </div>
             <label class="check"><input type="checkbox" id="s-cal" ${st.autoCal ? 'checked' : ''}> Self-calibrate the model from its backtest (only applied when it tests better)</label>
             <label class="check"><input type="checkbox" id="s-seas" ${st.seasonal ? 'checked' : ''}> Blend in time-of-day volatility</label>
+            <label class="check"><input type="checkbox" id="s-cons" ${st.consensus ? 'checked' : ''}> Consensus odds: lean the model toward the Kalshi market by the weight the scoreboard found best</label>
             <label class="check"><input type="checkbox" id="s-sound" ${st.sound ? 'checked' : ''}> Sounds</label>
             <label class="check"><input type="checkbox" id="s-notify" ${st.notify ? 'checked' : ''}> Desktop notifications when this tab is in the background</label>
             <hr style="border:0;border-top:1px solid var(--line);margin:16px 0">
@@ -737,7 +751,7 @@
                         minEdge: n('#s-edge', 0, 0.5, st.minEdge), brokerFee: n('#s-fee', 0, 0.5, st.brokerFee), blend: n('#s-blend', 0, 0.6, st.blend),
                         autoLock: Math.round(n('#s-lock', 1, 30, st.autoLock)), sound: $('#s-sound', b).checked, notify: $('#s-notify', b).checked,
                         dailyLossPct: n('#s-dloss', 0, 100, st.dailyLossPct), maxTrades: Math.round(n('#s-maxt', 0, 500, st.maxTrades)), coolLosses: Math.round(n('#s-cooln', 0, 20, st.coolLosses)), coolMin: n('#s-coolm', 0, 1440, st.coolMin),
-                        autoCal: $('#s-cal', b).checked, seasonal: $('#s-seas', b).checked
+                        autoCal: $('#s-cal', b).checked, seasonal: $('#s-seas', b).checked, consensus: $('#s-cons', b).checked
                     };
                 }
             }]
@@ -890,6 +904,7 @@
     function renderBacktest() {
         const bt = TA.backtest(FEED.c1, [5, 10], 60, set().seasonal ? S.volProf : null);
         S.cal = TA.fitCalibration(bt.samples || []);
+        S.btSamples = new Map((bt.samples || []).map(x => [x.w * 900 + ':' + x.cp, x]));
         const box = $('#backtest');
         if (!bt.n) { box.innerHTML = '<p class="empty">Needs a few hours of 1-minute history…</p>'; return; }
         $('#bt-sum').textContent = `${Math.round(bt.windows)} windows`;
@@ -1009,7 +1024,7 @@
     // Saved with your other settings (per member, synced). v2 = tabbed layout.
     const PAGES = ['trade', 'market', 'analysis', 'journal', 'plan'];
     const PAGE_NAME = { trade: 'Trade', market: 'Market', analysis: 'Analysis', journal: 'Journal', plan: 'Plan' };
-    const DEF_SIZE = { chart: 'l', contracts: 'w', depth: 'w', levels: 'w', heat: 'w', timing: 'w', outlook: 'w', backtest: 'w', journal: 'w', edge: 'w', paper: 'w', ticket: 't', alerts: 'w' };
+    const DEF_SIZE = { chart: 'l', contracts: 'w', depth: 'w', levels: 'n', signals: 't', heat: 'w', timing: 'w', outlook: 'w', backtest: 'w', journal: 'w', edge: 'w', paper: 'w', ticket: 't', alerts: 'w', kscore: 'w', hourly: 'w' };
     const SIZES = ['n', 'w', 't', 'l'], SIZE_NAME = { n: '1×1', w: 'Wide', t: 'Tall', l: 'Large' };
     let DEF_LAYOUT = null;
     const readLayout = () => {
@@ -1051,6 +1066,7 @@
         if (on) $$('[data-p]').forEach(el => { toolsFor(el); $('.pn-tools select', el).value = el.parentElement.dataset.page; });
         applyLayout(L);
         if (!on) saveLayout();
+        resetRatchet();
     }
     // Tabs
     function setPage(pg, quiet) {
@@ -1061,13 +1077,35 @@
         try { localStorage.setItem('wdTradePage', pg); } catch (e) { }
         if (!quiet) $('.t-app').scrollTo({ top: 0, behavior: 'instant' in document.documentElement.style ? 'instant' : 'auto' });
         chartDirty = true;
-        requestAnimationFrame(fades);
+        moveLens(!quiet);
+        resetRatchet();
     }
     const stepPage = d => setPage(PAGES[(PAGES.indexOf(S.page) + d + PAGES.length) % PAGES.length]);
-    // A soft fade at the bottom of a tile that has more to scroll.
-    const fade = b => b.classList.toggle('more', b.scrollHeight - b.scrollTop - b.clientHeight > 6);
-    const fades = () => $$('.page.on .pn-b').forEach(fade);
-    document.addEventListener('scroll', e => { const t = e.target; if (t.classList && t.classList.contains('pn-b')) fade(t); }, true);
+    // Tiles grow to fit their content (nothing scrolls inside a box). So live
+    // updates never make the page jump, a tile keeps the tallest height it has
+    // needed on this tab; it starts fresh on a tab switch, resize or layout change.
+    function ratchet() {
+        if (S.editing) return;
+        $$('.page.on > .pn:not([hidden])').forEach(el => {
+            const h = el.offsetHeight, m = +el.dataset.mh || 0;
+            if (h > m + 1) { el.dataset.mh = h; el.style.minHeight = h + 'px'; }
+        });
+    }
+    function resetRatchet() { $$('.pn[data-mh]').forEach(el => { el.style.minHeight = ''; delete el.dataset.mh; }); requestAnimationFrame(ratchet); }
+    const fades = ratchet;
+    let rzT = 0, rzW = innerWidth;
+    addEventListener('resize', () => { if (Math.abs(innerWidth - rzW) < 2) return; rzW = innerWidth; clearTimeout(rzT); rzT = setTimeout(() => { resetRatchet(); moveLens(); }, 150); });
+    // The dock's glass lens slides (with a little stretch) to the active tab.
+    function moveLens(animate = true) {
+        const nav = $('#tabs'), on = $('#tabs [data-go].on'), lens = $('#tabs .lens');
+        if (!nav || !on || !lens) return;
+        const nr = nav.getBoundingClientRect(), r = on.getBoundingClientRect();
+        if (!r.width) return;
+        const x = r.left - nr.left, prev = parseFloat(nav.style.getPropertyValue('--lx'));
+        nav.classList.toggle('still', !animate);
+        nav.style.setProperty('--lx', x + 'px'); nav.style.setProperty('--lw', r.width + 'px');
+        if (animate && isFinite(prev) && Math.abs(prev - x) > 4) { lens.classList.remove('go'); void lens.offsetWidth; lens.classList.add('go'); }
+    }
     function tabDots() {
         const d = (pg, on, bad) => { const el = $(`#tabs [data-go="${pg}"] .dot`); if (el) { el.classList.toggle('on', !!on); el.classList.toggle('bad', !!bad); } };
         d('market', S.rec && S.rec.kind === 'contract' && S.page !== 'market');
@@ -1085,7 +1123,7 @@
         else if (t === 'size') { el.dataset.size = SIZES[(SIZES.indexOf(el.dataset.size || 'n') + 1) % SIZES.length]; b.textContent = SIZE_NAME[el.dataset.size]; }
         else if (t === 'hide') el.classList.toggle('off');
         el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-        saveLayout(); chartDirty = true;
+        saveLayout(); chartDirty = true; resetRatchet();
     });
     document.addEventListener('change', e => {
         const s = e.target.closest('.pn-tools select'); if (!s || !S.editing) return;
@@ -1166,7 +1204,7 @@
                 <span>50% range <b>${fmt(fc.p50[0], 0)}–${fmt(fc.p50[1], 0)}</b></span>
                 <span>80% range <b>${fmt(fc.p80[0], 0)}–${fmt(fc.p80[1], 0)}</b></span>
                 ${fc.hold.length ? `<span>If price holds: ${fc.hold.map(x => `${x.left}m <b>${pct(sideP(x.p), 0)}</b>`).join(' · ')} ${side}</span>` : ''}
-                ${isFinite(mid) ? `<span>Market <b>${pct(mid, 0)}</b> UP · model ${signed(p - mid, v => pct(v, 0))}</span>` : ''}
+                ${isFinite(mid) ? `<span>Market <b>${pct(mid, 0)}</b> UP · model ${signed(m.pRaw - mid, v => pct(v, 0))}</span><span title="Model and Kalshi price blended by the scoreboard's best weight">Consensus <b>${pct(m.pCons, 0)}</b> UP${set().consensus ? ' · in use' : ''}</span>` : ''}
                 <span>Signals <b>${signed(m.score, v => fmt(v, 2))}</b></span>
                 ${m.regime ? `<span>Volatility <b>${m.regime.label.toLowerCase()}</b></span>` : ''}
                 ${m.cal && m.cal.use ? '<span><b>Self-calibrated</b></span>' : ''}
@@ -1355,12 +1393,14 @@
                 <p class="small dim" id="tk-mk" style="margin:0 0 8px"></p>
                 <div class="tk-out num" id="tk-out"></div>
                 <div id="tk-ck" style="margin-top:10px"></div>
-                <div class="tk-acts"><button class="btn sm" id="tk-best">Use best</button><button class="btn sm primary" id="tk-log">Log trade</button></div>
+                <div class="tk-fill num" id="tk-fill"></div>
+                <div class="tk-acts"><button class="btn sm" id="tk-best">Use best</button><button class="btn sm" id="tk-alert" title="Tell me when this side's ask drops to my price">Alert at price</button><button class="btn sm primary" id="tk-log">Log trade</button></div>
                 <p class="note">Checks a trade before you place it on Robinhood: the model’s odds for this window, your break-even after fees, the payoff, a Kelly-based size and the checklist at your price.</p>`;
             $('#tk-side').onclick = e => { const b = e.target.closest('[data-s]'); if (!b) return; S.tk.side = b.dataset.s; $$('#tk-side button').forEach(x => x.classList.toggle('on', x === b)); renderTicket(S.model); };
             $('#tk-price').oninput = e => { S.tk.price = e.target.value; renderTicket(S.model); };
             $('#tk-qty').oninput = e => { S.tk.qty = e.target.value; renderTicket(S.model); };
             $('#tk-best').onclick = () => S.rec ? ticketFrom(S.rec) : K.toast('No pick yet');
+            $('#tk-alert').onclick = contractAlert;
             $('#tk-log').onclick = () => {
                 const t = S.tkOut; if (!t) return K.toast('Waiting for prices…');
                 addJournal({ kind: 'contract', side: S.tk.side, price: t.price, qty: t.qty || '', q: t.q, label: (S.tk.side === 'yes' ? 'UP' : 'DOWN') + ' · ticket', ticker: t.ticker, ck: t.verdict });
@@ -1379,7 +1419,8 @@
         const kQty = guard ? 0 : Math.max(0, Math.floor(Math.min(st.bankroll * st.kellyFrac * e.kelly, st.bankroll * st.riskPct / 100) / e.cost));
         const qty = +S.tk.qty >= 1 ? Math.floor(+S.tk.qty) : kQty;
         const ck = TA.checklist({ side, edge: e.edge, minEdge: st.minEdge, left: w.left, elapsed: w.elapsed, risk: S.risk, mtf: S.mtf, score: m.score, regime: m.regime, pModel: m.pModel, emp: m.emp.p, spread: ask > 0 && bid > 0 ? ask - bid : NaN });
-        S.tkOut = { price, qty, q, verdict: ck.verdict, ticker: mk ? mk.ticker : '' };
+        S.tkOut = { price, qty, q, verdict: ck.verdict, ticker: mk ? mk.ticker : '', side, end: w.end };
+        renderTicketFill(mk, side, qty, q);
         $('#tk-out').innerHTML = `
             <div class="kv"><small>Model odds</small><b>${pct(q, 0)}</b></div>
             <div class="kv"><small>Break-even</small><b>${pct(e.cost, 0)}</b></div>
@@ -1514,7 +1555,173 @@
         act.className = 'fo-act ' + (r && r.kind === 'contract' ? (r.side === 'yes' ? 'long' : 'short') : '');
         act.innerHTML = r ? `<b>${r.kind === 'contract' ? `Buy ${r.side === 'yes' ? 'UP' : 'DOWN'} @ ${cents(r.price)}${r.qty ? ` · ${r.qty}×` : ''}` : esc(r.label.replace(/\s*\(.*\)$/, ''))}</b><span class="small dim">${ck ? `Checklist ${{ go: 'green light', caution: 'caution', skip: 'skip' }[ck.verdict]} · ${ck.score}/${ck.items.length}` : ''}${r.kind === 'contract' ? ` · model ${pct(r.q, 0)}` : ''}</span>` : '<span class="dim">Analysing…</span>';
         const fc = TA.forecast(m.price, open, w.left, m.sigma, m.drift, m.cal), mk = curMarket(w), mid = mk && mk.yes_bid > 0 && mk.yes_ask > 0 ? (mk.yes_bid + mk.yes_ask) / 2 : NaN;
-        $('#fo-chips').innerHTML = `<span>80% range <b>${fmt(fc.p80[0], 0)}–${fmt(fc.p80[1], 0)}</b></span>${isFinite(mid) ? `<span>Market <b>${pct(mid, 0)}</b> UP</span>` : ''}<span>Flip <b>${signed(fc.flip, v => usd(v, 0))}</b></span>${$('#pos-sum').textContent !== 'None' ? `<span>Open <b>${esc($('#pos-sum').textContent)}</b></span>` : ''}`;
+        $('#fo-chips').innerHTML = `<span>80% range <b>${fmt(fc.p80[0], 0)}–${fmt(fc.p80[1], 0)}</b></span>${isFinite(mid) ? `<span>Market <b>${pct(mid, 0)}</b> UP</span><span>Consensus <b>${pct(m.pCons, 0)}</b></span>` : ''}<span>Flip <b>${signed(fc.flip, v => usd(v, 0))}</b></span>${$('#pos-sum').textContent !== 'None' ? `<span>Open <b>${esc($('#pos-sum').textContent)}</b></span>` : ''}`;
+    }
+
+
+    // ══ Kalshi: order book, flow, hourly strikes, model vs market ══
+    S.kb = null; S.kt = []; S.kTicker = ''; S.kErr = ''; S.consW = 0.5; S.kc = new Map(); S.hourly = []; S.hrErr = ''; S.sb = null;
+    async function loadKalshi() {
+        if (document.hidden) return;
+        const mk = curMarket(TA.windowOf(Date.now()));
+        if (!mk) { S.kb = null; S.kt = []; S.kTicker = ''; S.kErr = ''; return; }
+        try {
+            const [b, t] = await Promise.all([FEED.kalshi('book', mk.ticker), FEED.kalshi('trades', mk.ticker)]);
+            S.kTicker = mk.ticker; S.kb = b; S.kt = t.trades || []; S.kErr = '';
+        } catch (e) { if (e.locked) return TR.lock('expired'); S.kErr = 'Kalshi unavailable'; }
+    }
+    const kbookFor = mk => (mk && S.kb && S.kTicker === mk.ticker ? S.kb : null);
+
+    function renderKbook(m) {
+        const box = $('#kbook'), pill = $('#kb-state');
+        const mk = m ? curMarket(m.w) : null, b = kbookFor(mk);
+        if (!b) { pill.className = 'pill ' + (S.kErr ? 'bad' : ''); pill.textContent = S.kErr || (mk ? 'Loading' : 'No contract'); box.innerHTML = `<p class="empty">${S.kErr ? 'Couldn’t reach Kalshi right now.' : mk ? 'Loading the Kalshi book…' : 'No open 15-minute contract right now.'}</p>`; return; }
+        const up = TA.kalshiAsks(b, 'yes').slice(0, 7), dn = TA.kalshiAsks(b, 'no').slice(0, 7);
+        const bu = b.yes[0], bd = b.no[0];
+        const spread = up[0] && bu ? up[0][0] - bu[0] : NaN;
+        const depth = side => TA.sum((side === 'yes' ? b.no : b.yes).map(([, q]) => q));
+        const max = Math.max(1, ...up.map(x => x[1]), ...dn.map(x => x[1]));
+        pill.className = 'pill ' + (spread <= 0.02 ? 'ok' : spread <= 0.05 ? 'warn' : 'bad');
+        pill.textContent = isFinite(spread) ? 'Spread ' + cents(spread) : 'One-sided';
+        const col = (rows, side) => `<div class="kb-col ${side}"><div class="kb-h"><span>Buy ${side === 'yes' ? '▲ UP' : '▼ DOWN'}</span><span>Qty</span></div>${rows.length ? rows.map(([p, q]) => `<div class="kb-r"><i style="width:${(q / max * 100).toFixed(1)}%"></i><b>${cents(p)}</b><span>${fmt(q, 0)}</span></div>`).join('') : '<p class="empty">No offers</p>'}</div>`;
+        const q = m.w ? probYes(mk, m) : NaN;
+        const fills = [10, 50, 100].map(n => {
+            const side = S.tk.side, f = TA.bookFill(TA.kalshiAsks(b, side), n), qq = side === 'yes' ? q : 1 - q;
+            const e = isFinite(f.avg) && isFinite(qq) ? TA.evaluate(qq, f.avg, set().brokerFee) : null;
+            return `<span>${n}× ${side === 'yes' ? 'UP' : 'DOWN'} <b>${isFinite(f.avg) ? fmt(f.avg * 100, 1) + '¢' : '—'}</b>${f.short ? ` <em class="down">${fmt(f.short, 0)} short</em>` : e ? ` <em class="${e.edge >= set().minEdge ? 'up' : e.edge < 0 ? 'down' : 'dim'}">${signed(e.edge, cents)}</em>` : ''}</span>`;
+        }).join('');
+        box.innerHTML = `<div class="kb num">${col(up, 'yes')}${col(dn, 'no')}</div>
+            <div class="fc-chips num"><span>UP bid <b>${bu ? cents(bu[0]) : '—'}</b> · ask <b>${up[0] ? cents(up[0][0]) : '—'}</b></span><span>Offered: UP <b>${fmt(depth('yes'), 0)}</b> · DOWN <b>${fmt(depth('no'), 0)}</b></span></div>
+            <div class="fc-chips num kb-fill" title="Average price if you bought this many now, walking the book (side from the trade ticket)">${fills}</div>`;
+    }
+
+    function renderKflow(m) {
+        const box = $('#kflow'), pill = $('#kf-lean');
+        const mk = m ? curMarket(m.w) : null;
+        if (!mk || S.kTicker !== mk.ticker) { pill.className = 'pill'; pill.textContent = '—'; box.innerHTML = `<p class="empty">${S.kErr ? 'Couldn’t reach Kalshi right now.' : 'Waiting for Kalshi trades…'}</p>`; return; }
+        const f = TA.kflow(S.kt, Date.now(), 300, 250), tot = f.up + f.dn;
+        pill.className = 'pill ' + (!tot || Math.abs(f.lean) < 0.15 ? '' : f.lean > 0 ? 'ok' : 'bad');
+        pill.textContent = !tot ? 'Quiet' : Math.abs(f.lean) < 0.15 ? 'Balanced' : (f.lean > 0 ? 'Buying UP ' : 'Buying DOWN ') + pct(Math.abs(f.lean), 0);
+        const agree = tot && m && Math.abs(f.lean) >= 0.15 && Math.abs(m.pUp - 0.5) > 0.05 ? (f.lean > 0) === (m.pUp > 0.5) : null;
+        const last = (S.kt || []).slice().sort((a, b) => b.t - a.t).slice(0, 6);
+        box.innerHTML = `<div class="kf-bar num"><div class="pu" style="width:${tot ? (f.up / tot * 100).toFixed(1) : 50}%">▲ ${fmt(f.up, 0)}</div><div class="pd">${fmt(f.dn, 0)} ▼</div></div>
+            <div class="fc-chips num"><span>Last 5 min · <b>${f.n}</b> trades</span><span>UP <b>${usd(f.upUsd, 0)}</b> · DOWN <b>${usd(f.dnUsd, 0)}</b></span><span>Big prints <b>${f.big.length}</b></span></div>
+            <div class="kf-tape num">${last.length ? last.map(t => `<div class="${t.side === 'yes' ? 'up' : 'down'}"><span class="dim">${esc(new Date(t.t).toLocaleTimeString([], { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' }))}</span><b>${t.side === 'yes' ? '▲ UP' : '▼ DOWN'}</b><span>${cents(t.side === 'yes' ? t.yes : 1 - t.yes)}</span><span>${fmt(t.count, 0)}×</span></div>`).join('') : '<p class="empty">No trades yet in this contract.</p>'}</div>
+            <p class="small dim" style="margin:8px 0 0">${agree == null ? 'Who is taking each side of this window’s contract on Kalshi, by contracts bought at the ask.' : agree ? 'The crowd is buying the same side the model favours.' : '<span class="down">The crowd is buying against the model</span> — size down or wait for confirmation.'}</p>`;
+    }
+
+    async function loadHourly() {
+        if (document.hidden) return;
+        try {
+            const mk = await FEED.markets('open', 'btch');
+            const now = Date.now(), live = mk.filter(m => Date.parse(m.close_time) > now + 120000 && (m.floor_strike > 0 || m.cap_strike > 0));
+            const next = Math.min(...live.map(m => Date.parse(m.close_time)));
+            S.hourly = live.filter(m => Math.abs(Date.parse(m.close_time) - next) < 60000); S.hrErr = '';
+        } catch (e) { if (e.locked) return TR.lock('expired'); S.hrErr = 'Hourly contracts unavailable'; }
+    }
+    function renderHourly(m) {
+        const box = $('#hourly');
+        if (!S.hourly.length || !m) { $('#hr-close').textContent = ''; box.innerHTML = `<p class="empty">${S.hrErr ? 'Couldn’t load the hourly contracts right now.' : 'Loading the hourly Bitcoin strikes…'}</p>`; return; }
+        const close = Date.parse(S.hourly[0].close_time), st = set();
+        $('#hr-close').textContent = 'closes ' + etTime(close) + ' ET';
+        const K = x => x.floor_strike > 0 ? x.floor_strike : x.cap_strike;
+        const rows = S.hourly.slice().sort((a, b) => Math.abs(K(a) - m.price) - Math.abs(K(b) - m.price)).slice(0, 7).sort((a, b) => K(a) - K(b)).map(x => {
+            const p = probYes(x, m), y = sideAsk(x, 'yes'), n = sideAsk(x, 'no');
+            const ey = isFinite(p) && y > 0 && y < 1 ? TA.evaluate(p, y, st.brokerFee) : null, en = isFinite(p) && n > 0 && n < 1 ? TA.evaluate(1 - p, n, st.brokerFee) : null;
+            const best = [ey && { side: 'yes', e: ey, px: y }, en && { side: 'no', e: en, px: n }].filter(Boolean).sort((a, b) => b.e.ev - a.e.ev)[0];
+            return { x, p, y, n, best };
+        });
+        const top = rows.filter(r => r.best && r.best.e.edge >= st.minEdge).sort((a, b) => b.best.e.ev - a.best.e.ev)[0];
+        const name = x => (x.strike_type || '').startsWith('less') ? 'below' : x.strike_type === 'between' ? 'in' : 'above';
+        box.innerHTML = `<table class="tbl num"><thead><tr><th>Strike</th><th>Model</th><th>Yes / No ask</th><th>Best</th></tr></thead><tbody>${rows.map(r => `<tr class="${r === top ? 'best' : ''}"><td>${name(r.x)} ${fmt(K(r.x), 0)}<br><span class="small dim">${signed(K(r.x) - m.price, v => usd(v, 0))}</span></td><td><b>${pct(r.p, 0)}</b></td><td>${cents(r.y)} / ${cents(r.n)}</td><td class="${r.best && r.best.e.edge >= st.minEdge ? 'up' : r.best && r.best.e.edge < 0 ? 'down' : 'dim'}">${r.best ? `${r.best.side.toUpperCase()} ${signed(r.best.e.edge, cents)}` : '—'}</td></tr>`).join('')}</tbody></table>
+            <p class="small dim" style="margin:8px 0 0">${top ? `Best: <b>${top.best.side.toUpperCase()} ${esc(name(top.x))} ${fmt(K(top.x), 0)}</b> at ${cents(top.best.px)} — model ${pct(top.best.side === 'yes' ? top.p : 1 - top.p, 0)}, EV ${usd(top.best.e.ev)} per contract.` : 'No hourly strike clears your minimum edge right now.'} Same model, priced to the hourly close (KXBTCD).</p>`;
+    }
+
+    // Model vs market: live snapshots (minutes 5 & 10) plus settled windows
+    // replayed from Kalshi's 1-minute quote history against the backtest.
+    let kcBusy = false;
+    async function loadScoreHistory() {
+        if (kcBusy || document.hidden || !S.btSamples) return;
+        kcBusy = true;
+        try {
+            const todo = S.settledMk.filter(x => /15M/i.test(x.ticker) && (x.result === 'yes' || x.result === 'no') && !S.kc.has(x.ticker)).slice(0, 4);
+            for (const x of todo) {
+                const close = Date.parse(x.close_time) / 1000;
+                try { const r = await FEED.kalshi('candles', x.ticker, `&open=${close - 900}&close=${close}`); S.kc.set(x.ticker, r.candles || []); }
+                catch (e) { if (e.locked) return TR.lock('expired'); S.kc.set(x.ticker, []); }
+            }
+        } finally { kcBusy = false; }
+        renderKscore();
+    }
+    function scoreRows() {
+        const out = new Map();
+        for (const r of S.data.scorecard) {
+            if (r.up == null) continue;
+            [[5, r.p5, r.m5], [10, r.p10, r.m10]].forEach(([cp, p, mm]) => { if (isFinite(p) && isFinite(mm)) out.set(r.start + ':' + cp, { model: p, market: mm, up: r.up, src: 'live' }); });
+        }
+        for (const x of S.settledMk) {
+            const c = S.kc.get(x.ticker); if (!c || !c.length || !S.btSamples) continue;
+            const start = Date.parse(x.close_time) - 900000;
+            for (const cp of [5, 10]) {
+                const key = start + ':' + cp; if (out.has(key)) continue;
+                const smp = S.btSamples.get(Math.round(start / 1000) + ':' + cp); if (!smp) continue;
+                const k = c.find(k => k.t === start / 1000 + cp * 60);
+                const mm = k ? (k.bid > 0 && k.ask > 0 ? (k.bid + k.ask) / 2 : k.last) : NaN;
+                if (isFinite(mm)) out.set(key, { model: smp.p, market: mm, up: x.result === 'yes', src: 'replay' });
+            }
+        }
+        return [...out.values()];
+    }
+    function renderKscore() {
+        const box = $('#kscore'), rows = scoreRows(), sb = TA.scoreboard(rows, set().brokerFee);
+        S.sb = sb; S.consW = sb.n >= 20 ? sb.w : 0.5;
+        $('#ks-n').textContent = sb.n ? sb.n + ' calls' : '—';
+        if (!sb.n) { box.innerHTML = '<p class="empty">Builds up as windows settle: the model’s odds and the Kalshi price at minutes 5 and 10, then who was right.</p>'; return; }
+        const better = sb.brierModel < sb.brierMarket;
+        const st = sb.strat.find(x => x.n >= 5 && x.avg > 0);
+        box.innerHTML = `<div class="ks num">
+                <div class="${better ? 'win' : ''}"><small>Model</small><b>${pct(sb.hitModel, 0)}</b><span>Brier ${fmt(sb.brierModel, 3)}</span></div>
+                <div class="vs">vs</div>
+                <div class="${!better ? 'win' : ''}"><small>Kalshi market</small><b>${pct(sb.hitMarket, 0)}</b><span>Brier ${fmt(sb.brierMarket, 3)}</span></div>
+            </div>
+            <table class="tbl num"><thead><tr><th>When they disagree by</th><th>Trades</th><th>Win</th><th>Avg / contract</th></tr></thead><tbody>${sb.strat.map(x => `<tr class="${x === st ? 'best' : ''}"><td>≥ ${cents(x.gap)}</td><td>${x.n}</td><td>${pct(x.win, 0)}</td><td class="${x.avg > 0 ? 'up' : x.avg < 0 ? 'down' : 'dim'}">${isFinite(x.avg) ? signed(x.avg, usd) : '—'}</td></tr>`).join('')}</tbody></table>
+            <p class="small dim" style="margin:8px 0 0">${sb.n < 20 ? 'Early days — needs 20+ calls before the blend weight is used. ' : ''}Best blend: <b>${pct(sb.w, 0)} model / ${pct(1 - sb.w, 0)} market</b> (Brier ${fmt(sb.brierBlend, 3)}). ${st ? `Backing the model when it disagrees by ${cents(st.gap)}+ has paid ${usd(st.avg)} per contract.` : 'Backing the model against the market hasn’t paid yet — favour trades where both agree.'} Lower Brier = better calibrated.</p>`;
+    }
+
+    // Contract price alert: notify once when this side's ask drops to my price.
+    async function contractAlert() {
+        const t = S.tkOut; if (!t) return K.toast('Waiting for prices…');
+        const typed = +S.tk.price;
+        const price = typed >= 1 && typed <= 99 ? typed / 100 : t.price;
+        if (!(price > 0 && price < 1)) return K.toast('Enter a price first');
+        S.data.alerts.push({ id: K.uid(), kind: 'contract', side: t.side, price: +price.toFixed(2), end: t.end, on: true });
+        if (S.data.alerts.length > 50) S.data.alerts.shift();
+        save(); renderAlerts();
+        K.toast(`Alert set: ${t.side === 'yes' ? 'UP' : 'DOWN'} at ${cents(price)} or better this window`);
+        if (set().notify && 'Notification' in window && Notification.permission === 'default') Notification.requestPermission();
+    }
+    function checkContractAlerts(m) {
+        if (!m) return;
+        const mk = curMarket(m.w); let hit = false;
+        S.data.alerts.forEach(a => {
+            if (a.kind !== 'contract' || !a.on) return;
+            if (Date.now() >= a.end) { a.on = false; a.hit = a.end; hit = true; return; }
+            if (!mk || Math.abs(Date.parse(mk.close_time) - a.end) > 90000) return;
+            const ask = sideAsk(mk, a.side);
+            if (ask > 0 && ask <= a.price + 1e-9) { a.on = false; a.hit = Date.now(); hit = true; notify(`${a.side === 'yes' ? 'UP' : 'DOWN'} now ${cents(ask)}`, `Your ${cents(a.price)} alert · ${mmss(m.w.left)} left`); }
+        });
+        if (hit) { save(); renderAlerts(); }
+    }
+
+    // Trade ticket: what the order would actually fill at on the Kalshi book.
+    function renderTicketFill(mk, side, qty, q) {
+        const el = $('#tk-fill'); if (!el) return;
+        const b = kbookFor(mk);
+        if (!b) { el.innerHTML = ''; return; }
+        const n = Math.max(1, qty || 1), f = TA.bookFill(TA.kalshiAsks(b, side), n);
+        if (!isFinite(f.avg)) { el.innerHTML = '<span class="dim">No offers on this side of the Kalshi book.</span>'; return; }
+        const e = TA.evaluate(q, f.avg, set().brokerFee);
+        el.innerHTML = `<span>Book fill for ${fmt(f.filled, 0)}×: avg <b>${fmt(f.avg * 100, 1)}¢</b>, worst ${cents(f.worst)}</span><span class="${e.edge >= set().minEdge ? 'up' : e.edge < 0 ? 'down' : ''}">edge at avg ${signed(e.edge, cents)}</span>${f.short ? `<span class="down">only ${fmt(f.filled, 0)} available</span>` : ''}`;
     }
 
     // ── Boot ───────────────────────────────────────────────────
@@ -1540,6 +1747,8 @@
         $('#tabs').onclick = e => { const b = e.target.closest('[data-go]'); if (b) setPage(b.dataset.go); };
         let pg0 = 'trade'; try { pg0 = localStorage.getItem('wdTradePage') || 'trade'; } catch (e) { }
         setPage(pg0, true);
+        if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => moveLens(false));
+        setTimeout(() => moveLens(false), 400);
         $('#btn-focus').innerHTML = I('maximize'); $('#btn-focus').onclick = () => setFocus(true);
         $('#focus-x').innerHTML = I('x'); $('#focus-x').onclick = () => setFocus(false);
         $('#btn-ticket-rec').onclick = () => { if (S.rec) ticketFrom(S.rec); setPage('plan'); };
@@ -1597,16 +1806,19 @@
             const ranked = renderMarkets(m);
             renderWindow(m); renderRec(m, ranked); renderSignals(m); renderLadder(m); renderHeat();
             const ck = renderChecklist(m, ranked); renderForecast(m); renderPositions(m); checkSmart(m, ck);
-            renderTicket(m); renderWhatIf(m); renderFocus(m); tabDots(); fades();
+            renderTicket(m); renderWhatIf(m); renderFocus(m); renderKbook(m); renderKflow(m); renderHourly(m); checkContractAlerts(m); tabDots(); fades();
         };
         analyse(); setInterval(analyse, 1000);
         renderHistory(); setInterval(renderHistory, 15000);
-        const slow = () => { settleAll(); renderPaper(); renderRisk(); renderMtf(); renderLevels(); renderVol(); renderEdge(); renderOutlook(); renderCalendar(); renderDiscipline(); };
+        const slow = () => { settleAll(); renderPaper(); renderRisk(); renderMtf(); renderLevels(); renderVol(); renderEdge(); renderOutlook(); renderCalendar(); renderDiscipline(); renderKscore(); };
         slow(); setInterval(slow, 5000);
         const tests = () => { renderBacktest(); renderTiming(); };
         tests(); setInterval(tests, 60000);
         setInterval(loadMarkets, 5000);
-        loadSettled(); setInterval(loadSettled, 60000);
+        loadKalshi(); setInterval(loadKalshi, 3000);
+        loadHourly(); setInterval(loadHourly, 15000);
+        loadSettled().then(loadScoreHistory); setInterval(loadScoreHistory, 30000);
+        setInterval(loadSettled, 60000);
         setInterval(() => { if (S.series[900]) profile(); }, 600000);
         setInterval(() => { if (!document.hidden) Promise.all([loadSeries(900), loadSeries(3600)]).then(() => { chartDirty = true; }); }, 60000);
     }
