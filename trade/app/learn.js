@@ -44,6 +44,7 @@
         risk: 'Your safety limits for today: daily loss limit, maximum trades and a cool-down after losing streaks. When one trips, suggested sizes drop to zero.',
         sizer: 'Size a spot BTC trade from your entry, stop and target so you only risk the percentage of your bankroll you choose.',
         alerts: 'Price alerts for BTC and contracts, plus smart alerts (model confidence, model vs market gaps, green-light checklist and late flips).',
+        lab: 'Where the model trains itself. Self-learning odds: a small model that learns from every finished window how to correct the base odds, and is only used once it has proven better on windows it had not seen yet. Strategy lab: 27 rules (which odds, how much edge, when to enter) paper-trade every window at the real Kalshi price, so you can see which approach actually makes money. No real money is used.',
         health: 'How fresh every data source is. If prices or contracts stop updating, picks and alerts pause automatically so you never act on stale numbers.'
     };
 

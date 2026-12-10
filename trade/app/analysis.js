@@ -687,6 +687,135 @@
         return { state: st, flipped };
     };
 
+
+    // ══ Self-learning layer ═══════════════════════════════════
+    // A small logistic model that learns how to correct the volatility model's
+    // P(UP) from things it can see in 1-minute data. It starts as "no change"
+    // (weights = [0, 1, 0…]) and learns online, one settled window snapshot at a
+    // time. Every sample is scored BEFORE the model learns from it (prequential
+    // testing), so its track record is honest out-of-sample evidence.
+    TA.LEARN_NAMES = ['bias', 'base odds', 'odds × time left', '5-min momentum', '15-min momentum', 'heat vs normal', 'odds × heat'];
+    TA.LEARN_W0 = () => [0, 1, 0, 0, 0, 0, 0];
+    const clip = (v, a) => Math.max(-a, Math.min(a, isFinite(v) ? v : 0));
+    // p0: base P(UP); left: minutes left; closes: 1-min closes ending at "now";
+    // sigma: per-minute σ the model uses; ewma: live per-minute σ.
+    TA.learnFeatures = (p0, left, closes, sigma, ewma) => {
+        const n = closes.length, c = closes[n - 1], s = Math.max(sigma, 1e-6);
+        const l0 = logit(TA.clamp(p0, 0.01, 0.99));
+        const m5 = n > 5 ? Math.log(c / closes[n - 6]) / (s * Math.sqrt(5)) : 0;
+        const m15 = n > 15 ? Math.log(c / closes[n - 16]) / (s * Math.sqrt(15)) : 0;
+        const heat = ewma > 0 ? Math.log(ewma / s) : 0;
+        return [1, l0, l0 * left / 15, clip(m5, 4), clip(m15, 4), clip(heat, 2), l0 * clip(heat, 2)];
+    };
+    TA.learnPredict = (w, x) => sigm(x.reduce((a, v, i) => a + v * (w[i] || 0), 0));
+    // One SGD step (log-loss, light L2 pulling toward "no change").
+    TA.learnStep = (w, x, y, lr = 0.02, l2 = 1e-4) => {
+        const p = TA.learnPredict(w, x), g = p - (y ? 1 : 0), w0 = TA.LEARN_W0();
+        return w.map((wi, i) => wi - lr * (g * x[i] + l2 * (wi - w0[i])));
+    };
+    // Replays complete windows: at each checkpoint, the base model's odds and
+    // the features, plus the result. Sorted oldest first. → [{t, cp, p0, x, up}]
+    TA.learnSamples = (c1, checkpoints = [2, 4, 6, 8, 10, 12, 13], prof = null, minHistory = 60) => {
+        const idx = new Map((c1 || []).map((c, i) => [c.t, i])), out = [];
+        for (const w of TA.windowHistory(c1 || [])) {
+            const i0 = idx.get(w.start);
+            if (i0 == null || i0 < minHistory || i0 + 14 >= c1.length || c1[i0 + 14].t !== w.start + 840) continue;
+            const open = c1[i0].o, up = TA.settleEstimate(null, c1[i0 + 14]) >= open;
+            for (const cp of checkpoints) {
+                const j = i0 + cp - 1;
+                const closes = c1.slice(Math.max(0, j - 240), j + 1).map(c => c.c);
+                const ewma = TA.ewmaVol(closes) || 0;
+                const sigma = Math.max(TA.blendSigma(ewma, prof, c1[j].t * 1000), 0.00015);
+                const p0 = TA.probAbove(c1[j].c, open, 15 - cp, sigma);
+                if (!isFinite(p0)) continue;
+                out.push({ t: w.start, cp, p0, up, x: TA.learnFeatures(p0, 15 - cp, closes, sigma, ewma) });
+            }
+        }
+        return out.sort((a, b) => a.t - b.t || a.cp - b.cp);
+    };
+    // Continual learning over new samples. st = saved state (or null).
+    // Each sample: score base (optionally calibrated) and learned odds, then learn.
+    // → new state { w, lastT, n, recent:[[b0, b1, h0, h1]] (last 600), promoted }
+    TA.learnRun = (st, samples, cal = null, keep = 600) => {
+        const S = st && Array.isArray(st.w) && st.w.length === 7 ? { ...st, w: st.w.slice(), recent: (st.recent || []).slice() } : { w: TA.LEARN_W0(), lastT: 0, n: 0, recent: [] };
+        for (const s of samples) {
+            if (s.t <= S.lastT) continue;
+            const y = s.up ? 1 : 0, pb = TA.calibrate(s.p0, cal), pl = TA.learnPredict(S.w, s.x);
+            S.recent.push([+((pb - y) ** 2).toFixed(5), +((pl - y) ** 2).toFixed(5), (pb >= 0.5) === s.up ? 1 : 0, (pl >= 0.5) === s.up ? 1 : 0]);
+            S.w = TA.learnStep(S.w, s.x, y);
+            S.n++;
+        }
+        const ts = samples.map(s => s.t);
+        if (ts.length) S.lastT = Math.max(S.lastT || 0, ...ts);
+        if (S.recent.length > keep) S.recent = S.recent.slice(-keep);
+        S.w = S.w.map(v => +v.toFixed(5));
+        return Object.assign(S, TA.learnScore(S));
+    };
+    // Track record of the last samples, and whether the learned odds have earned
+    // their place: at least 200 scored samples and ≥ 0.5% lower Brier than the base.
+    TA.learnScore = st => {
+        const r = (st && st.recent) || [], n = r.length;
+        if (!n) return { evalN: 0, b0: NaN, b1: NaN, h0: NaN, h1: NaN, gain: NaN, promoted: false };
+        const m = k => TA.mean(r.map(x => x[k]));
+        const b0 = m(0), b1 = m(1);
+        return { evalN: n, b0, b1, h0: m(2), h1: m(3), gain: b0 > 0 ? (b0 - b1) / b0 : 0, promoted: n >= 200 && b1 < b0 * 0.995 };
+    };
+    // What the learner has picked up, in words (largest effects first).
+    TA.learnExplain = w => {
+        const d = (w || []).map((v, i) => ({ i, name: TA.LEARN_NAMES[i], v, dv: v - TA.LEARN_W0()[i] })).filter(x => x.i > 0 && Math.abs(x.dv) > 0.02);
+        return d.sort((a, b) => Math.abs(b.dv) - Math.abs(a.dv)).slice(0, 3).map(x => {
+            if (x.i === 1) return x.dv > 0 ? 'the base odds are too timid — it leans harder' : 'the base odds are overconfident — it softens them';
+            if (x.i === 2) return x.dv > 0 ? 'early odds deserve more trust than the base gives' : 'early odds deserve less trust — wait for later in the window';
+            if (x.i === 3) return x.dv > 0 ? 'the last 5 minutes’ move tends to continue' : 'the last 5 minutes’ move tends to fade';
+            if (x.i === 4) return x.dv > 0 ? 'the 15-minute trend tends to continue' : 'the 15-minute trend tends to reverse';
+            if (x.i === 5) return x.dv > 0 ? 'when markets run hot, UP has been likelier' : 'when markets run hot, DOWN has been likelier';
+            return x.dv > 0 ? 'hot markets make its calls more reliable' : 'hot markets make its calls less reliable';
+        });
+    };
+
+    // ══ Strategy lab: paper-trading rules side by side ════════
+    // Each rule = odds source × minimum edge × when in the window it may enter.
+    // At most one entry per window per rule, at the real contract ask; settled
+    // on the official result. Nothing is real money.
+    TA.LAB_SOURCES = ['model', 'learned', 'consensus'];
+    TA.LAB_EDGES = [0.03, 0.06, 0.10];
+    TA.LAB_TIMES = { early: [8, 13], mid: [3, 8], late: [1, 3] };
+    TA.labRules = () => { const r = []; TA.LAB_SOURCES.forEach(src => TA.LAB_EDGES.forEach(e => Object.keys(TA.LAB_TIMES).forEach(t => r.push({ id: `${src}|${e}|${t}`, src, edge: e, time: t })))); return r; };
+    TA.labLabel = id => { const [src, e, t] = id.split('|'); return `${src === 'model' ? 'Model' : src === 'learned' ? 'Learned' : 'Consensus'} · edge ≥ ${Math.round(e * 100)}¢ · ${t}`; };
+    // Should this rule enter now? q: {yes, no} probabilities from its source;
+    // asks: {yes, no}. → {side, price, cost, q} or null
+    TA.labEntry = (rule, left, q, asks, brokerFee = 0.01) => {
+        const [lo, hi] = TA.LAB_TIMES[rule.time];
+        if (!(left >= lo && left < hi)) return null;
+        let best = null;
+        for (const side of ['yes', 'no']) {
+            const e = TA.evaluate(q[side], asks[side], brokerFee);
+            if (e && e.edge >= rule.edge && e.ev > 0 && (!best || e.ev > best.ev)) best = { side, price: asks[side], cost: e.cost, q: q[side], ev: e.ev };
+        }
+        return best;
+    };
+    // Add a settled result to a rule's record. rec = {n, w, pnl, sq, peak, cum, dd, hist:[]}
+    TA.labAdd = (rec, pnl) => {
+        const r = rec ? { ...rec, hist: (rec.hist || []).slice() } : { n: 0, w: 0, pnl: 0, sq: 0, peak: 0, cum: 0, dd: 0, hist: [] };
+        r.n++; if (pnl > 0) r.w++;
+        r.pnl = +(r.pnl + pnl).toFixed(4); r.sq = +(r.sq + pnl * pnl).toFixed(4);
+        r.cum = r.pnl; r.peak = Math.max(r.peak, r.cum); r.dd = +Math.max(r.dd, r.peak - r.cum).toFixed(4);
+        r.hist.push(+pnl.toFixed(3)); if (r.hist.length > 60) r.hist.shift();
+        return r;
+    };
+    // Summary with a t-statistic: how sure we are the average isn't luck.
+    TA.labStats = rec => {
+        if (!rec || !rec.n) return { n: 0 };
+        const avg = rec.pnl / rec.n, varr = rec.n > 1 ? Math.max(0, (rec.sq - rec.n * avg * avg) / (rec.n - 1)) : NaN;
+        const t = rec.n > 1 && varr > 0 ? avg / Math.sqrt(varr / rec.n) : NaN;
+        return { n: rec.n, win: rec.w / rec.n, avg, total: rec.pnl, dd: rec.dd, t, grade: !(rec.n >= 20) ? 'early' : t >= 2 ? 'strong' : t >= 1 ? 'promising' : t <= -1 ? 'losing' : 'noise' };
+    };
+    // Best rule: enough trades, positive average, ranked by t (then average).
+    TA.labBest = (lab, minN = 15) => {
+        const rows = Object.entries((lab && lab.s) || {}).map(([id, r]) => ({ id, ...TA.labStats(r) })).filter(r => r.n >= minN && r.avg > 0);
+        return rows.sort((a, b) => (b.t || 0) - (a.t || 0) || b.avg - a.avg)[0] || null;
+    };
+
     // ── Kalshi order book ──────────────────────────────────────
     // Kalshi lists only bids: YES bids and NO bids. Buying YES at the ask = matching
     // a NO bid at (1 − price), so YES asks are the NO bids flipped (and vice versa).

@@ -14,7 +14,7 @@
     const mmss = min => { const s = Math.max(0, Math.round(min * 60)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
     const etTime = ms => new Date(ms).toLocaleTimeString('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit' });
 
-    const DEFAULTS = { bankroll: 1000, riskPct: 2, brokerFee: 0.01, minEdge: 0.04, kellyFrac: 0.25, autoLock: 15, sound: true, notify: false, blend: 0.25, endAlert: true, edgeAlert: true, dailyLossPct: 5, maxTrades: 12, coolLosses: 3, coolMin: 30, dailyGoal: 0, autoCal: true, seasonal: true, consensus: false, bookGroup: 1, ov: { ema9: true, ema21: true, vwap: false, bb: false, levels: true } };
+    const DEFAULTS = { bankroll: 1000, riskPct: 2, brokerFee: 0.01, minEdge: 0.04, kellyFrac: 0.25, autoLock: 15, sound: true, notify: false, blend: 0.25, endAlert: true, edgeAlert: true, dailyLossPct: 5, maxTrades: 12, coolLosses: 3, coolMin: 30, dailyGoal: 0, autoCal: true, seasonal: true, consensus: false, selfLearn: true, tabTitle: true, bookGroup: 1, ov: { ema9: true, ema21: true, vwap: false, bb: false, levels: true } };
     const S = {
         role: 'member', data: { settings: { ...DEFAULTS, ov: { ...DEFAULTS.ov } }, journal: [], alerts: [], scorecard: [], paper: [] },
         gran: 900, series: {}, settledMk: [], settles: new Map(), avg: null, volProf: null, cal: null,
@@ -57,8 +57,8 @@
             clearTimeout(flashT); flashT = setTimeout(() => px.classList.remove('flash-up', 'flash-down'), 600);
         }
         lastPx = t.price;
-        document.title = `${fmt(t.price, 0)} · BTC · WebDesks Trade`;
-        if (t.open24) { const c = t.price / t.open24 - 1, el = $('#chg'); el.className = 'chg num ' + (c >= 0 ? 'cu' : 'cd'); el.textContent = signed(c, v => pct(v, 2)) + ' 24h'; }
+        if (set().tabTitle === false) document.title = `${fmt(t.price, 0)} · BTC · WebDesks Trade`;   // the live title (call + time left) is set by tabTitle()
+        if (t.open24) { const c = t.price / t.open24 - 1, el = $('#chg'); el.className = 'chg num ' + (c >= 0 ? 'cu' : 'cd'); el.innerHTML = `${esc(signed(c, v => pct(v, 2)))}<span class="chg-24"> 24h</span>`; }
         if (t.bid) $('#bid').textContent = fmt(t.bid, 2);
         if (t.ask) $('#ask').textContent = fmt(t.ask, 2);
         if (t.bid && t.ask) $('#spr').textContent = usd(t.ask - t.bid) + ' · ' + fmt((t.ask - t.bid) / t.price * 1e4, 2) + 'bp';
@@ -252,22 +252,41 @@
         // Inside the settlement minute, use the part of the average already seen.
         const avg = S.avg && S.avg.end === w.end && S.avg.samples.length ? TA.mean(S.avg.samples) : NaN;
         const inAvg = w.left <= 1;
-        const pModel = inAvg ? TA.settleProb(avg, w.left * 60, price, op.price, sigma, drift) : TA.calibrate(TA.probAbove(price, op.price, w.left, sigma, drift), cal);
+        // The model, step by step (each step is shown in the forecast's breakdown):
+        // price & volatility → + signals → + self-calibration → + self-learning → + history.
+        const pA = TA.probAbove(price, op.price, w.left, sigma), pB = TA.probAbove(price, op.price, w.left, sigma, drift), pC = TA.calibrate(pB, cal);
+        const L = learnState(), learnOn = !!(L && L.promoted && set().selfLearn !== false);
+        const lc = closes.slice(-241);
+        const learnP = (K, minutes) => TA.learnPredict(L.w, TA.learnFeatures(TA.probAbove(price, K, minutes, sigma), minutes, lc, sigma, ewma));
+        const pLearn = L && w.left >= 1 ? learnP(op.price, w.left) : NaN;
+        const pSettle = inAvg ? TA.settleProb(avg, w.left * 60, price, op.price, sigma, drift) : NaN;
+        const pModelBase = inAvg ? pSettle : pC;
+        const pModel = inAvg ? pSettle : learnOn && isFinite(pLearn) ? pLearn : pC;
         const emp = TA.empiricalAbove(closes, price, op.price, w.left);
         const blend = isFinite(emp.p) && w.left >= 1 ? set().blend : 0;
-        const pRaw = TA.clamp(blend ? (1 - blend) * pModel + blend * emp.p : pModel, 0.001, 0.999);
+        const mix = p => TA.clamp(blend ? (1 - blend) * p + blend * emp.p : p, 0.001, 0.999);
+        const pRaw = mix(pModel), pBase = mix(pModelBase), pL = isFinite(pLearn) ? mix(pLearn) : NaN;
         // Consensus: lean the odds toward the market by the weight the scoreboard found best.
         const mk0 = curMarket(w), mid0 = midOf(mk0);
         const pCons = TA.consensus(pRaw, mid0, S.consW);
         const pUp = set().consensus && !inAvg ? pCons : pRaw;
         const probAt = (K, minutes = w.left) => {
-            const pm = TA.calibrate(TA.probAbove(price, K, minutes, sigma, drift), cal);
+            // The learned correction was trained on 15-minute windows, so it is only used inside one.
+            const pm = learnOn && minutes >= 1 && minutes <= 15 ? learnP(K, minutes) : TA.calibrate(TA.probAbove(price, K, minutes, sigma, drift), cal);
             if (!blend) return pm;
             const e = TA.empiricalAbove(closes, price, K, minutes);
             return isFinite(e.p) ? (1 - blend) * pm + blend * e.p : pm;
         };
         const atr = TA.atr(FEED.c1.slice(-60), 14);
-        const model = { now, w, price, sigma, ewma, cal, avg, inAvg, sigs, score, drift, pModel, emp, pUp, pRaw, pCons, pMkt: mid0, probAt, atr1m: atr[atr.length - 1], regime: TA.regime(ewma, S.volProf, now) };
+        const steps = inAvg ? [] : [
+            { k: 'Price vs strike, time left & volatility', p: pA, tip: 'Pure maths: how far price is from the strike, how much time is left and how much BTC usually moves.' },
+            { k: 'Signals (trend, momentum, order flow)', p: pB, tip: 'The indicators nudge the expected direction (drift).' },
+            ...(cal && cal.use ? [{ k: 'Self-calibration', p: pC, tip: 'Adjusted by how over- or under-confident the backtest showed it to be.' }] : []),
+            ...(learnOn ? [{ k: 'Self-learning', p: pLearn, tip: 'The learned correction from settled windows (only used once it tests better).' }] : []),
+            ...(blend ? [{ k: 'Similar past stretches', p: pRaw, tip: 'Blended with what actually happened in similar situations in recent history.' }] : []),
+            ...(set().consensus && isFinite(mid0) ? [{ k: 'Consensus with the market', p: pCons, tip: 'Leaned toward the Kalshi price by the scoreboard’s best weight.' }] : [])
+        ];
+        const model = { now, w, price, sigma, ewma, cal, avg, inAvg, sigs, score, drift, pModel, emp, pUp, pRaw, pCons, pMkt: mid0, probAt, pBase, pL, pLearn, learnOn, steps, atr1m: atr[atr.length - 1], regime: TA.regime(ewma, S.volProf, now) };
         // P(up) track for the sparkline + scorecard snapshots.
         if (!S.ptrack.length || S.ptrack[0].start !== w.start) S.ptrack = [{ start: w.start }];
         S.ptrack.push({ x: w.elapsed / 15, y: pUp, m: mid0, d: price - op.price });
@@ -653,7 +672,11 @@
         if (e.target.closest('[data-won]')) { j.result = 'won'; j.src = 'manual'; j.settledAt = Date.now(); }
         else if (e.target.closest('[data-lost]')) { j.result = 'lost'; j.src = 'manual'; j.settledAt = Date.now(); }
         else if (e.target.closest('[data-exit]')) { const v = await K.prompt('Exit price', FEED.last ? FEED.last.price.toFixed(2) : '', 'Price you closed at', 'number'); if (!(+v > 0)) return; j.exit = +v; j.src = 'manual'; j.settledAt = Date.now(); }
-        else if (e.target.closest('[data-del]')) { if (!await K.confirm('Delete this trade?', 'It will be removed from your journal.')) return; S.data.journal = S.data.journal.filter(x => x !== j); }
+        else if (e.target.closest('[data-del]')) {
+            const before = S.data.journal.slice();
+            S.data.journal = S.data.journal.filter(x => x !== j);
+            undoToast('Trade deleted', () => { S.data.journal = before; save(); renderJournal(); renderRisk(); renderEdge(); renderCalendar(); posKey = ''; });
+        }
         else return;
         save(); renderJournal(); renderRisk(); renderEdge(); renderCalendar(); posKey = '';
     });
@@ -714,7 +737,7 @@
     document.addEventListener('click', e => {
         const row = e.target.closest('[data-a]'); if (!row) return;
         const a = S.data.alerts.find(x => x.id === row.dataset.a); if (!a) return;
-        if (e.target.closest('[data-adel]')) S.data.alerts = S.data.alerts.filter(x => x !== a);
+        if (e.target.closest('[data-adel]')) { const before = S.data.alerts.slice(); S.data.alerts = S.data.alerts.filter(x => x !== a); undoToast('Alert deleted', () => { S.data.alerts = before; save(); renderAlerts(); chartDirty = true; }); }
         else if (e.target.closest('[data-rearm]')) { a.on = true; a.dir = FEED.last && FEED.last.price < a.price ? 'above' : 'below'; }
         else return;
         save(); renderAlerts(); chartDirty = true;
@@ -752,6 +775,8 @@
             </div>
             <label class="check"><input type="checkbox" id="s-cal" ${st.autoCal ? 'checked' : ''}> Self-calibrate the model from its backtest (only applied when it tests better)</label>
             <label class="check"><input type="checkbox" id="s-seas" ${st.seasonal ? 'checked' : ''}> Blend in time-of-day volatility</label>
+            <label class="check"><input type="checkbox" id="s-learnm" ${st.selfLearn !== false ? 'checked' : ''}> Self-learning odds: use them once they test better than the base model (see Model lab)</label>
+            <label class="check"><input type="checkbox" id="s-title" ${st.tabTitle !== false ? 'checked' : ''}> Show price, call and time left in the browser tab title</label>
             <label class="check"><input type="checkbox" id="s-cons" ${st.consensus ? 'checked' : ''}> Consensus odds: lean the model toward the Kalshi market by the weight the scoreboard found best</label>
             <label class="check"><input type="checkbox" id="s-sound" ${st.sound ? 'checked' : ''}> Sounds</label>
             <label class="check"><input type="checkbox" id="s-learn" ${LEARN.on ? 'checked' : ''}> Explain labels when I hover them (dotted underline)</label>
@@ -774,7 +799,7 @@
                         autoLock: Math.round(n('#s-lock', 1, 30, st.autoLock)), sound: $('#s-sound', b).checked, notify: $('#s-notify', b).checked,
                         dailyLossPct: n('#s-dloss', 0, 100, st.dailyLossPct), maxTrades: Math.round(n('#s-maxt', 0, 500, st.maxTrades)), coolLosses: Math.round(n('#s-cooln', 0, 20, st.coolLosses)), coolMin: n('#s-coolm', 0, 1440, st.coolMin),
                         autoCal: $('#s-cal', b).checked, seasonal: $('#s-seas', b).checked, consensus: $('#s-cons', b).checked,
-                        density: $('#s-dense', b).checked === $('#app').classList.contains('dense') ? st.density : $('#s-dense', b).checked ? 'compact' : 'comfortable', learn: $('#s-learn', b).checked
+                        selfLearn: $('#s-learnm', b).checked, tabTitle: $('#s-title', b).checked, density: $('#s-dense', b).checked === $('#app').classList.contains('dense') ? st.density : $('#s-dense', b).checked ? 'compact' : 'comfortable', learn: $('#s-learn', b).checked
                     };
                 }
             }]
@@ -1050,7 +1075,7 @@
     // Saved with your other settings (per member, synced). v2 = tabbed layout.
     const PAGES = ['trade', 'market', 'analysis', 'journal', 'plan'];
     const PAGE_NAME = { trade: 'Trade', market: 'Market', analysis: 'Analysis', journal: 'Journal', plan: 'Plan' };
-    const DEF_SIZE = { chart: 'l', contracts: 'w', depth: 'w', levels: 'n', flips: 'w', recap: 'n', health: 'n', heat: 'w', timing: 'w', outlook: 'w', backtest: 'n', journal: 'w', edge: 'w', paper: 'n', ticket: 'l', alerts: 'w', kscore: 'w', hourly: 'w' };
+    const DEF_SIZE = { chart: 'l', contracts: 'w', depth: 'w', levels: 'n', flips: 'w', recap: 'n', health: 'n', lab: 'w', discipline: 'w', heat: 'w', timing: 'w', outlook: 'w', backtest: 'n', journal: 'w', edge: 'w', paper: 'n', ticket: 'l', alerts: 'w', kscore: 'w', hourly: 'w' };
     const SIZES = ['n', 'w', 't', 'l'], SIZE_NAME = { n: '1×1', w: 'Wide', t: 'Tall', l: 'Large' };
     let DEF_LAYOUT = null;
     const readLayout = () => {
@@ -1238,7 +1263,8 @@
                 <span data-tip="The blended score of all indicators, from −1 (bearish) to +1 (bullish).">Signals <b>${signed(m.score, v => fmt(v, 2))}</b></span>
                 ${m.regime ? `<span data-tip="How fast BTC moves now compared with normal for this hour.">Volatility <b>${m.regime.label.toLowerCase()}</b></span>` : ''}
                 ${m.cal && m.cal.use ? '<span data-tip="Probabilities are adjusted using the backtest, because that tested more accurate.">Self-calibrated</span>' : ''}
-            </div></details>`;
+                ${m.learnOn ? '<span data-tip="The self-learning model beats the base model out of sample, so its odds are in use.">Self-learning on</span>' : ''}
+            </div>${stepsHtml(m)}</details>`;
         const wc = $('#wc-p');
         wc.className = 'wc-p num ' + (conf < 0.55 ? '' : up ? 'up' : 'down');
         wc.textContent = (up ? '▲ ' : '▼ ') + pct(conf, 0);
@@ -1876,6 +1902,7 @@
     function exportBackup() {
         const data = { app: 'webdesks-trade', v: 1, exportedAt: new Date().toISOString(), settings: S.data.settings };
         BACKUP_KEYS.forEach(k => { data[k] = S.data[k]; });
+        data.lab = S.data.lab || {};
         const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' }));
         const a = document.createElement('a'); a.href = url; a.download = `webdesks-trade-${new Date().toISOString().slice(0, 10)}.json`;
         document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000);
@@ -1892,6 +1919,8 @@
         Object.keys(DEFAULTS).concat(['layout', 'smart', 'termsV', 'termsAt']).forEach(k => { if (d.settings && d.settings[k] !== undefined) st[k] = d.settings[k]; });
         Object.keys(DEFAULTS).forEach(k => { if (st[k] !== undefined && typeof st[k] !== typeof DEFAULTS[k]) delete st[k]; });
         out.settings = st;
+        if (d.lab != null && !plain(d.lab)) throw new Error('Model lab data is malformed');
+        out.lab = plain(d.lab) ? d.lab : {};
         if (JSON.stringify(out).length > 1.5e6) throw new Error('Backup is too large');
         return out;
     }
@@ -1904,6 +1933,7 @@
                 const d = cleanBackup(JSON.parse(await f.text()));
                 if (!await K.confirm('Restore this backup?', `Replaces your journal (${d.journal.length} trades), alerts, scorecard, paper trades and settings with the backup. This can’t be undone — export first if unsure.`, 'Restore')) return;
                 BACKUP_KEYS.forEach(k => { S.data[k] = d[k]; });
+                S.data.lab = d.lab;
                 S.data.settings = { ...DEFAULTS, ...d.settings, ov: { ...DEFAULTS.ov, ...((d.settings && d.settings.ov) || {}) }, termsV: set().termsV, termsAt: set().termsAt };
                 await TR.rpc('trade_put_data', { p_token: TR.token(), p_data: S.data });
                 K.toast('Backup restored ✓'); setTimeout(() => location.reload(), 600);
@@ -1920,6 +1950,7 @@
             ['Add a price alert', 'A', 'bell', addAlert], ['Open the trade ticket with the pick', '', 'target', () => { if (S.rec) ticketFrom(S.rec); setPage('plan'); }],
             ['Customize layout', 'E', 'layout-grid', () => setEditing(true)], ['Copy today’s recap', '', 'copy', copyRecap], ['Export a backup', '', 'download', exportBackup],
             ['Restore from a backup', '', 'upload', importBackup], ['Glossary — every term and panel explained', 'G', 'book-open', LEARN.glossary],
+            ['Install as an app', '', 'smartphone', install], [`${S.awake ? 'Let the screen sleep' : 'Keep the screen on'}`, '', 'sun', () => setAwake(!S.awake)],
             ['Take the tour', '', 'sparkles', () => { setPage('trade'); setTimeout(() => LEARN.tour(), 350); }],
             [`Explain on hover: turn ${LEARN.on ? 'off' : 'on'}`, '', 'info', () => { LEARN.setOn(!LEARN.on); K.toast(LEARN.on ? 'Hover explanations on' : 'Hover explanations off'); }],
             [`${$('#app').classList.contains('dense') ? 'Comfortable' : 'Compact'} layout`, '', 'layout-grid', () => { set().density = $('#app').classList.contains('dense') ? 'comfortable' : 'compact'; setDensity(set().density); resetRatchet(); save(); }], ['Risk disclaimer', '', 'shield-alert', () => window.open('/disclaimer', '_blank', 'noopener')],
@@ -1975,6 +2006,164 @@
         save.flush();   // record the acceptance at once, not after the usual delay
     }
 
+    // ══ Self-learning model + strategy lab (paper trading) ═════
+    // Saved with your data, so learning carries on across sessions and devices.
+    const lab = () => { const d = S.data; if (!d.lab || typeof d.lab !== 'object' || Array.isArray(d.lab)) d.lab = {}; const L = d.lab; L.s = L.s && typeof L.s === 'object' ? L.s : {}; L.open = Array.isArray(L.open) ? L.open : []; return L; };
+    const learnState = () => { const L = S.data.lab; return L && L.learn && Array.isArray(L.learn.w) ? L.learn : null; };
+    // Every minute: learn from windows that finished since last time.
+    function learnTick() {
+        if (FEED.c1.length < 200) return;
+        const L = lab(), before = L.learn;
+        const smp = TA.learnSamples(FEED.c1, [2, 4, 6, 8, 10, 12, 13], set().seasonal ? S.volProf : null);
+        const st = TA.learnRun(before, smp, set().autoCal ? S.cal : null);
+        L.learn = st;
+        if (!before || st.n !== before.n) save();
+        if (before && !before.promoted && st.promoted) K.toast('The self-learning model now beats the base model — its odds are in use', 5000);
+    }
+    // Every second: each lab rule may paper-enter this window once.
+    function labTick(m) {
+        if (!m || S.stale || m.inAvg || !m.w || m.w.elapsed < 0.5) return;
+        const L = lab(), w = m.w, mk = curMarket(w); if (!mk) return;
+        const asks = { yes: sideAsk(mk, 'yes'), no: sideAsk(mk, 'no') };
+        if (!(asks.yes > 0 && asks.yes < 1) && !(asks.no > 0 && asks.no < 1)) return;
+        const src = { model: m.pBase, learned: m.pL, consensus: TA.consensus(m.pBase, m.pMkt, S.consW) };
+        const have = new Set(L.open.filter(o => o.end === w.end).map(o => o.id));
+        let added = 0;
+        for (const r of TA.labRules()) {
+            if (have.has(r.id) || !isFinite(src[r.src])) continue;
+            const e = TA.labEntry(r, w.left, { yes: src[r.src], no: 1 - src[r.src] }, asks, set().brokerFee);
+            if (!e) continue;
+            L.open.push({ id: r.id, end: w.end, side: e.side, cost: +e.cost.toFixed(4), ticker: mk.ticker, strike: S.win.open });
+            added++;
+        }
+        if (L.open.length > 200) L.open = L.open.slice(-200);
+        if (added) save();
+    }
+    // Every few seconds: settle finished paper trades (official result when published).
+    function labSettle() {
+        const L = lab(), now = Date.now(); let changed = false;
+        L.open = L.open.filter(o => {
+            if (now < o.end + 3000) return true;
+            const r = windowResult(o.end, o.strike, o.ticker);
+            const late = now > o.end + 2 * 3600000;
+            if (!r || (r.src !== 'official' && !late)) return now < o.end + 6 * 3600000;   // wait for the official result
+            const won = (o.side === 'yes') === r.up;
+            L.s[o.id] = TA.labAdd(L.s[o.id], (won ? 1 : 0) - o.cost);
+            changed = true;
+            return false;
+        });
+        if (changed) { L.settled = (L.settled || 0) + 1; save(); }
+    }
+    function renderLab() {
+        const box = $('#lab'), pill = $('#lab-pill'), L = lab(), st = L.learn, sc = st ? TA.learnScore(st) : null;
+        const on = st && st.promoted && set().selfLearn !== false;
+        pill.className = 'pill ' + (on ? 'ok' : st && st.n ? 'warn' : '');
+        pill.textContent = !st || !st.n ? 'Starting' : on ? 'Learned odds in use' : st.promoted ? 'Ready (off)' : 'Learning';
+        const rows = Object.entries(L.s).map(([id, r]) => ({ id, ...TA.labStats(r), hist: r.hist })).sort((a, b) => (b.n >= 10) - (a.n >= 10) || (b.t || -9) - (a.t || -9) || b.total - a.total);
+        const best = TA.labBest(L), trades = rows.reduce((a, r) => a + r.n, 0), open = L.open.filter(o => o.end > Date.now()).length;
+        const pctx = v => (isFinite(v) ? (v >= 0 ? '+' : '') + fmt(v * 100, 1) + '%' : '—');
+        const learnHtml = !st || !st.n ? '<p class="empty">Learns from every finished 15-minute window in the price history, then keeps learning as new ones settle.</p>' : `
+            <div class="win-grid num">
+                <div class="kv" data-tip="Window snapshots the learner has trained on (minutes 2–13 of each window), across sessions."><small>Learned from</small><b>${fmt(st.n, 0)}</b></div>
+                <div class="kv" data-tip="Brier score of the base model vs the learned odds on the last ${sc.evalN} snapshots, each scored before the learner saw its result. Lower is better."><small>Error (Brier) base → learned</small><b>${fmt(sc.b0, 3)} → <span class="${sc.b1 < sc.b0 ? 'up' : 'down'}">${fmt(sc.b1, 3)}</span></b></div>
+                <div class="kv" data-tip="How often each called the right side on those snapshots."><small>Right calls</small><b>${pct(sc.h0, 0)} → ${pct(sc.h1, 0)}</b></div>
+            </div>
+            <p class="small" style="margin:8px 0 0">${sc.evalN < 200 ? `Testing itself: ${sc.evalN}/200 out-of-sample checks before it may take over.` : st.promoted ? `<b class="up">${pctx(sc.gain)} better</b> than the base model out of sample — ${on ? 'its odds now drive the picks.' : 'switched off in Settings.'}` : `Not better yet (${pctx(sc.gain)}), so the base model stays in charge.`}${TA.learnExplain(st.w).length ? ` It has learned that ${TA.learnExplain(st.w).join('; ')}.` : ''}</p>`;
+        const spark = h => { if (!h || h.length < 2) return ''; let c = 0; const pts = h.map(v => (c += v)); const lo = Math.min(0, ...pts), hi = Math.max(0, ...pts), sp = hi - lo || 1; return `<svg class="lab-spark" viewBox="0 0 100 24" preserveAspectRatio="none"><line x1="0" x2="100" y1="${(24 - (0 - lo) / sp * 24).toFixed(1)}" y2="${(24 - (0 - lo) / sp * 24).toFixed(1)}"/><polyline points="${pts.map((v, i) => `${(i / (pts.length - 1) * 100).toFixed(1)},${(24 - (v - lo) / sp * 24).toFixed(1)}`).join(' ')}" class="${c >= 0 ? 'pos' : 'neg'}"/></svg>`; };
+        const grade = g => ({ strong: '<span class="pill ok">Strong</span>', promising: '<span class="pill warn">Promising</span>', losing: '<span class="pill bad">Losing</span>', noise: '<span class="pill">Could be luck</span>', early: '<span class="pill">Too early</span>' })[g] || '';
+        box.innerHTML = `<p class="lab-h">Self-learning odds</p>${learnHtml}
+            <p class="lab-h" style="margin-top:14px">Strategy lab · paper trades</p>
+            <div class="fc-chips num"><span>Rules tested <b>27</b></span><span>Paper trades settled <b>${trades}</b></span><span>Open this window <b>${open}</b></span></div>
+            ${rows.length ? `<table class="tbl num lab-tbl"><thead><tr><th>Rule</th><th>Trades</th><th>Win</th><th>Avg / contract</th><th>Total</th><th></th></tr></thead><tbody>${rows.slice(0, 6).map(r => `<tr class="${best && r.id === best.id ? 'best' : ''}"><td>${esc(TA.labLabel(r.id))}${spark(r.hist)}</td><td>${r.n}</td><td>${pct(r.win, 0)}</td><td class="${r.avg > 0 ? 'up' : r.avg < 0 ? 'down' : ''}">${signed(r.avg, usd)}</td><td class="${r.total > 0 ? 'up' : r.total < 0 ? 'down' : ''}">${signed(r.total, usd)}</td><td>${grade(r.grade)}</td></tr>`).join('')}</tbody></table>`
+                : '<p class="empty">The lab paper-trades 27 rules every window (which odds, how much edge, when to enter) at the real Kalshi ask. Results appear as windows settle.</p>'}
+            <div class="lab-foot">${best ? `<p class="small" style="margin:0">Best so far: <b>${esc(TA.labLabel(best.id))}</b> — ${signed(best.avg, usd)} per contract over ${best.n} trades (${best.grade === 'strong' ? 'unlikely to be luck' : 'could still be luck'}).</p><button class="btn sm" id="lab-apply" data-tip="Sets your minimum edge to this rule’s, and switches consensus / learned odds to match its odds source.">Use its settings</button>` : '<p class="small dim" style="margin:0">Hypothetical results with no real money; fees included. A rule needs 15+ trades and a positive average to be named best.</p>'}</div>`;
+        const ap = $('#lab-apply'); if (ap) ap.onclick = () => applyLab(best);
+    }
+    async function applyLab(best) {
+        if (!best) return;
+        const [src, e, t] = best.id.split('|'), st = set();
+        if (!await K.confirm('Use this rule’s settings?', `Minimum edge → ${Math.round(e * 100)}¢${src === 'consensus' ? ', consensus odds on' : src === 'learned' ? ', learned odds on' : ', consensus odds off'}. Its entry timing (“${t}”) is a guide — you still decide when to trade.`, 'Apply', false)) return;
+        st.minEdge = +e; if (src === 'consensus') st.consensus = true; else st.consensus = false; if (src === 'learned') st.selfLearn = true;
+        st.labTiming = t; save(); K.toast('Applied ✓'); renderLab();
+    }
+
+    // ══ Feature: why this probability ═════════════════════════
+    function stepsHtml(m) {
+        if (!m || !m.steps || !m.steps.length) return '';
+        let prev = null;
+        return `<div class="steps-why"><p class="lab-h" style="margin:10px 0 4px">How the model got to ${pct(m.pUp, 1)} UP</p>${m.steps.map(s => { const d = prev == null ? null : s.p - prev; prev = s.p; return `<div class="sw-row num" data-tip="${esc(s.tip)}"><span>${esc(s.k)}</span><b>${pct(s.p, 1)}</b><em class="${d == null ? 'dim' : d > 0.0005 ? 'up' : d < -0.0005 ? 'down' : 'dim'}">${d == null ? 'start' : signed(d * 100, v => fmt(v, 1)) + ' pts'}</em></div>`; }).join('')}</div>`;
+    }
+
+    // ══ Feature: live tab title ═══════════════════════════════
+    // Price, call and time left in the browser tab / app switcher.
+    function tabTitle(m) {
+        if (set().tabTitle === false || !m || !FEED.last) return;
+        const p = m.pUp, t = `${fmt(m.price, 0)} ${p >= 0.5 ? '▲' : '▼'}${Math.round(Math.max(p, 1 - p) * 100)}% · ${mmss(m.w.left)} — Trade`;
+        if (document.title !== t) document.title = t;
+    }
+
+    // ══ Feature: keep the screen awake ════════════════════════
+    let awakeLock = null;
+    async function setAwake(on) {
+        S.awake = on;
+        try {
+            if (on && 'wakeLock' in navigator && document.visibilityState === 'visible') { awakeLock = await navigator.wakeLock.request('screen'); awakeLock.addEventListener('release', () => { awakeLock = null; }); }
+            else if (!on && awakeLock) { await awakeLock.release(); awakeLock = null; }
+        } catch (e) { if (on) K.toast('This browser can’t keep the screen on'); }
+    }
+    document.addEventListener('visibilitychange', () => { if (S.awake && document.visibilityState === 'visible' && !awakeLock) setAwake(true); });
+
+    // ══ Feature: install as an app ════════════════════════════
+    let installEvt = null;
+    addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; });
+    const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+    async function install() {
+        if (standalone()) return K.toast('Already installed ✓');
+        if (installEvt) { installEvt.prompt(); try { await installEvt.userChoice; } catch (e) { } installEvt = null; return; }
+        const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+        K.modal({ title: 'Install Trade as an app', body: `<p style="margin-top:0">It opens full-screen from your home screen, without the browser bars — more room for the terminal.</p><ol class="terms-list">${ios ? '<li>Tap the <b>Share</b> button in Safari.</li><li>Choose <b>Add to Home Screen</b>.</li><li>Tap <b>Add</b>.</li>' : '<li>Open your browser’s menu (⋮).</li><li>Choose <b>Install app</b> or <b>Add to Home screen</b>.</li>'}</ol><p class="small dim">You still unlock it with your code; nothing private is stored in the app.</p>`, actions: [{ label: 'OK' }] });
+    }
+
+    // ══ Feature: undo deletes ═════════════════════════════════
+    let undoT = 0;
+    function undoToast(msg, restore) {
+        $$('.undo-toast').forEach(e => e.remove()); clearTimeout(undoT);
+        const el = h(`<div class="undo-toast" role="status"><span>${esc(msg)}</span><button class="btn sm">Undo</button></div>`);
+        document.body.appendChild(el);
+        $('button', el).onclick = () => { restore(); el.remove(); clearTimeout(undoT); K.toast('Restored'); };
+        undoT = setTimeout(() => el.remove(), 7000);
+    }
+
+    // ══ Phones: a tidy header with a menu ═════════════════════
+    function menu() {
+        if ($('.sheet')) return;
+        const items = [
+            ['glossary', 'book-open', 'Glossary', 'Every term and panel explained'],
+            ['focus', 'maximize', 'Focus view', 'Big clock, price and the pick'],
+            ['awake', 'sun', S.awake ? 'Let the screen sleep' : 'Keep the screen on', 'While the terminal is open'],
+            ['install', 'smartphone', 'Install as an app', 'Full-screen from your home screen'],
+            ['layout', 'layout-grid', 'Customize layout', 'Move, resize and hide panels'],
+            ['tour', 'sparkles', 'Take the tour', 'A quick walk-through'],
+            ...(S.role === 'owner' ? [['admin', 'users', 'Admin', 'Users, access and the waitlist']] : []),
+            ['settings', 'settings', 'Settings', 'Bankroll, risk, alerts, backup'],
+            ['lock', 'lock', 'Lock now', 'Locks the terminal on this device']
+        ];
+        const el = h(`<div class="sheet" role="dialog" aria-modal="true" aria-label="Menu"><div class="sheet-bg"></div><div class="sheet-card"><div class="sheet-grab"></div><div class="sheet-grid">${items.map(([k, ic, t, d]) => `<button data-m="${k}" title="${esc(d)}">${I(ic, 'sm')}<b>${esc(t)}</b></button>`).join('')}</div></div></div>`);
+        document.body.appendChild(el);
+        requestAnimationFrame(() => el.classList.add('open'));
+        const close = () => { el.classList.remove('open'); setTimeout(() => el.remove(), 220); };
+        $('.sheet-bg', el).onclick = close;
+        el.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+        el.onclick = e => {
+            const b = e.target.closest('[data-m]'); if (!b) return;
+            close();
+            const k = b.dataset.m;
+            ({ glossary: LEARN.glossary, focus: () => setFocus(true), awake: () => { setAwake(!S.awake); K.toast(S.awake ? 'Screen stays on' : 'Screen can sleep'); }, install, layout: () => setEditing(true), tour: () => { setPage('trade'); setTimeout(() => LEARN.tour(), 300); }, admin: () => { location.href = '/trade/admin/'; }, settings, lock: () => TR.lock('locked') })[k]();
+        };
+        $('button', el).focus();
+    }
+
+
     // ══ Compact layout (smaller screens) ══════════════════════
     // 'auto' (default) goes compact on short screens, e.g. a 768 px-tall laptop.
     function setDensity(d) { const on = d === 'compact' || (d !== 'comfortable' && innerHeight < 820); $('#app').classList.toggle('dense', on); chartDirty = true; }
@@ -2007,6 +2196,7 @@
                 S.data.settings = { ...DEFAULTS, ...(d.settings || {}) };
                 S.data.settings.ov = { ...DEFAULTS.ov, ...((d.settings && d.settings.ov) || {}) };
                 ['journal', 'alerts', 'scorecard', 'paper'].forEach(k => { if (Array.isArray(d[k])) S.data[k] = d[k]; });
+                if (d.lab && typeof d.lab === 'object' && !Array.isArray(d.lab)) S.data.lab = d.lab;
             }
         } catch (e) { K.toast('Couldn’t load your saved data: ' + e.message, 4000); }
         TR.autoLock(set().autoLock);
@@ -2022,6 +2212,7 @@
         $('#btn-recap').innerHTML = `${I('copy', 'sm')} Copy`; $('#btn-recap').onclick = copyRecap;
         $('#btn-cmdk').innerHTML = I('search'); $('#btn-cmdk').onclick = palette;
         $('#btn-learn').innerHTML = I('book-open'); $('#btn-learn').onclick = LEARN.glossary;
+        $('#btn-more').innerHTML = I('ellipsis'); $('#btn-more').onclick = menu;
         setDensity(set().density);
         swipeTabs();
         $('#tabs').onclick = e => { const b = e.target.closest('[data-go]'); if (b) setPage(b.dataset.go); };
@@ -2069,7 +2260,7 @@
         FEED.on('book', renderBook);
         FEED.on('candles', () => { chartDirty = true; });
         const profile = () => { S.volProf = TA.volProfile(S.series[900] || [], FEED.c1); };
-        FEED.on('history', () => { profile(); renderBacktest(); renderTiming(); renderHistory(); flipHistory(); });
+        FEED.on('history', () => { profile(); renderBacktest(); renderTiming(); renderHistory(); flipHistory(); learnTick(); });
         renderJournal(); renderAlerts(); renderEdge();
 
         await Promise.all([FEED.start(), loadSeries(900), loadSeries(3600), loadMarkets()]);
@@ -2090,7 +2281,7 @@
             if (shown('ladder')) renderLadder(m);
             if (shown('heat')) renderHeat();
             const ck = renderChecklist(m, ranked); renderForecast(m); renderPositions(m); checkSmart(m, ck);
-            renderTicket(m); renderFocus(m); checkContractAlerts(m);
+            renderTicket(m); renderFocus(m); checkContractAlerts(m); labTick(m); tabTitle(m);
             if (shown('whatif')) renderWhatIf(m);
             if (shown('kbook')) renderKbook(m);
             if (shown('kflow')) renderKflow(m);
@@ -2103,13 +2294,13 @@
         if (!LEARN.tourDone()) setTimeout(() => { if (!$('.modal') && !S.focus) { setPage('trade'); setTimeout(() => LEARN.tour(), 300); } }, 1500);
         renderHistory(); setInterval(renderHistory, 15000);
         const slow = () => {
-            settleAll(); renderPaper(); renderRisk(); renderMtf(); renderLevels(); renderKscore();
-            [['vol', renderVol], ['edge', renderEdge], ['outlook', renderOutlook], ['calendar', renderCalendar], ['discipline', renderDiscipline], ['recap', renderRecap]].forEach(([id, f]) => { if (shown(id)) f(); });
+            settleAll(); labSettle(); renderPaper(); renderRisk(); renderMtf(); renderLevels(); renderKscore();
+            [['vol', renderVol], ['edge', renderEdge], ['outlook', renderOutlook], ['calendar', renderCalendar], ['discipline', renderDiscipline], ['recap', renderRecap], ['lab', renderLab]].forEach(([id, f]) => { if (shown(id)) f(); });
         };
         // Opening a tab draws its panels straight away.
         S.redraw = () => { analyse(); slow(); renderHistory(); chartDirty = true; if (shown('chart')) renderChart(); if (shown('tape')) renderTape(); };
         slow(); setInterval(slow, 5000);
-        const tests = () => { renderBacktest(); renderTiming(); flipHistory(); };
+        const tests = () => { renderBacktest(); renderTiming(); flipHistory(); learnTick(); };
         tests(); setInterval(tests, 60000);
         setInterval(loadMarkets, 5000);
         loadKalshi(); setInterval(loadKalshi, 3000);

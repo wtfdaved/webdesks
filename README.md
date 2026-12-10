@@ -199,6 +199,32 @@ the site, never indexed, never cached, same Glass look.
   sizer, trade journal (CSV export), price alerts and an alert when a contract
   shows edge. Keys: `1–4` timeframe, `L` lock, `S` settings, `J` journal, `A` alert.
 
+**v0.52 additions**
+- **Calmer phone header** — two rows plus a slim quote line (123 px instead of
+  ~380): brand, feed, search and a menu; the price can no longer run under the
+  window clock. Glossary, focus, layout, admin, settings and lock live in a
+  menu of tiles (⋯). Labels wrap instead of being cut off; toasts sit above the
+  dock.
+- **Self-learning model** (Journal → Model lab) — a small logistic model learns
+  from every finished window how to correct the base odds (momentum, trend,
+  volatility, time left). Every snapshot is scored *before* it learns from it,
+  and the learned odds are only used once they beat the base model on 200+
+  unseen snapshots. It keeps learning across sessions (saved with your data)
+  and explains what it has learned in plain words.
+- **Strategy lab** — 27 rules (model / learned / consensus odds × 3¢ / 6¢ / 10¢
+  minimum edge × early / mid / late entry) paper-trade every window at the real
+  Kalshi ask, settle on the official result, and report trades, win rate,
+  average and total per contract, drawdown and whether the edge is likely real
+  (t-statistic). “Use its settings” applies the best rule's edge and odds source.
+- Five new features:
+  1. **Why this probability** — the forecast's “More detail” shows each step
+     from the raw odds to the final number.
+  2. **Install as an app** — manifest and icons, so Trade opens full-screen
+     from the home screen (steps shown on iPhone).
+  3. **Keep the screen on** while trading (menu or Ctrl/⌘ K).
+  4. **Live tab title** — price, call and time left in the browser tab.
+  5. **Undo** for deleted trades and alerts (no more confirm dialogs).
+
 **v0.51 additions**
 - **Fits the window** — the chart sizes itself to your screen, and the pick
   and forecast beside it are tighter (top two reasons shown, the rest one click

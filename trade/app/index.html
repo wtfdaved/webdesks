@@ -9,6 +9,12 @@
     <meta name="theme-color" content="#1d1916">
     <meta name="color-scheme" content="dark">
     <link rel="icon" type="image/svg+xml" href="/trade/icon.svg">
+    <link rel="manifest" href="/trade/manifest.webmanifest">
+    <link rel="apple-touch-icon" href="/trade/icon-180.png">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Trade">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -42,6 +48,7 @@
             <div class="t-icons">
                 <span id="clock" class="small dim num" title="New York time"></span>
                 <a class="btn sm rh-link" href="https://robinhood.com/crypto/BTC" target="_blank" rel="noopener noreferrer" title="Open Bitcoin on Robinhood">Robinhood ↗</a>
+                <button class="icon-btn" id="btn-more" title="Menu" aria-label="Menu"></button>
                 <button class="icon-btn" id="btn-learn" title="Glossary & tour (G)"></button>
                 <button class="icon-btn" id="btn-cmdk" title="Search panels & actions (Ctrl/⌘ K)"></button>
                 <button class="icon-btn" id="btn-focus" title="Focus view (F)"></button>
@@ -196,6 +203,10 @@
                 <section class="pn glass" data-p="recap" data-title="Today’s recap">
                     <div class="pn-h"><h2>Today’s recap</h2><span class="sp"></span><button class="btn sm" id="btn-recap">Copy</button></div>
                     <div id="recap"></div>
+                </section>
+                <section class="pn glass" data-p="lab" data-title="Model lab">
+                    <div class="pn-h"><h2>Model lab</h2><span class="sp"></span><span class="pill" id="lab-pill">—</span></div>
+                    <div id="lab"></div>
                 </section>
                 <section class="pn glass" data-p="calendar" data-title="P&amp;L calendar">
                     <div class="pn-h"><h2>P&amp;L calendar</h2><span class="sp"></span><button class="icon-btn xs" id="cal-prev" title="Previous month"></button><span class="small num" id="cal-title"></span><button class="icon-btn xs" id="cal-next" title="Next month"></button></div>
