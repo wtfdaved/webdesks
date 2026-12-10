@@ -33,7 +33,7 @@
         <div class="a-wrap">
             <div class="a-stats num" id="stats"></div>
             <div class="seg a-tabs" id="a-tabs" role="tablist">
-                <button data-tab="users" class="on">Users</button><button data-tab="waitlist">Waitlist <span class="badge" id="wl-n"></span></button><button data-tab="inbox">Inbox <span class="badge" id="ib-n"></span></button><button data-tab="members">Trade members</button><button data-tab="audit">Security log</button>
+                <button data-tab="users" class="on">Users</button><button data-tab="waitlist">Waitlist <span class="badge" id="wl-n"></span></button><button data-tab="inbox">Inbox <span class="badge" id="ib-n"></span></button><button data-tab="members">Trade members</button><button data-tab="safety">Safety</button><button data-tab="audit">Security log</button>
             </div>
 
             <section class="pn glass" data-tabp="users">
@@ -41,9 +41,11 @@
                 <p class="small dim" style="margin:0 0 10px">Every WebDesks account. Turn features off for someone, ban an account from the whole site, or give Trade access. Restrictions are enforced by the database, not just hidden.</p>
                 <form id="u-find" class="row" style="gap:8px;flex-wrap:wrap" autocomplete="off">
                     <input class="inp" id="u-q" placeholder="Search name, @username or email" maxlength="120" spellcheck="false" autocapitalize="off" style="flex:1;min-width:200px">
-                    <select class="inp" id="u-filter" style="width:auto"><option value="all">Everyone</option><option value="trade">Trade members</option><option value="waitlist">On the waitlist</option><option value="restricted">Restricted</option><option value="banned">Banned</option><option value="no2fa">No two-step</option></select>
+                    <select class="inp" id="u-filter" style="width:auto"><option value="all">Everyone</option><option value="trade">Trade members</option><option value="waitlist">On the waitlist</option><option value="restricted">Restricted</option><option value="banned">Banned</option><option value="no2fa">No two-step</option><option value="suspicious">Look suspicious</option><option value="unverified">Email not confirmed</option><option value="verified">Email confirmed</option><option value="disposable">Throwaway email</option></select>
                     <button class="btn primary">Search</button>
                 </form>
+                <div class="row gap" style="margin-top:10px;flex-wrap:wrap"><button class="btn sm" id="u-all">Select all on this page</button><button class="btn sm" id="u-csv"></button></div>
+                <div class="bulk-bar" id="u-bulk" hidden></div>
                 <div id="users" style="margin-top:12px"><span class="spinner"></span></div>
                 <div class="row" style="justify-content:center;gap:8px;margin-top:10px" id="u-pager"></div>
             </section>
@@ -80,6 +82,11 @@
                 <div id="inbox"><span class="spinner"></span></div>
             </section>
 
+            <section class="pn glass" data-tabp="safety" hidden>
+                <div class="pn-h"><h2>Safety &amp; access</h2></div>
+                <div id="safety"><span class="spinner"></span></div>
+            </section>
+
             <section class="pn glass" data-tabp="audit" hidden>
                 <div class="pn-h"><h2 id="aud-h"></h2><span class="sp"></span><span class="small dim">last 200 events · kept 180 days</span></div>
                 <div id="audit"></div>
@@ -94,6 +101,7 @@
     <script src="/secure/icons.js" defer></script>
     <script src="/secure/kit.js" defer></script>
     <script src="/trade/core.js" defer></script>
+    <script src="/tool-routes.js"></script>
     <script src="admin.js" defer></script>
 </body>
 </html>

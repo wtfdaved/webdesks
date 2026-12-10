@@ -775,3 +775,20 @@ input.switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2
 .mail-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 0 0 12px; padding: 10px 12px; border-radius: 14px; background: rgba(255, 255, 255, .045); border: 1px solid rgba(255, 255, 255, .08); }
 .mail-strip .sp { flex: 1; }
 .cm-body { min-height: 220px; resize: vertical; font: 13.5px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; }
+/* People & safety */
+.linkish { background: none; border: 0; padding: 0; font: inherit; color: var(--accent); cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.member.sel { outline: 2px solid var(--accent); outline-offset: -2px; }
+.u-pick input { width: 20px; height: 20px; accent-color: var(--accent); cursor: pointer; }
+.bulk-bar { position: sticky; top: 8px; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0 0; padding: 10px 12px; border-radius: 14px; background: rgba(91, 123, 255, .16); border: 1px solid rgba(91, 123, 255, .4); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+.bulk-bar .sp { flex: 1; }
+.acc-grid.tools { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
+.acc-grid.tools .acc { padding: 7px 10px; }
+.acc .inp.sm { width: auto; min-height: 30px; padding: 3px 8px; font-size: 12.5px; }
+.sf { padding: 14px 0; border-bottom: 1px solid rgba(255, 255, 255, .07); }
+.sf:last-child { border-bottom: 0; }
+.sf h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; font-size: 15px; }
+.sf-tools summary { cursor: pointer; font-weight: 600; margin: 10px 0 6px; }
+.sf-doms { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.sf-doms .linkish { color: inherit; text-decoration: none; margin-left: 4px; }
+.det-real { display: flex; flex-wrap: wrap; gap: 6px; }
+.det-ev { max-height: 220px; overflow: auto; }
