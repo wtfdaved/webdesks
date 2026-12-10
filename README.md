@@ -199,6 +199,25 @@ the site, never indexed, never cached, same Glass look.
   sizer, trade journal (CSV export), price alerts and an alert when a contract
   shows edge. Keys: `1–4` timeframe, `L` lock, `S` settings, `J` journal, `A` alert.
 
+**Site update — email you can work with**
+- **Confirmations:** people who use the contact form or request Trade access
+  get a short fixed-text confirmation (once per address per day, at most 200 a
+  day; nothing they typed is echoed back, so the form can't be used to spam).
+- **Reply from Admin → Inbox:** pick a template, edit it, and send from the
+  site (Reply-To hello@webdesks.app, so answers land in your inbox) — or open
+  it in your email app. Replied messages are marked done with the time.
+- **Welcome emails:** granting Trade from the Inbox or approving the Waitlist
+  offers a ready “You're in” email with the setup steps.
+- **Email health:** Inbox shows whether sending is on, sent/failed today, a
+  “Send test email” button and a delivery log with Resend's error for any
+  failure; each message shows “Alert failed” / “Confirmed to sender” / “Replied”.
+- **Email me today's recap** from the Journal tab (or Ctrl/⌘ K), to your own
+  account address, up to 5 a day.
+- Owner/member email goes through `/api/trade/mail`: same-site, the unlocked
+  Trade cookie and your two-step session; the database picks the recipient and
+  rate-limits; every send is logged and audited.
+- **Database:** apply `supabase/migrations/20261212120000_site_mail.sql`.
+
 **Site update — reading & reply comforts**
 - **Articles:** a thin reading-progress bar and an “On this page” contents list
   (open on desktop, folded on phones) that highlights where you are (`ux.js`).

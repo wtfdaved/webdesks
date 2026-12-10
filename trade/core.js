@@ -27,6 +27,24 @@
         return data;
     };
 
+    // Email through /api/trade/mail (owner tools, member recap). Sends the
+    // member's own session so the database can check who is asking.
+    TR.mail = async (action, payload = {}) => {
+        const sb = await K.client();
+        const { data } = await sb.auth.getSession();
+        const jwt = data && data.session && data.session.access_token;
+        if (!jwt) { const e = new Error('Sign in again to send email.'); throw e; }
+        const res = await fetch('/api/trade/mail', {
+            method: 'POST', credentials: 'same-origin', cache: 'no-store',
+            headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + jwt },
+            body: JSON.stringify({ action, ...payload })
+        });
+        const j = await res.json().catch(() => ({}));
+        if (res.status === 401 || j.error === 'locked') { TR.lock('expired'); throw new Error('Locked'); }
+        if (!j.ok) throw new Error(j.error || 'Couldn’t send.');
+        return j;
+    };
+
     // Hand the token to the edge so it sets the HttpOnly cookie.
     TR.establish = async token => {
         const res = await fetch('/api/trade/session', {
