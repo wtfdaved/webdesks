@@ -535,3 +535,75 @@ input.switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2
 .u-flags { display: inline-flex; flex-wrap: wrap; gap: 4px; }
 .u-pager { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 8px; }
 #wl-why { width: 100%; min-height: 70px; resize: vertical; }
+
+/* ═══ v0.50 — sleeker dock, late flips, health, recap, command palette ═══ */
+/* Dock: one clean frosted pill — a single soft shadow, a hairline border and a
+   faint top highlight. No partial gloss layer (that was what looked broken). */
+.t-tabs.dock {
+    gap: 2px; padding: 5px;
+    background: rgba(16, 16, 24, .58);
+    border: 1px solid rgba(255, 255, 255, .1);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .07), 0 0 0 .5px rgba(0, 0, 0, .35), 0 14px 36px -10px rgba(0, 0, 0, .6);
+    -webkit-backdrop-filter: blur(22px) saturate(135%); backdrop-filter: blur(22px) saturate(135%);
+}
+.t-tabs.dock::before { content: none; display: none; }
+.t-tabs.dock .lens { top: 5px; bottom: 5px; background: rgba(255, 255, 255, .11); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .07), inset 0 1px 0 rgba(255, 255, 255, .1); transition: transform .45s cubic-bezier(.32, 1.2, .5, 1), width .35s cubic-bezier(.32, 1.2, .5, 1); }
+@keyframes lens-squish { 0% { scale: 1 1; } 40% { scale: 1.05 .94; } 100% { scale: 1 1; } }
+.t-tabs.dock button { height: 40px; padding: 0 15px; font-size: 13px; font-weight: 600; letter-spacing: -.005em; color: rgba(255, 255, 255, .58); }
+.t-tabs.dock button:hover { color: rgba(255, 255, 255, .9); }
+.t-tabs.dock button.on { color: #fff; }
+.t-tabs.dock .ti svg { width: 17px; height: 17px; }
+.t-tabs.dock .dot { top: 8px; right: 9px; width: 5px; height: 5px; box-shadow: 0 0 0 2px rgba(16, 16, 24, .9); }
+@media (max-width: 760px) {
+    .t-tabs.dock { border-radius: 26px; padding: 5px; background: rgba(16, 16, 24, .62); border-top: 1px solid rgba(255, 255, 255, .1); }
+    .t-tabs.dock .lens { border-radius: 21px; }
+    .t-tabs.dock button { height: 52px; border-radius: 21px; font-size: 10.5px; padding: 0; }
+    .t-tabs.dock .dot { top: 7px; right: calc(50% - 16px); }
+}
+
+/* Late flips */
+.lf-top { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.lf-top .kv b { font-size: 20px; font-weight: 800; }
+.lf-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 10px; }
+.lf-h { margin: 0 0 6px; font-size: 10.5px; color: var(--dim); text-transform: uppercase; letter-spacing: .05em; font-weight: 700; }
+.lf-row { display: grid; grid-template-columns: 70px 1fr 40px; gap: 8px; align-items: center; font-size: 12px; padding: 3px 6px; border-radius: 8px; }
+.lf-row.on { background: rgba(91, 123, 255, .16); }
+.lf-row i { height: 7px; border-radius: 5px; background: rgba(255, 255, 255, .07); overflow: hidden; }
+.lf-row u { display: block; height: 100%; border-radius: 5px; background: linear-gradient(90deg, rgba(255, 189, 89, .5), rgba(255, 91, 91, .85)); transition: width .5s; }
+.lf-row u.g { background: linear-gradient(90deg, rgba(52, 210, 123, .35), rgba(52, 210, 123, .85)); }
+.lf-row b { text-align: right; }
+.lf-spark { display: flex; align-items: flex-end; gap: 4px; height: 44px; margin-top: 12px; }
+.lf-spark i { flex: 1; border-radius: 4px 4px 2px 2px; background: rgba(255, 255, 255, .12); position: relative; }
+.lf-spark i.mid { background: rgba(255, 189, 89, .55); }
+.lf-spark i.hi { background: rgba(255, 91, 91, .7); }
+.lf-spark span { position: absolute; inset: auto 0 100% 0; text-align: center; font-size: 9.5px; color: var(--dim); font-style: normal; }
+@media (max-width: 760px) { .lf-grid { grid-template-columns: 1fr; } .lf-top .kv b { font-size: 17px; } }
+
+/* System health */
+.hl-row { display: grid; grid-template-columns: 10px 1fr auto; grid-template-rows: auto auto; column-gap: 10px; align-items: center; padding: 6px 0; border-bottom: 1px solid rgba(255, 255, 255, .05); font-size: 12.5px; }
+.hl-row i { grid-row: span 2; width: 8px; height: 8px; border-radius: 50%; background: var(--up); box-shadow: 0 0 8px rgba(52, 210, 123, .6); }
+.hl-row i.warn { background: var(--gold); box-shadow: 0 0 8px rgba(255, 189, 89, .6); }
+.hl-row i.bad { background: var(--down); box-shadow: 0 0 8px rgba(255, 91, 91, .6); }
+.hl-row small { grid-column: 2 / 4; color: var(--dim); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.recap-pre { white-space: pre-wrap; font-size: 12.5px; background: rgba(0, 0, 0, .25); padding: 12px; border-radius: 12px; }
+.terms-list { padding-left: 18px; margin: 10px 0; font-size: 13.5px; color: var(--muted); }
+.terms-list li { margin-bottom: 6px; }
+.disclaimer a { color: var(--muted); }
+.pn.flash { animation: pn-flash 1.2s ease; }
+@keyframes pn-flash { 0%, 40% { box-shadow: 0 0 0 2px var(--accent), 0 0 30px rgba(91, 123, 255, .45); } 100% { box-shadow: none; } }
+
+/* Command palette */
+.cmdk { position: fixed; inset: 0; z-index: 90; display: flex; justify-content: center; align-items: flex-start; padding: min(14vh, 120px) 16px 16px; }
+.cmdk-bg { position: absolute; inset: 0; background: rgba(8, 8, 12, .5); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
+.cmdk-card { position: relative; width: min(560px, 100%); border-radius: 20px; overflow: hidden; background: rgba(24, 22, 32, .82); border: 1px solid rgba(255, 255, 255, .12); box-shadow: 0 30px 80px -20px rgba(0, 0, 0, .75); -webkit-backdrop-filter: blur(28px) saturate(150%); backdrop-filter: blur(28px) saturate(150%); animation: pg-in .2s ease; }
+.cmdk-in { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-bottom: 1px solid rgba(255, 255, 255, .08); color: var(--dim); }
+.cmdk-in input { flex: 1; border: 0; outline: 0; background: none; color: var(--text); font: inherit; font-size: 15.5px; }
+.cmdk-in kbd, .tbl kbd { font: 600 11px/1 inherit; padding: 4px 6px; border-radius: 6px; background: rgba(255, 255, 255, .08); color: var(--muted); }
+.cmdk-list { padding: 6px; }
+.cmdk-list button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px; border: 0; border-radius: 12px; background: none; color: var(--text); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.cmdk-list button span { flex: 1; }
+.cmdk-list button small { color: var(--dim); font-size: 11.5px; }
+.cmdk-list button.on, .cmdk-list button:hover { background: rgba(255, 255, 255, .08); }
+.lock-legal { position: fixed; left: 0; right: 0; bottom: calc(10px + env(safe-area-inset-bottom)); margin: 0; text-align: center; font-size: 12px; color: var(--dim); pointer-events: none; }
+.lock-legal a { color: var(--muted); pointer-events: auto; }

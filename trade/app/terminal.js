@@ -237,6 +237,7 @@
         if (!op) return null;
         if (prevStart && prevStart !== w.start) onWindowEnd(S.win, price);
         S.win = { start: w.start, end: w.end, open: op.price, src: op.src };
+        trackFlip(w, price, op.price, now);
         const closes = FEED.c1.map(c => c.c);
         if (closes.length) closes[closes.length - 1] = price;
         let ewma = TA.ewmaVol(closes.slice(-240));
@@ -272,6 +273,7 @@
         S.ptrack.push({ x: w.elapsed / 15, y: pUp, m: mid0, d: price - op.price });
         if (S.ptrack.length > 1000) S.ptrack.splice(1, 1);
         snap(w, pRaw, op.price, mid0);
+        model.flip = flipInfo(model);
         return model;
     }
 
@@ -289,7 +291,11 @@
         const r = S.data.scorecard.find(x => x.start === win.start);
         const est = S.settles.get(win.end);
         const c = FEED.c1.find(c => c.t * 1000 === win.end - 60000);
-        if (r) { r.close = isFinite(est) ? est : c ? TA.settleEstimate(null, c) : price; r.up = r.close >= r.open; save(); }
+        if (r) {
+            r.close = isFinite(est) ? est : c ? TA.settleEstimate(null, c) : price; r.up = r.close >= r.open;
+            if (S.flip && S.flip.start === win.start) { r.x3 = flipsSince(S.flip, win.end - 180000); r.x5 = flipsSince(S.flip, win.end - 300000); }
+            save();
+        }
         S.lastBestKey = '';
         setTimeout(settleAll, 3000);
     }
@@ -356,7 +362,7 @@
         // Also every 5 minutes for the model-vs-market scoreboard.
         if (document.hidden || (!waiting && now - (S.settledAt || 0) < 300000)) return;
         S.settledAt = now;
-        try { S.settledMk = await FEED.markets('settled'); settleAll(); } catch (e) { if (e.locked) TR.lock('expired'); }
+        try { S.settledMk = await FEED.markets('settled'); S.ts.st = Date.now(); settleAll(); } catch (e) { if (e.locked) TR.lock('expired'); }
     }
     // Spot trades with a stop or target close themselves when price gets there.
     function spotExits(price) {
@@ -401,7 +407,7 @@
         try {
             const mk = await FEED.markets('open');
             S.markets = mk.filter(m => Date.parse(m.close_time) > Date.now()).sort((a, b) => Date.parse(a.close_time) - Date.parse(b.close_time)).slice(0, 12);
-            S.mkErr = '';
+            S.mkErr = ''; S.ts.mk = Date.now();
         } catch (e) {
             if (e.locked) return TR.lock('expired');
             S.mkErr = 'Contracts unavailable';
@@ -434,6 +440,7 @@
         if (model.w.left < 1 || model.w.elapsed < 0.5) c -= 1;
         return Math.max(1, Math.min(5, c));
     }
+    const flipCk = m => (m && m.flip && m.w.left <= 5 ? { n: m.flip.n, hold: m.flip.hold, lead: m.flip.lead } : null);
     function renderRec(model, ranked) {
         const el = $('#rec');
         if (!model) { el.className = 'rec'; el.innerHTML = '<div class="empty">Waiting for live prices…</div>'; S.rec = null; return; }
@@ -446,7 +453,11 @@
             ...topSigs.map(s => `${s.name}: ${s.note.toLowerCase()} (${s.value}).`),
             ...(model.regime ? [`Volatility ${model.regime.label.toLowerCase()} (×${fmt(model.regime.ratio, 2)} vs usual for this hour)${model.cal && model.cal.use ? '; probabilities self-calibrated' : ''}${S.mtf && S.mtf.total ? `; timeframes ${S.mtf.side === 'flat' ? 'mixed' : S.mtf.agree + '/' + S.mtf.total + ' ' + (S.mtf.side === 'up' ? 'bullish' : 'bearish')}` : ''}.`] : [])
         ];
-        const warn = w.elapsed < 0.5 ? 'Window just opened — the strike may still be setting.' : w.left < 1 ? 'Settlement averaging is under way (last 60 s) — see the settlement tracker; new entries rarely pay after fees.' : '';
+        const fl = model.flip;
+        // Always one line (so the tile never grows mid-window): history early on, live odds of holding late.
+        if (fl && w.left <= 5 && w.left >= 1 && fl.n >= 10 && fl.lead) why.push(`Late flips: leaders ${fmt(fl.bps, 1)} bp ahead with ${fl.L} min left held ${pct(fl.hold, 0)} of ${fl.n} windows; ${fl.x3} flip${fl.x3 === 1 ? '' : 's'} in the last 3 min so far.`);
+        else if (S.lf && S.lf.n) why.push(`Late flips: ${fmt(S.lf.avgFlips, 1)} per window in the last ${S.lf.lastMin} min lately (${pct(S.lf.anyFlip, 0)} of windows flip); tracked live from 5:00 left.`);
+        const warn = S.stale ? `Data is stale (${S.stale}) — don’t trade on these numbers until it updates.` : w.elapsed < 0.5 ? 'Window just opened — the strike may still be setting.' : w.left < 1 ? 'Settlement averaging is under way (last 60 s) — see the settlement tracker; new entries rarely pay after fees.' : '';
         const confBars = n => `<span class="conf">${[1, 2, 3, 4, 5].map(i => `<i class="${i <= n ? 'on' : ''}"></i>`).join('')}</span>`;
         const plan = TA.spotPlan(model.price, model.score + (p - 0.5) * 1.2, model.atr1m, Math.max(w.left, 5));
         const spot = plan.dir === 'flat' ? 'Spot BTC: no clear edge — stay flat.' :
@@ -738,9 +749,11 @@
             <label class="check"><input type="checkbox" id="s-sound" ${st.sound ? 'checked' : ''}> Sounds</label>
             <label class="check"><input type="checkbox" id="s-notify" ${st.notify ? 'checked' : ''}> Desktop notifications when this tab is in the background</label>
             <hr style="border:0;border-top:1px solid var(--line);margin:16px 0">
+            <div class="row gap" style="margin-bottom:8px"><button class="btn sm" id="s-exp">${I('download', 'sm')} Export backup</button><button class="btn sm" id="s-imp">${I('upload', 'sm')} Restore backup</button></div>
             <div class="row gap"><button class="btn sm" id="s-code">${I('key-round', 'sm')} Change access code</button><button class="btn sm" id="s-2fa">${I('shield-check', 'sm')} Security center</button></div>`,
             onOpen: b => {
                 $('#s-code', b).onclick = changeCode;
+                $('#s-exp', b).onclick = exportBackup; $('#s-imp', b).onclick = importBackup;
                 $('#s-2fa', b).onclick = () => window.open('/secure/', '_blank', 'noopener');
             },
             actions: [{ label: 'Cancel' }, {
@@ -800,7 +813,7 @@
         if (k === 'j') return addJournal();
         if (k === 'a') return addAlert();
         if (k === 'e') return setEditing(!S.editing);
-        if (k === '?') return K.modal({ title: 'Keyboard shortcuts', body: `<table class="tbl"><tbody>${[['1 – 4', 'Chart: 1m / 5m / 15m / 1h'], ['L', 'Lock now'], ['S', 'Settings'], ['J', 'Log a trade'], ['A', 'Add a price alert'], ['Shift + 1 – 5', 'Tabs: Trade / Market / Analysis / Journal / Plan'], ['[ ]', 'Previous / next tab'], ['F', 'Focus view'], ['E', 'Customize layout'], ['Wheel / drag', 'Zoom / pan the chart · double-click to reset']].map(r => `<tr><td><kbd>${r[0]}</kbd></td><td>${r[1]}</td></tr>`).join('')}</tbody></table>` });
+        if (k === '?') return K.modal({ title: 'Keyboard shortcuts', body: `<table class="tbl"><tbody>${[['1 – 4', 'Chart: 1m / 5m / 15m / 1h'], ['L', 'Lock now'], ['S', 'Settings'], ['J', 'Log a trade'], ['A', 'Add a price alert'], ['Shift + 1 – 5', 'Tabs: Trade / Market / Analysis / Journal / Plan'], ['[ ]', 'Previous / next tab'], ['F', 'Focus view'], ['E', 'Customize layout'], ['Ctrl / ⌘ + K', 'Command palette: jump to any panel or action'], ['Wheel / drag', 'Zoom / pan the chart · double-click to reset']].map(r => `<tr><td><kbd>${r[0]}</kbd></td><td>${r[1]}</td></tr>`).join('')}</tbody></table>` });
     }
     // Keep candles readable on narrow screens (~9 px per bar minimum).
     const fitBars = n => Math.max(30, Math.min(n, Math.round(($('#cv-candles').clientWidth || 900) / 9)));
@@ -1024,7 +1037,7 @@
     // Saved with your other settings (per member, synced). v2 = tabbed layout.
     const PAGES = ['trade', 'market', 'analysis', 'journal', 'plan'];
     const PAGE_NAME = { trade: 'Trade', market: 'Market', analysis: 'Analysis', journal: 'Journal', plan: 'Plan' };
-    const DEF_SIZE = { chart: 'l', contracts: 'w', depth: 'w', levels: 'n', signals: 't', heat: 'w', timing: 'w', outlook: 'w', backtest: 'w', journal: 'w', edge: 'w', paper: 'w', ticket: 't', alerts: 'w', kscore: 'w', hourly: 'w' };
+    const DEF_SIZE = { chart: 'l', contracts: 'w', depth: 'w', levels: 'n', flips: 'w', recap: 'n', health: 'n', heat: 'w', timing: 'w', outlook: 'w', backtest: 'n', journal: 'w', edge: 'w', paper: 'n', ticket: 'l', alerts: 'w', kscore: 'w', hourly: 'w' };
     const SIZES = ['n', 'w', 't', 'l'], SIZE_NAME = { n: '1×1', w: 'Wide', t: 'Tall', l: 'Large' };
     let DEF_LAYOUT = null;
     const readLayout = () => {
@@ -1205,6 +1218,7 @@
                 <span>80% range <b>${fmt(fc.p80[0], 0)}–${fmt(fc.p80[1], 0)}</b></span>
                 ${fc.hold.length ? `<span>If price holds: ${fc.hold.map(x => `${x.left}m <b>${pct(sideP(x.p), 0)}</b>`).join(' · ')} ${side}</span>` : ''}
                 ${isFinite(mid) ? `<span>Market <b>${pct(mid, 0)}</b> UP · model ${signed(m.pRaw - mid, v => pct(v, 0))}</span><span title="Model and Kalshi price blended by the scoreboard's best weight">Consensus <b>${pct(m.pCons, 0)}</b> UP${set().consensus ? ' · in use' : ''}</span>` : ''}
+                ${m.flip && m.w.left <= 5 ? `<span>Late flips <b>${m.flip.x3}</b> (3 min)${m.flip.n >= 10 && m.flip.lead ? ` · held <b>${pct(m.flip.hold, 0)}</b>` : ''}</span>` : S.lf && S.lf.n ? `<span>Late flips avg <b>${fmt(S.lf.avgFlips, 1)}</b></span>` : ''}
                 <span>Signals <b>${signed(m.score, v => fmt(v, 2))}</b></span>
                 ${m.regime ? `<span>Volatility <b>${m.regime.label.toLowerCase()}</b></span>` : ''}
                 ${m.cal && m.cal.use ? '<span><b>Self-calibrated</b></span>' : ''}
@@ -1228,7 +1242,7 @@
             if (ask > 0 && isFinite(q)) edge = q - ask;
             if (ask > 0 && bid > 0) spread = ask - bid;
         }
-        const ck = TA.checklist({ side, edge, minEdge: set().minEdge, left: m.w.left, elapsed: m.w.elapsed, risk: S.risk, mtf: S.mtf, score: m.score, regime: m.regime, pModel: m.pModel, emp: m.emp.p, spread });
+        const ck = TA.checklist({ side, edge, minEdge: set().minEdge, left: m.w.left, elapsed: m.w.elapsed, risk: S.risk, mtf: S.mtf, flip: flipCk(m), score: m.score, regime: m.regime, pModel: m.pModel, emp: m.emp.p, spread });
         const label = { go: 'Green light', caution: 'Caution', skip: 'Skip' }[ck.verdict];
         const v = $('#ck-verdict');
         v.className = 'pill ' + (ck.verdict === 'go' ? 'ok' : ck.verdict === 'caution' ? 'warn' : 'bad');
@@ -1303,10 +1317,10 @@
     });
 
     // ══ Feature: smart alerts ═════════════════════════════════
-    const SMART = { pOn: false, pThr: 80, pMin: 4, gapOn: false, gap: 10, goOn: false };
+    const SMART = { pOn: false, pThr: 80, pMin: 4, gapOn: false, gap: 10, goOn: false, flipOn: false, flipMin: 3 };
     const smart = () => (set().smart = { ...SMART, ...(set().smart || {}) });
     function checkSmart(m, ck) {
-        if (!m) return;
+        if (!m || S.stale) return;
         const sm = smart(), w = m.w, fired = (S.smartFired = S.smartFired && S.smartFired.w === w.start ? S.smartFired : { w: w.start });
         const conf = Math.max(m.pUp, 1 - m.pUp), side = m.pUp >= 0.5 ? 'UP' : 'DOWN';
         if (sm.pOn && !fired.p && conf >= sm.pThr / 100 && w.left >= sm.pMin) { fired.p = 1; notify(`Model ${side} ${pct(conf, 0)}`, `${mmss(w.left)} left in the ${etTime(w.end)} window`); }
@@ -1319,7 +1333,8 @@
         return `<div class="ck-sep"></div><p class="small" style="margin:10px 0 4px"><b>Smart alerts</b> <span class="dim">(once per window)</span></p>
             <label class="check"><input type="checkbox" data-sm="pOn" ${sm.pOn ? 'checked' : ''}> Model reaches <input class="inp num xs" data-sm="pThr" type="number" min="55" max="99" value="${sm.pThr}">% either way with ≥ <input class="inp num xs" data-sm="pMin" type="number" min="1" max="14" value="${sm.pMin}"> min left</label>
             <label class="check"><input type="checkbox" data-sm="gapOn" ${sm.gapOn ? 'checked' : ''}> Model and market disagree by ≥ <input class="inp num xs" data-sm="gap" type="number" min="3" max="50" value="${sm.gap}">¢</label>
-            <label class="check"><input type="checkbox" data-sm="goOn" ${sm.goOn ? 'checked' : ''}> The pre-trade checklist turns green</label>`;
+            <label class="check"><input type="checkbox" data-sm="goOn" ${sm.goOn ? 'checked' : ''}> The pre-trade checklist turns green</label>
+            <label class="check"><input type="checkbox" data-sm="flipOn" ${sm.flipOn ? 'checked' : ''}> Price flips across the strike with ≤ <input class="inp num xs" data-sm="flipMin" type="number" min="1" max="10" value="${sm.flipMin}"> min left <span class="dim">(every flip)</span></label>`;
     }
     document.addEventListener('change', e => {
         const i = e.target.closest('[data-sm]'); if (!i) return;
@@ -1418,7 +1433,7 @@
         const guard = S.risk && S.risk.state !== 'ok';
         const kQty = guard ? 0 : Math.max(0, Math.floor(Math.min(st.bankroll * st.kellyFrac * e.kelly, st.bankroll * st.riskPct / 100) / e.cost));
         const qty = +S.tk.qty >= 1 ? Math.floor(+S.tk.qty) : kQty;
-        const ck = TA.checklist({ side, edge: e.edge, minEdge: st.minEdge, left: w.left, elapsed: w.elapsed, risk: S.risk, mtf: S.mtf, score: m.score, regime: m.regime, pModel: m.pModel, emp: m.emp.p, spread: ask > 0 && bid > 0 ? ask - bid : NaN });
+        const ck = TA.checklist({ side, edge: e.edge, minEdge: st.minEdge, left: w.left, elapsed: w.elapsed, risk: S.risk, mtf: S.mtf, flip: flipCk(m), score: m.score, regime: m.regime, pModel: m.pModel, emp: m.emp.p, spread: ask > 0 && bid > 0 ? ask - bid : NaN });
         S.tkOut = { price, qty, q, verdict: ck.verdict, ticker: mk ? mk.ticker : '', side, end: w.end };
         renderTicketFill(mk, side, qty, q);
         $('#tk-out').innerHTML = `
@@ -1555,7 +1570,7 @@
         act.className = 'fo-act ' + (r && r.kind === 'contract' ? (r.side === 'yes' ? 'long' : 'short') : '');
         act.innerHTML = r ? `<b>${r.kind === 'contract' ? `Buy ${r.side === 'yes' ? 'UP' : 'DOWN'} @ ${cents(r.price)}${r.qty ? ` · ${r.qty}×` : ''}` : esc(r.label.replace(/\s*\(.*\)$/, ''))}</b><span class="small dim">${ck ? `Checklist ${{ go: 'green light', caution: 'caution', skip: 'skip' }[ck.verdict]} · ${ck.score}/${ck.items.length}` : ''}${r.kind === 'contract' ? ` · model ${pct(r.q, 0)}` : ''}</span>` : '<span class="dim">Analysing…</span>';
         const fc = TA.forecast(m.price, open, w.left, m.sigma, m.drift, m.cal), mk = curMarket(w), mid = mk && mk.yes_bid > 0 && mk.yes_ask > 0 ? (mk.yes_bid + mk.yes_ask) / 2 : NaN;
-        $('#fo-chips').innerHTML = `<span>80% range <b>${fmt(fc.p80[0], 0)}–${fmt(fc.p80[1], 0)}</b></span>${isFinite(mid) ? `<span>Market <b>${pct(mid, 0)}</b> UP</span><span>Consensus <b>${pct(m.pCons, 0)}</b></span>` : ''}<span>Flip <b>${signed(fc.flip, v => usd(v, 0))}</b></span>${$('#pos-sum').textContent !== 'None' ? `<span>Open <b>${esc($('#pos-sum').textContent)}</b></span>` : ''}`;
+        $('#fo-chips').innerHTML = `<span>80% range <b>${fmt(fc.p80[0], 0)}–${fmt(fc.p80[1], 0)}</b></span>${isFinite(mid) ? `<span>Market <b>${pct(mid, 0)}</b> UP</span><span>Consensus <b>${pct(m.pCons, 0)}</b></span>` : ''}<span>Flip <b>${signed(fc.flip, v => usd(v, 0))}</b></span>${m.flip && m.w.left <= 5 ? `<span>Late flips <b>${m.flip.x3}</b></span>` : S.lf && S.lf.n ? `<span>Late flips avg <b>${fmt(S.lf.avgFlips, 1)}</b></span>` : ''}${$('#pos-sum').textContent !== 'None' ? `<span>Open <b>${esc($('#pos-sum').textContent)}</b></span>` : ''}`;
     }
 
 
@@ -1567,7 +1582,7 @@
         if (!mk) { S.kb = null; S.kt = []; S.kTicker = ''; S.kErr = ''; return; }
         try {
             const [b, t] = await Promise.all([FEED.kalshi('book', mk.ticker), FEED.kalshi('trades', mk.ticker)]);
-            S.kTicker = mk.ticker; S.kb = b; S.kt = t.trades || []; S.kErr = '';
+            S.kTicker = mk.ticker; S.kb = b; S.kt = t.trades || []; S.kErr = ''; S.ts.kb = Date.now();
         } catch (e) { if (e.locked) return TR.lock('expired'); S.kErr = 'Kalshi unavailable'; }
     }
     const kbookFor = mk => (mk && S.kb && S.kTicker === mk.ticker ? S.kb : null);
@@ -1724,6 +1739,223 @@
         el.innerHTML = `<span>Book fill for ${fmt(f.filled, 0)}×: avg <b>${fmt(f.avg * 100, 1)}¢</b>, worst ${cents(f.worst)}</span><span class="${e.edge >= set().minEdge ? 'up' : e.edge < 0 ? 'down' : ''}">edge at avg ${signed(e.edge, cents)}</span>${f.short ? `<span class="down">only ${fmt(f.filled, 0)} available</span>` : ''}`;
     }
 
+
+    // ══ Late flips: how often price crosses the strike near the close ══
+    S.lf = null; S.flip = null;
+    const FLIP_LAST = 5;
+    function flipHistory() { S.lf = TA.lateFlips(FEED.c1, FLIP_LAST); }
+    // Called every second from compute(): live crossings of the strike this window.
+    function trackFlip(w, price, open, now) {
+        if (!S.flip || S.flip.start !== w.start) S.flip = { start: w.start, end: w.end, st: null };
+        const r = TA.flipStep(S.flip.st, price, open, now);
+        S.flip.st = r.state;
+        if (r.flipped) onFlip(r.flipped, w);
+    }
+    const flipsSince = (f, ms) => (f && f.st ? f.st.crosses.filter(t => t >= ms).length : 0);
+    function flipInfo(m) {
+        const w = m.w, open = S.win.open, d = m.price - open, bps = Math.abs(d) / open * 1e4;
+        const h = TA.flipHold(S.lf, Math.max(w.left, 0.01), bps);
+        return { lead: Math.sign(d), bps, n: h.n, hold: h.hold, L: h.L, x3: flipsSince(S.flip, w.end - 180000), x5: flipsSince(S.flip, w.end - 300000), all: S.flip && S.flip.st ? S.flip.st.crosses.length : 0 };
+    }
+    // Feature: flip alert — tells you the moment price crosses the strike late in a window.
+    function onFlip(dir, w) {
+        const sm = smart(), left = (w.end - Date.now()) / 60000;
+        if (!sm.flipOn || left > sm.flipMin || left < 0) return;
+        if (S.flipAlertAt && Date.now() - S.flipAlertAt < 15000) return;
+        S.flipAlertAt = Date.now();
+        notify(`Flipped to ${dir > 0 ? 'UP' : 'DOWN'}`, `${mmss(left)} left · flip #${flipsSince(S.flip, w.end - sm.flipMin * 60000)} in the last ${sm.flipMin} min`);
+    }
+    function renderFlips(m) {
+        const box = $('#flips'), pill = $('#lf-pill'), lf = S.lf;
+        if (!lf || !lf.n) { pill.className = 'pill'; pill.textContent = '—'; box.innerHTML = '<p class="empty">Needs a few hours of 1-minute history…</p>'; return; }
+        const fi = m ? flipInfo(m) : null, w = m && m.w;
+        const choppy = lf.avgFlips >= 1;
+        pill.className = 'pill ' + (fi && fi.x3 >= 2 ? 'bad' : choppy ? 'warn' : 'ok');
+        pill.textContent = fi && fi.x3 ? `${fi.x3} flip${fi.x3 > 1 ? 's' : ''} now` : `avg ${fmt(lf.avgFlips, 1)} late`;
+        const live = !fi ? '' : w.left > 5 ? `<span>This window: <b>${fi.all}</b> cross${fi.all === 1 ? '' : 'es'} so far · late count starts at 5:00 left</span>`
+            : `<span>Last 3 min <b class="${fi.x3 >= 2 ? 'down' : ''}">${fi.x3}</b></span><span>Last 5 min <b>${fi.x5}</b></span>${fi.n >= 10 && fi.lead ? `<span>Leaders ${fmt(fi.bps, 1)} bp ahead with ${fi.L}m left held <b class="${fi.hold < 0.65 ? 'down' : 'up'}">${pct(fi.hold, 0)}</b> (${fi.n})</span>` : ''}`;
+        const maxR = Math.max(...lf.recent, 1);
+        box.innerHTML = `<div class="lf-top num">
+                <div class="kv"><small>Avg flips · last ${lf.lastMin} min</small><b>${fmt(lf.avgFlips, 2)}</b></div>
+                <div class="kv"><small>Windows with a late flip</small><b>${pct(lf.anyFlip, 0)}</b></div>
+                <div class="kv"><small>Avg strike touches</small><b>${fmt(lf.avgTouches, 1)}</b></div>
+            </div>
+            <div class="fc-chips num">${live}</div>
+            <div class="lf-grid">
+                <div><p class="lf-h">Leader overtaken, by minutes left</p>${lf.rev.map(r => `<div class="lf-row num"><span>${r.left} min</span><i><u style="width:${isFinite(r.rate) ? (r.rate * 100).toFixed(0) : 0}%"></u></i><b>${pct(r.rate, 0)}</b></div>`).join('')}</div>
+                <div><p class="lf-h">Leader holds with 3 min left, by lead</p>${lf.byDist.map(r => `<div class="lf-row num ${fi && w.left <= 5 && fi.lead && TA.flipBucket(fi.bps) === r.b ? 'on' : ''}"><span>${esc(r.label)}</span><i><u class="g" style="width:${isFinite(r.hold) ? (r.hold * 100).toFixed(0) : 0}%"></u></i><b>${r.n ? pct(r.hold, 0) : '—'}</b></div>`).join('')}</div>
+            </div>
+            <div class="lf-spark" title="Late flips in the last ${lf.recent.length} windows (oldest → newest)">${lf.recent.map(v => `<i style="height:${(8 + v / maxR * 30).toFixed(0)}px" class="${v >= 2 ? 'hi' : v ? 'mid' : ''}"><span>${v}</span></i>`).join('')}</div>
+            <p class="small dim" style="margin:8px 0 0">${lf.n} windows replayed from 1-minute closes (bp = basis points from the strike, 1 bp ≈ ${usd(S.win ? S.win.open / 1e4 : 10, 0)}). Near the close the checklist warns before you back a leader that has often been caught from this far ahead.</p>`;
+    }
+
+    // ══ Feature: system health ════════════════════════════════
+    // Ages of every data source; stale data blocks picks and alerts.
+    S.ts = {};
+    function health() {
+        const now = Date.now(), ag = t => (t > 0 ? (now - t) / 1000 : Infinity);
+        const c = FEED.c1[FEED.c1.length - 1];
+        const skew = FEED.serverAt ? (FEED.serverAt.local - FEED.serverAt.at) / 1000 : NaN;
+        const rows = [
+            { k: 'BTC price', a: ag(FEED.last && FEED.last.at), warn: 5, bad: 15, note: FEED.src || '' },
+            { k: 'Order book', a: ag(FEED.book && FEED.book.at), warn: 10, bad: 30, note: FEED.src || '' },
+            { k: '1-min candles', a: c ? ag(c.t * 1000 + 60000) : Infinity, warn: 90, bad: 240, note: FEED.c1.length + ' bars' },
+            { k: 'Contracts', a: ag(S.ts.mk), warn: 15, bad: 40, note: S.mkErr || S.markets.length + ' open' },
+            { k: 'Kalshi book', a: ag(S.ts.kb), warn: 12, bad: 40, note: S.kErr || (S.kTicker ? S.kTicker.split('-').slice(-1)[0] : 'no contract'), opt: !S.kTicker && !S.kErr },
+            { k: 'Settled results', a: ag(S.ts.st), warn: 600, bad: 1800, note: S.settledMk.length + ' recent', opt: true }
+        ].map(r => ({ ...r, s: r.a <= r.warn ? 'ok' : r.a <= r.bad || r.opt ? 'warn' : 'bad' }));
+        const clock = !isFinite(skew) ? 'ok' : Math.abs(skew) > 5 ? 'bad' : Math.abs(skew) > 2 ? 'warn' : 'ok';
+        const hard = rows.filter(r => r.s === 'bad' && (r.k === 'BTC price' || r.k === 'Contracts'));
+        S.stale = hard.length ? hard.map(r => r.k.toLowerCase()).join(' and ') + ' not updating' : clock === 'bad' ? `your device clock is ${fmt(Math.abs(skew), 0)} s off` : '';
+        return { rows, skew, clock };
+    }
+    function renderHealth() {
+        const H = health(), pill = $('#hl-pill');
+        const bad = H.rows.filter(r => r.s === 'bad').length + (H.clock === 'bad' ? 1 : 0), warn = H.rows.filter(r => r.s === 'warn').length + (H.clock === 'warn' ? 1 : 0);
+        pill.className = 'pill ' + (bad ? 'bad' : warn ? 'warn' : 'ok');
+        pill.textContent = bad ? (S.stale ? 'Stale — paused' : bad + ' problem' + (bad > 1 ? 's' : '')) : warn ? 'Slow' : 'All good';
+        const age = a => (!isFinite(a) ? 'never' : a < 1 ? 'now' : a < 90 ? fmt(a, 0) + ' s ago' : fmt(a / 60, 0) + ' min ago');
+        $('#health').innerHTML = `${H.rows.map(r => `<div class="hl-row"><i class="${r.s}"></i><span>${esc(r.k)}</span><b class="num">${age(r.a)}</b><small>${esc(r.note)}</small></div>`).join('')}
+            <div class="hl-row"><i class="${H.clock}"></i><span>Device clock</span><b class="num">${isFinite(H.skew) ? signed(H.skew, v => fmt(v, 1) + ' s') : '—'}</b><small>vs server</small></div>
+            <p class="small ${S.stale ? 'down' : 'dim'}" style="margin:8px 0 0">${S.stale ? `Paused: ${esc(S.stale)}. Picks, edge alerts and paper trades wait until data is fresh again.` : 'If the price or contracts stop updating, picks and alerts pause automatically so you never trade on stale numbers.'}</p>`;
+    }
+
+    // ══ Feature: today's recap ════════════════════════════════
+    function recapData() {
+        const d = new Date(), start = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+        const js = S.data.journal.filter(j => j.t >= start), done = js.filter(j => pnlOf(j) != null);
+        const net = TA.sum(done.map(pnlOf)), wins = done.filter(j => pnlOf(j) > 0).length;
+        const sorted = done.slice().sort((a, b) => pnlOf(b) - pnlOf(a));
+        const byCk = v => { const a = done.filter(j => (j.ck || 'none') === v); return { n: a.length, pnl: TA.sum(a.map(pnlOf)) }; };
+        const sc = S.data.scorecard.filter(r => r.start >= start && r.up != null);
+        const call = sc.filter(r => r.p10 != null || r.p5 != null);
+        const hit = call.length ? call.filter(r => ((r.p10 != null ? r.p10 : r.p5) >= 0.5) === r.up).length / call.length : NaN;
+        const fl = sc.filter(r => r.x3 != null);
+        return { js, done, net, wins, best: sorted[0], worst: sorted[sorted.length - 1], go: byCk('go'), other: { n: done.length - byCk('go').n, pnl: net - byCk('go').pnl }, calls: call.length, hit, flips: fl.length ? TA.mean(fl.map(r => r.x3)) : NaN, windows: sc.length };
+    }
+    function renderRecap() {
+        const r = recapData();
+        $('#recap').innerHTML = `<div class="nw-big"><b class="num ${r.net >= 0 ? 'up' : 'down'}">${r.done.length ? usd(r.net) : '—'}</b><span class="dim">${r.js.length} trade${r.js.length === 1 ? '' : 's'} today${r.done.length ? ` · ${pct(r.wins / r.done.length, 0)} won` : ''}</span></div>
+            <div class="win-grid num">
+                <div class="kv"><small>Best</small><b class="up">${r.best && pnlOf(r.best) > 0 ? usd(pnlOf(r.best)) : '—'}</b></div>
+                <div class="kv"><small>Worst</small><b class="down">${r.worst && pnlOf(r.worst) < 0 ? usd(pnlOf(r.worst)) : '—'}</b></div>
+                <div class="kv"><small>Model today</small><b>${isFinite(r.hit) ? pct(r.hit, 0) : '—'}</b></div>
+            </div>
+            <div class="fc-chips num"><span>Green-light trades <b>${r.go.n}</b> · ${usd(r.go.pnl)}</span><span>Others <b>${r.other.n}</b> · ${usd(r.other.pnl)}</span>${isFinite(r.flips) ? `<span>Avg late flips <b>${fmt(r.flips, 1)}</b></span>` : ''}<span>Windows <b>${r.windows}</b></span></div>`;
+    }
+    function recapText() {
+        const r = recapData(), d = new Date().toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
+        return [`WebDesks Trade — ${d}`, `Trades: ${r.js.length} (${r.done.length} settled, ${r.done.length ? Math.round(100 * r.wins / r.done.length) : 0}% won)`, `Net: ${usd(r.net)}`,
+            r.best && pnlOf(r.best) > 0 ? `Best: ${r.best.label || ''} ${usd(pnlOf(r.best))}` : '', r.worst && pnlOf(r.worst) < 0 ? `Worst: ${r.worst.label || ''} ${usd(pnlOf(r.worst))}` : '',
+            `Green-light trades: ${r.go.n} (${usd(r.go.pnl)}) · others: ${r.other.n} (${usd(r.other.pnl)})`,
+            isFinite(r.hit) ? `Model calls right: ${Math.round(r.hit * 100)}% of ${r.calls}` : '', isFinite(r.flips) ? `Avg late flips (last 3 min): ${r.flips.toFixed(1)}` : ''].filter(Boolean).join('\n');
+    }
+    async function copyRecap() {
+        try { await navigator.clipboard.writeText(recapText()); K.toast('Recap copied ✓'); }
+        catch (e) { K.modal({ title: 'Today’s recap', body: `<pre class="recap-pre">${esc(recapText())}</pre>`, actions: [{ label: 'Close' }] }); }
+    }
+
+    // ══ Feature: backup & restore ═════════════════════════════
+    const BACKUP_KEYS = ['journal', 'alerts', 'scorecard', 'paper'];
+    function exportBackup() {
+        const data = { app: 'webdesks-trade', v: 1, exportedAt: new Date().toISOString(), settings: S.data.settings };
+        BACKUP_KEYS.forEach(k => { data[k] = S.data[k]; });
+        const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' }));
+        const a = document.createElement('a'); a.href = url; a.download = `webdesks-trade-${new Date().toISOString().slice(0, 10)}.json`;
+        document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000);
+        K.toast('Backup downloaded');
+    }
+    // Only known keys, plain objects, sane sizes; numbers stay numbers and text is escaped wherever it is shown.
+    function cleanBackup(d) {
+        if (!d || typeof d !== 'object' || Array.isArray(d) || d.app !== 'webdesks-trade') throw new Error('Not a WebDesks Trade backup');
+        const lim = { journal: 2000, alerts: 50, scorecard: 300, paper: 500 }, out = {};
+        const plain = o => o && typeof o === 'object' && !Array.isArray(o);
+        BACKUP_KEYS.forEach(k => { if (d[k] != null && !Array.isArray(d[k])) throw new Error(`“${k}” should be a list`); out[k] = (d[k] || []).filter(plain).slice(-lim[k]); });
+        if (d.settings != null && !plain(d.settings)) throw new Error('Settings are malformed');
+        const st = {};
+        Object.keys(DEFAULTS).concat(['layout', 'smart', 'termsV', 'termsAt']).forEach(k => { if (d.settings && d.settings[k] !== undefined) st[k] = d.settings[k]; });
+        Object.keys(DEFAULTS).forEach(k => { if (st[k] !== undefined && typeof st[k] !== typeof DEFAULTS[k]) delete st[k]; });
+        out.settings = st;
+        if (JSON.stringify(out).length > 1.5e6) throw new Error('Backup is too large');
+        return out;
+    }
+    function importBackup() {
+        const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'application/json,.json';
+        inp.onchange = async () => {
+            const f = inp.files && inp.files[0]; if (!f) return;
+            try {
+                if (f.size > 2e6) throw new Error('File is too large');
+                const d = cleanBackup(JSON.parse(await f.text()));
+                if (!await K.confirm('Restore this backup?', `Replaces your journal (${d.journal.length} trades), alerts, scorecard, paper trades and settings with the backup. This can’t be undone — export first if unsure.`, 'Restore')) return;
+                BACKUP_KEYS.forEach(k => { S.data[k] = d[k]; });
+                S.data.settings = { ...DEFAULTS, ...d.settings, ov: { ...DEFAULTS.ov, ...((d.settings && d.settings.ov) || {}) }, termsV: set().termsV, termsAt: set().termsAt };
+                await TR.rpc('trade_put_data', { p_token: TR.token(), p_data: S.data });
+                K.toast('Backup restored ✓'); setTimeout(() => location.reload(), 600);
+            } catch (e) { K.toast('Couldn’t restore: ' + e.message, 5000); }
+        };
+        inp.click();
+    }
+
+    // ══ Feature: command palette (Ctrl/⌘ K) ═══════════════════
+    function commands() {
+        const panels = $$('[data-p]').filter(e => !e.hidden).map(e => ({ label: e.dataset.title || e.dataset.p, hint: PAGE_NAME[e.parentElement.dataset.page] || '', icon: 'square-stack', run: () => { setPage(e.parentElement.dataset.page); setTimeout(() => { e.scrollIntoView({ block: 'center', behavior: 'smooth' }); e.classList.remove('flash'); void e.offsetWidth; e.classList.add('flash'); }, 60); } }));
+        const acts = [
+            ['Focus view', 'F', 'maximize', () => setFocus(true)], ['Settings', 'S', 'settings', settings], ['Log a trade', 'J', 'notebook-pen', () => addJournal()],
+            ['Add a price alert', 'A', 'bell', addAlert], ['Open the trade ticket with the pick', '', 'target', () => { if (S.rec) ticketFrom(S.rec); setPage('plan'); }],
+            ['Customize layout', 'E', 'layout-grid', () => setEditing(true)], ['Copy today’s recap', '', 'copy', copyRecap], ['Export a backup', '', 'download', exportBackup],
+            ['Restore from a backup', '', 'upload', importBackup], ['Risk disclaimer', '', 'shield-alert', () => window.open('/disclaimer', '_blank', 'noopener')],
+            ['Terms of use', '', 'info', () => window.open('/trade-terms', '_blank', 'noopener')], ['Lock now', 'L', 'lock', () => TR.lock('locked')]
+        ].map(([label, hint, icon, run]) => ({ label, hint, icon, run }));
+        const tabs = PAGES.map((p, i) => ({ label: 'Go to ' + PAGE_NAME[p], hint: 'Shift+' + (i + 1), icon: 'arrow-right', run: () => setPage(p) }));
+        return [...acts, ...tabs, ...panels];
+    }
+    function palette() {
+        if ($('.cmdk')) return;
+        const all = commands();
+        const el = h(`<div class="cmdk" role="dialog" aria-modal="true" aria-label="Command palette"><div class="cmdk-bg"></div><div class="cmdk-card"><div class="cmdk-in">${I('search', 'sm')}<input id="cmdk-q" placeholder="Jump to a panel or run an action…" autocomplete="off" spellcheck="false" aria-label="Search"><kbd>Esc</kbd></div><div class="cmdk-list" role="listbox"></div></div></div>`);
+        document.body.appendChild(el);
+        const q = $('#cmdk-q', el), list = $('.cmdk-list', el);
+        let sel = 0, shown = all;
+        const draw = () => {
+            const t = q.value.trim().toLowerCase();
+            shown = (t ? all.filter(c => (c.label + ' ' + c.hint).toLowerCase().includes(t)) : all).slice(0, 9);
+            sel = Math.min(sel, Math.max(0, shown.length - 1));
+            list.innerHTML = shown.length ? shown.map((c, i) => `<button role="option" class="${i === sel ? 'on' : ''}" data-ci="${i}" aria-selected="${i === sel}">${I(c.icon, 'sm')}<span>${esc(c.label)}</span><small>${esc(c.hint)}</small></button>`).join('') : '<p class="empty">Nothing matches.</p>';
+        };
+        const close = () => { el.remove(); document.removeEventListener('keydown', onKey, true); };
+        const go = i => { const c = shown[i]; close(); if (c) c.run(); };
+        const onKey = e => {
+            if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); return close(); }
+            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); sel = (sel + (e.key === 'ArrowDown' ? 1 : -1) + shown.length) % Math.max(1, shown.length); draw(); }
+            else if (e.key === 'Enter') { e.preventDefault(); go(sel); }
+        };
+        document.addEventListener('keydown', onKey, true);
+        q.oninput = () => { sel = 0; draw(); };
+        list.onclick = e => { const b = e.target.closest('[data-ci]'); if (b) go(+b.dataset.ci); };
+        $('.cmdk-bg', el).onclick = close;
+        draw(); q.focus();
+    }
+    document.addEventListener('keydown', e => {
+        if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === 'k') { e.preventDefault(); if (!$('.modal')) palette(); }
+    });
+
+    // ══ Terms of use: accepted once per version ═══════════════
+    const TERMS_V = '2026-12-10';
+    async function termsGate() {
+        if (set().termsV === TERMS_V) return;
+        const v = await K.modal({
+            title: 'Before you continue', locked: true, wide: true,
+            body: `<p style="margin-top:0">WebDesks Trade is an <b>information tool</b>. It does not place trades, hold money or give financial advice. Its probabilities come from a statistical model and <b>can be wrong</b>; event contracts and crypto can lose all of the money you put in.</p>
+                <ul class="terms-list"><li>You make your own trading decisions and are responsible for them and for any taxes.</li><li>You are 18 or older and allowed to trade event contracts and crypto where you live.</li><li>WebDesks is not affiliated with Robinhood, Kalshi, Coinbase or Kraken. Their data can be late or wrong.</li><li>Keep your access private: don’t share your code, account or the data shown here.</li></ul>
+                <p>Read the <a href="/disclaimer" target="_blank" rel="noopener">Risk disclaimer</a> and <a href="/trade-terms" target="_blank" rel="noopener">Terms of use</a>.</p>
+                <label class="check"><input type="checkbox" id="terms-ok"> I have read and agree to the Terms of use and the Risk disclaimer.</label>`,
+            actions: [{ label: 'Lock' , value: 'no' }, { label: 'Agree and continue', primary: true, value: b => { if (!$('#terms-ok', b).checked) { K.toast('Tick the box to agree'); return false; } return 'yes'; } }]
+        });
+        if (v !== 'yes') { TR.lock('locked'); return new Promise(() => { }); }
+        set().termsV = TERMS_V; set().termsAt = new Date().toISOString();
+        save.flush();   // record the acceptance at once, not after the usual delay
+    }
+
     // ── Boot ───────────────────────────────────────────────────
     async function boot() {
         const g = await TR.guard();
@@ -1738,12 +1970,15 @@
         } catch (e) { K.toast('Couldn’t load your saved data: ' + e.message, 4000); }
         TR.autoLock(set().autoLock);
 
+        await termsGate();
         $('#boot').hidden = true; $('#app').hidden = false;
         // Each panel = fixed header + a body that scrolls inside the tile.
         $$('[data-p]').forEach(el => { const b = h('<div class="pn-b"></div>'); [...el.children].filter(c => !c.classList.contains('pn-h')).forEach(c => b.appendChild(c)); el.appendChild(b); el.dataset.size = DEF_SIZE[el.dataset.p] || 'n'; });
         DEF_LAYOUT = readLayout();
         applyLayout(set().layout || DEF_LAYOUT);
         $$('#tabs [data-go]').forEach(b => { $('.ti', b).innerHTML = I(b.dataset.ic); });
+        $('#btn-recap').innerHTML = `${I('copy', 'sm')} Copy`; $('#btn-recap').onclick = copyRecap;
+        $('#btn-cmdk').innerHTML = I('search'); $('#btn-cmdk').onclick = palette;
         $('#tabs').onclick = e => { const b = e.target.closest('[data-go]'); if (b) setPage(b.dataset.go); };
         let pg0 = 'trade'; try { pg0 = localStorage.getItem('wdTradePage') || 'trade'; } catch (e) { }
         setPage(pg0, true);
@@ -1789,7 +2024,7 @@
         FEED.on('book', renderBook);
         FEED.on('candles', () => { chartDirty = true; });
         const profile = () => { S.volProf = TA.volProfile(S.series[900] || [], FEED.c1); };
-        FEED.on('history', () => { profile(); renderBacktest(); renderTiming(); renderHistory(); });
+        FEED.on('history', () => { profile(); renderBacktest(); renderTiming(); renderHistory(); flipHistory(); });
         renderJournal(); renderAlerts(); renderEdge();
 
         await Promise.all([FEED.start(), loadSeries(900), loadSeries(3600), loadMarkets()]);
@@ -1801,18 +2036,19 @@
         const analyse = () => {
             renderClock();
             S.risk = TA.riskStatus(S.data.journal, set(), Date.now());
+            health();
             const m = compute();
             S.model = m;
             const ranked = renderMarkets(m);
             renderWindow(m); renderRec(m, ranked); renderSignals(m); renderLadder(m); renderHeat();
             const ck = renderChecklist(m, ranked); renderForecast(m); renderPositions(m); checkSmart(m, ck);
-            renderTicket(m); renderWhatIf(m); renderFocus(m); renderKbook(m); renderKflow(m); renderHourly(m); checkContractAlerts(m); tabDots(); fades();
+            renderTicket(m); renderWhatIf(m); renderFocus(m); renderKbook(m); renderKflow(m); renderHourly(m); checkContractAlerts(m); renderFlips(m); renderHealth(); tabDots(); fades();
         };
         analyse(); setInterval(analyse, 1000);
         renderHistory(); setInterval(renderHistory, 15000);
-        const slow = () => { settleAll(); renderPaper(); renderRisk(); renderMtf(); renderLevels(); renderVol(); renderEdge(); renderOutlook(); renderCalendar(); renderDiscipline(); renderKscore(); };
+        const slow = () => { settleAll(); renderPaper(); renderRisk(); renderMtf(); renderLevels(); renderVol(); renderEdge(); renderOutlook(); renderCalendar(); renderDiscipline(); renderKscore(); renderRecap(); };
         slow(); setInterval(slow, 5000);
-        const tests = () => { renderBacktest(); renderTiming(); };
+        const tests = () => { renderBacktest(); renderTiming(); flipHistory(); };
         tests(); setInterval(tests, 60000);
         setInterval(loadMarkets, 5000);
         loadKalshi(); setInterval(loadKalshi, 3000);

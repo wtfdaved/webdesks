@@ -199,6 +199,29 @@ the site, never indexed, never cached, same Glass look.
   sizer, trade journal (CSV export), price alerts and an alert when a contract
   shows edge. Keys: `1–4` timeframe, `L` lock, `S` settings, `J` journal, `A` alert.
 
+**v0.50 additions**
+- **Late flips** — how often price crosses the strike in a window's last
+  minutes: live counts (last 3 and 5 min), the replayed history (average flips,
+  how often the leader is overtaken by minutes left, and how often a leader
+  holds by how far ahead it is). Near the close the checklist adds a
+  “Late-flip risk” check and the pick explains it.
+- **Sleeker dock** — one clean frosted pill with a single soft shadow and a
+  quieter sliding highlight (the old half-width gloss layer is gone).
+- **Legal** — `/disclaimer` (risk disclaimer) and `/trade-terms` (terms of
+  use). Members accept them once per version before the terminal opens (saved
+  with the time); joining the waitlist needs the box ticked too.
+- Five new tools:
+  1. **System health** — the age of every data source and the device clock vs
+     the server; stale prices or contracts pause picks, edge alerts and paper
+     trades automatically.
+  2. **Flip alert** — a smart alert each time price crosses the strike in the
+     last N minutes.
+  3. **Today's recap** — P&L, best/worst, green-light vs other trades, model
+     accuracy and late flips today; one-click copy.
+  4. **Command palette** (`Ctrl/⌘ K`) — jump to any panel or run any action.
+  5. **Backup & restore** — export your journal, alerts, scorecard and settings
+     as a file and restore it (validated before anything is replaced).
+
 **v0.49 additions**
 - **Glass interface** — frosted, translucent tiles over a slow aurora, and a
   floating **liquid-glass dock** for the tabs (on every screen size) whose lens
