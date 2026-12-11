@@ -166,7 +166,7 @@
                 <p id="mfa-err" class="err" hidden></p>
                 <button class="btn primary lg wide" id="mfa-go">Verify</button></form>
                 ${st.factors.length > 1 ? `<label class="lbl">Authenticator</label><select class="inp" id="mfa-f">${st.factors.map(f => `<option value="${f.id}">${K.esc(f.friendly_name || 'Authenticator')}</option>`).join('')}</select>` : ''}
-                <p class="small dim center">Lost your authenticator? Sign out, then contact support@webdesks.app from your account's email.</p>
+                <p class="small dim center">Lost your authenticator? Sign out, then contact hello@webdesks.app from your account's email.</p>
                 <button class="btn ghost wide" id="mfa-out">${K.I('log-out')} Sign out</button>
             </div></div>`);
             (mount || document.body).appendChild(card);

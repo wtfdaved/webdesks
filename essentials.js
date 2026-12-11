@@ -12,7 +12,7 @@
 //  (5. Security & caching headers live in _headers.)
 // ═══════════════════════════════════════════════════════════════
 (() => {
-    const VERSION = '0.46';
+    const VERSION = '0.47';
     const $ = id => document.getElementById(id);
     const esc = s => app.escapeHtml(String(s ?? ''));
     const pad = n => String(n).padStart(2, '0');
@@ -21,6 +21,12 @@
 
     // Newest first. Keep each item short and in plain words.
     const CHANGELOG = [
+        { v: '0.47', title: 'One inbox, and a guide to everything', items: [
+            '📬 <b>One email for everything</b> — support, ideas, privacy and advertising all go to <b>hello@webdesks.app</b>.',
+            '🆕 <b><a href="/blog/whats-new-webdesks-december-2026" style="color:inherit;text-decoration:underline">What’s new</a></b> — every tool you can use, in one post.',
+            '🔎 <b><a href="/about#tools" style="color:inherit;text-decoration:underline">Tool directory</a></b> — search every tool and app on the About page.',
+            '🛠️ <b>Better bug reports</b> — the contact form gives tips for each topic and can add your browser details for you.'
+        ] },
         { v: '0.46', title: 'A new logo, and a smoother focus flow', items: [
             '✨ <b>New look</b> — the new webdesks logo and app icon, everywhere.',
             '↩️ <b>Undo</b> — deleted a task by mistake? Tap Undo in the message that appears.',
