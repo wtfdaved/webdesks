@@ -169,6 +169,45 @@ environment variables `SUPABASE_URL` / `SUPABASE_ANON_KEY` override
 
 Test locally exactly as Cloudflare serves it: `npx wrangler pages dev .`
 
+## v0.45: the new logo, and five reading comforts
+
+**Brand** — the "webdesks" wordmark and the square "wd" app icon replace the
+🖥️ emoji, the grid tile and the plain-text name everywhere.
+
+| File | Use |
+| --- | --- |
+| `logo.png`, `logowhite.png`, `appicon.png` | Masters (2000 px) — keep them; everything below is made from them |
+| `logo-wordmark.png` | Black wordmark, trimmed, 120 px tall — light pages |
+| `logo-wordmark-white.png` | White wordmark — dark pages and footers |
+| `favicon.ico`, `favicon-16/32/48.png` | Browser tabs |
+| `apple-touch-icon.png` | iOS Home Screen (full-bleed, iOS rounds it) |
+| `icon-96/192/512.png` | Square icon (header, install banner, PWA) |
+| `icon-maskable-512.png` | Android adaptive icon (art inside the safe zone) |
+| `icon.svg` | Wraps the PNG so older references keep working |
+| `og-image.png` | Social share card, redrawn with the new marks |
+
+`brand.css` has `.wd-logo`, `.wd-wm` and `.wd-wm-swap`: a swap holds both
+wordmarks and shows the white one on `html.dark` (the app, login) or on
+`html.auto-dark` pages when the OS is dark (Group Games, 404). Image URLs carry
+`?v=45` so the 30-day image cache picks up the new artwork. In the app header
+the icon and wordmark are buttons back to Home; on phones the wordmark gives
+way to the tool's name once you scroll (`shell.js`). Studio, Fitness, Cut,
+Circle and Trade keep their own product marks.
+
+**Five reading comforts** (`ux.js`, every content page):
+
+1. **Phone menu** — the header links were desktop-only; phones get a menu
+   button with the same links and the page's call-to-action (Esc or a tap
+   outside closes it).
+2. **Header tucks away** — on phones the sticky header slides up while you
+   read down and comes back as soon as you scroll up.
+3. **Pick up where you left off** — articles remember how far you read (on
+   this device, 60 days) and offer a one-tap Resume when you come back.
+4. **Link to a section** — a `#` button on every article heading copies a
+   link straight to that section.
+5. **Skip to content + clean jumps** — a keyboard "Skip to content" link, and
+   every `#anchor` lands below the sticky header instead of under it.
+
 ## v0.44: WebDesks Trade (`/trade/`) — private BTC 15-minute terminal
 
 A private, members-only trading terminal for Bitcoin's 15-minute windows (the

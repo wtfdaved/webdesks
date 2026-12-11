@@ -2,7 +2,7 @@
   "name": "WebDesks",
   "short_name": "WebDesks",
   "description": "Free daily planner, calendar, ADHD chore organizer, focus timer, group games and 25+ tools in one app — no download, works offline.",
-  "version": "0.27.0",
+  "version": "0.45.0",
   "start_url": "/?source=homescreen",
   "display": "standalone",
   "orientation": "any",
@@ -21,7 +21,7 @@
       "description": "Your morning check-in: mood, top 3, agenda, chores and bills",
       "icons": [
         {
-          "src": "/icon-192.png",
+          "src": "/icon-192.png?v=45",
           "sizes": "192x192"
         }
       ]
@@ -32,7 +32,7 @@
       "description": "Month, week and day views of events, tasks, chores and bills",
       "icons": [
         {
-          "src": "/icon-192.png",
+          "src": "/icon-192.png?v=45",
           "sizes": "192x192"
         }
       ]
@@ -43,7 +43,7 @@
       "description": "ADHD-friendly chore organizer",
       "icons": [
         {
-          "src": "/icon-192.png",
+          "src": "/icon-192.png?v=45",
           "sizes": "192x192"
         }
       ]
@@ -54,7 +54,7 @@
       "description": "Jump to any tool with Ctrl/Cmd+K",
       "icons": [
         {
-          "src": "/icon-192.png",
+          "src": "/icon-192.png?v=45",
           "sizes": "192x192"
         }
       ]
@@ -65,7 +65,7 @@
       "description": "Start a Pomodoro session",
       "icons": [
         {
-          "src": "/icon-192.png",
+          "src": "/icon-192.png?v=45",
           "sizes": "192x192"
         }
       ]
@@ -76,7 +76,7 @@
       "description": "Host a survey game show for a group",
       "icons": [
         {
-          "src": "/icon-192.png",
+          "src": "/icon-192.png?v=45",
           "sizes": "192x192"
         }
       ]
@@ -84,19 +84,19 @@
   ],
   "icons": [
     {
-      "src": "/icon-192.png",
+      "src": "/icon-192.png?v=45",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/icon-512.png",
+      "src": "/icon-512.png?v=45",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/icon-maskable-512.png",
+      "src": "/icon-maskable-512.png?v=45",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"

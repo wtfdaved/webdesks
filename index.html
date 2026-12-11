@@ -49,9 +49,10 @@
 
     <link rel="manifest" href="/manifest.json">
     <link rel="sitemap" type="application/xml" href="/sitemap.xml">
-    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
-    <link rel="icon" type="image/svg+xml" href="/icon.svg">
-    <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+    <link rel="icon" href="/favicon.ico?v=45" sizes="48x48">
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png?v=45">
+    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png?v=45">
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=45">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-title" content="WebDesks">
@@ -1396,6 +1397,7 @@
             #app-header > div:first-child { min-width: 0; flex: 1; }
             #app-header > div:first-child > div:nth-child(2) { min-width: 0; overflow: hidden; }
             #brand-name { font-size: 1.05rem; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+            #brand-name[hidden], #brand-mark[hidden] { display: none !important; }
 
             /* iOS Safari zooms the page into any field under 16px. */
             input:not([type=range]):not([type=checkbox]):not([type=radio]):not([type=color]), select, textarea { font-size: 16px !important; }
@@ -1494,12 +1496,13 @@
     <header id="app-header" class="glass flex items-center justify-between px-4 md:px-6 z-40 shrink-0">
         <!-- Left: Logo -->
         <div class="flex items-center gap-3">
-            <div class="w-8 h-8 bg-gradient-to-br from-indigo-600 to-purple-600 rounded-xl flex items-center justify-center shadow-md shadow-indigo-500/30">
-                <i data-lucide="layout-grid" class="text-white w-4 h-4"></i>
-            </div>
-            <div class="hidden sm:block">
-                <span class="font-black text-base tracking-tight" id="brand-name">WebDesks</span>
-                <span class="text-[10px] font-bold text-indigo-500 uppercase tracking-widest ml-2">v0.42.0</span>
+            <button type="button" onclick="app.switchTab('dashboard')" class="wd-logo wd-home-btn" title="Home" aria-label="WebDesks — go to Home">
+                <img src="/icon-96.png?v=45" alt="" class="wd-appicon" width="36" height="36">
+            </button>
+            <div class="hidden sm:block wd-brand-slot">
+                <button type="button" onclick="app.switchTab('dashboard')" class="wd-logo wd-wm-swap" id="brand-mark" aria-label="WebDesks — go to Home"><img src="/logo-wordmark.png?v=45" alt="WebDesks" class="wd-wm wd-wm-k" width="146" height="24"><img src="/logo-wordmark-white.png?v=45" alt="WebDesks" class="wd-wm wd-wm-w" width="146" height="24"></button>
+                <span class="font-black text-base tracking-tight" id="brand-name" hidden>WebDesks</span>
+                <span class="text-[10px] font-bold text-indigo-500 uppercase tracking-widest ml-2">v0.45.0</span>
             </div>
             <a href="/games/" class="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-lg hover:bg-indigo-500/10 transition-colors hover:text-indigo-600 dark:hover:text-indigo-400 text-sm font-medium ml-6">
                 <i data-lucide="party-popper" class="w-4 h-4"></i>

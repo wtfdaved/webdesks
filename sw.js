@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'webdesks-v42.2';
+const CACHE_VERSION = 'webdesks-v45.0';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -42,8 +42,12 @@ const STATIC_ASSETS = [
   '/icon.svg',
   '/icon-192.png',
   '/icon-512.png',
-  '/apple-touch-icon.png',
-  '/favicon-32.png',
+  '/icon-96.png?v=45',
+  '/apple-touch-icon.png?v=45',
+  '/favicon-32.png?v=45',
+  '/logo-wordmark.png?v=45',
+  '/logo-wordmark-white.png?v=45',
+  '/ux.js',
   '/about.html',
   '/privacy.html',
   '/terms.html',

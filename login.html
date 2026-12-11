@@ -10,7 +10,10 @@
     <meta name="referrer" content="strict-origin-when-cross-origin">
     <link rel="canonical" href="https://webdesks.app/login">
     <link rel="manifest" href="/manifest.json">
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🖥️</text></svg>">
+    <link rel="icon" href="/favicon.ico?v=45" sizes="48x48">
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png?v=45">
+    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png?v=45">
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=45">
     <script>
         // Match the app's theme before first paint.
         try {
@@ -37,10 +40,7 @@
 <body class="bg-app min-h-screen text-slate-800 dark:text-slate-100 flex flex-col">
 
     <header class="max-w-5xl w-full mx-auto px-4 h-16 flex items-center justify-between">
-        <a href="/" class="flex items-center gap-2 font-black text-lg">
-            <span class="w-8 h-8 bg-gradient-to-br from-indigo-600 to-purple-600 rounded-xl flex items-center justify-center text-white text-sm">🖥️</span>
-            WebDesks
-        </a>
+        <a href="/" class="wd-logo" aria-label="WebDesks home"><span class="wd-wm-swap"><img src="/logo-wordmark.png?v=45" alt="WebDesks" class="wd-wm wd-wm-k" width="159" height="26"><img src="/logo-wordmark-white.png?v=45" alt="WebDesks" class="wd-wm wd-wm-w" width="159" height="26"></span></a>
         <a href="/" class="text-sm font-semibold text-slate-500 hover:text-indigo-600">← Back to my Desk</a>
     </header>
 

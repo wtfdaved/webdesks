@@ -21,7 +21,7 @@ p { margin: .6rem 0 0; }
 .topbar { position: sticky; top: 0; z-index: 20; background: color-mix(in srgb, var(--bg) 94%, transparent); border-bottom: 1px solid var(--border); padding-top: env(safe-area-inset-top, 0px); }
 .topbar .wrap { display: flex; align-items: center; gap: 1rem; min-height: 3.75rem; }
 .brand { display: flex; align-items: center; gap: .55rem; font-weight: 800; color: var(--text); text-decoration: none; font-size: 1.05rem; }
-.brand img { width: 2rem; height: 2rem; border-radius: .6rem; }
+.brand img { height: 1.6rem; width: auto; }
 .topnav { display: flex; gap: 1.2rem; margin-left: auto; font-size: .9rem; font-weight: 600; }
 .topnav a { color: var(--muted); text-decoration: none; }
 .topnav a:hover, .topnav a[aria-current] { color: var(--text); }

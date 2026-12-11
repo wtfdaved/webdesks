@@ -82,7 +82,10 @@
             <title>All ${ROUTES.length} Free Online Tools | WebDesks</title>
             <meta name="description" content="Every free WebDesks tool on one page: planner, calendar, to-do list, Pomodoro timer, PDF merger, screen recorder, JSON formatter, QR code generator and more. No sign-up.">
             <link rel="canonical" href="${SITE}/tools/">
-            <link rel="icon" href="/favicon-32.png">
+            <link rel="icon" href="/favicon.ico?v=45" sizes="48x48">
+            <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png?v=45">
+            <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png?v=45">
+            <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=45">
             <script src="/ads.js"></script>
             <style>
                 body { font-family: Inter, system-ui, sans-serif; margin: 0; background: #f7f7f5; color: #0f172a; }
@@ -96,7 +99,7 @@
         </head>
         <body>
         <main>
-            <div class="top"><a href="/">← WebDesks</a></div>
+            <div class="top"><a href="/" aria-label="WebDesks home"><img src="/logo-wordmark.png?v=45" alt="WebDesks" width="146" height="24" style="display:block;height:24px;width:auto"></a></div>
             <h1>All free tools</h1>
             <p>Every tool opens instantly in your browser — no download, no sign-up, and your files never leave your device.</p>
             ${groups.map(([name, slugs]) => `<h2>${esc(name)}</h2><div class="grid">${slugs.map(s => bySlug[s]).filter(Boolean).map(r => `<a class="card" href="/tools/${r.slug}"><b>${esc(r.name)}</b><span>${esc(r.desc.split('. ')[0].replace(/\.$/, ''))}.</span></a>`).join('')}</div>`).join('\n    ')}

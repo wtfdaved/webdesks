@@ -222,6 +222,7 @@ html{-webkit-text-size-adjust:100%}
 body{margin:0;min-height:100vh;font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif;background:#14081f;color:#fff;line-height:1.5}
 .pp-top{max-width:40rem;margin:0 auto;display:flex;justify-content:space-between;align-items:center;padding:.8rem 1.1rem;font-weight:800;font-size:.9rem}
 .pp-top a{text-decoration:none;color:var(--text,#fff);opacity:.85}
+.pp-brand{display:inline-flex;align-items:center;gap:.5rem;opacity:1!important}.pp-brand img{width:24px;height:24px;display:block;filter:drop-shadow(0 3px 6px rgba(0,0,0,.25))}
 .pp{max-width:40rem;margin:0 auto;padding:0 1rem 3rem}
 .pp-banner{margin:0 -1rem}
 .pp-id{position:relative;margin-top:-56px;padding:0 .4rem}

@@ -7,8 +7,10 @@
 <meta name="description" content="Design your WebDesks profile page: links, colours, header, profile picture, fitness stats, music and more.">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#14081f">
-<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
-<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="icon" href="/favicon.ico?v=45" sizes="48x48">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png?v=45">
+<link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png?v=45">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=45">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Barlow+Condensed:ital,wght@0,700;1,800&family=Comic+Neue:wght@700&family=Press+Start+2P&family=Playfair+Display:wght@800&family=Space+Mono:wght@700&family=Pacifico&family=Caveat:wght@700&display=swap" rel="stylesheet">
@@ -23,7 +25,7 @@
 
     .pe-top { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; gap: .8rem; padding: .7rem 1.2rem; background: color-mix(in srgb, var(--bg) 92%, transparent); border-bottom: 1px solid var(--border); backdrop-filter: blur(10px); }
     .pe-logo { display: flex; align-items: center; gap: .55rem; text-decoration: none; color: var(--text); font: italic 800 1.3rem var(--display); text-transform: uppercase; letter-spacing: .02em; }
-    .pe-logo img { width: 2rem; height: 2rem; border-radius: .6rem; }
+    .pe-logo img { height: 1.6rem; width: auto; }
     .pe-title { font: 700 .82rem var(--display); letter-spacing: .2em; text-transform: uppercase; color: var(--muted); }
     .pe-top .sp { flex: 1; }
     .pe-tabs { display: none; }
@@ -161,7 +163,7 @@
 </head>
 <body data-view="edit">
 <header class="pe-top">
-    <a class="pe-logo" href="/"><img src="/icon-192.png" alt="">WebDesks</a>
+    <a href="/" class="pe-logo wd-logo" aria-label="WebDesks home"><img src="/logo-wordmark-white.png?v=45" alt="WebDesks" class="wd-wm" width="159" height="26"></a>
     <span class="pe-title">Design your page</span>
     <span class="sp"></span>
     <div class="pe-tabs" role="tablist" aria-label="Editor view"><button data-view="edit" aria-pressed="true">Edit</button><button data-view="preview" aria-pressed="false">Preview</button></div>

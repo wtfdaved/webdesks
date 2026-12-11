@@ -16,7 +16,11 @@
   Cache-Control: public, max-age=2592000
 /apple-touch-icon.png
   Cache-Control: public, max-age=2592000
-/favicon-32.png
+/favicon-*
+  Cache-Control: public, max-age=2592000
+/favicon.ico
+  Cache-Control: public, max-age=2592000
+/logo-wordmark*
   Cache-Control: public, max-age=2592000
 /og-image.png
   Cache-Control: public, max-age=604800

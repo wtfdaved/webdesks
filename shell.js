@@ -230,7 +230,7 @@
         b.id = 'wd-install-banner';
         b.setAttribute('role', 'complementary');
         b.setAttribute('aria-label', 'Install WebDesks');
-        b.innerHTML = `<img src="/icon-192.png" alt="" width="42" height="42"><div><b>Get the WebDesks app</b><small>Add it to your Home Screen — free</small></div>
+        b.innerHTML = `<img src="/icon-192.png?v=45" alt="" width="42" height="42"><div><b>Get the WebDesks app</b><small>Add it to your Home Screen — free</small></div>
             <button class="go" type="button">${isIOS ? 'How?' : 'Install'}</button><button class="x" type="button" aria-label="Not now">✕</button>`;
         b.querySelector('.go').onclick = () => { b.remove(); app.installApp(); };
         b.querySelector('.x').onclick = () => { b.remove(); try { localStorage.setItem(DISMISS_KEY, String(Date.now())); } catch (e) {} };
@@ -330,6 +330,9 @@
         const scrolled = tab && tab.scrollTop > 70;
         const name = phone() && id && id !== 'dashboard' && reg && scrolled ? reg.label.split(' — ')[0] : 'WebDesks';
         if (el.textContent !== name) el.textContent = name;
+        // The wordmark stands in for "WebDesks"; a tool's name shows as text.
+        const mark = $('brand-mark');
+        if (mark) { const isHome = name === 'WebDesks'; mark.hidden = !isHome; el.hidden = isHome; }
     }
     app.switchTab = function (...args) {
         const r = baseSwitch.apply(this, args);
