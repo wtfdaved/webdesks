@@ -92,7 +92,7 @@
         return ymd(d);
     };
     const VIEWS = [
-        ['overview', 'Overview', 'layout-dashboard'], ['transactions', 'Transactions', 'list'], ['budgets', 'Budgets', 'pie-chart'],
+        ['overview', 'Overview', 'layout-dashboard'], ['bills', 'Bills', 'receipt'], ['transactions', 'Transactions', 'list'], ['budgets', 'Budgets', 'pie-chart'],
         ['recurring', 'Recurring', 'repeat'], ['networth', 'Net worth', 'landmark'], ['goals', 'Goals', 'target'],
         ['debt', 'Debt payoff', 'trending-down'], ['credit', 'Credit', 'gauge'], ['reports', 'Reports', 'bar-chart-3']
     ];
@@ -266,14 +266,14 @@
             const root = document.getElementById('money-root');
             if (!root || !this.money) return;
             const v = VIEWS.find(x => x[0] === this._moneyView) ? this._moneyView : 'overview';
-            const hasData = this.money.txns.length || this.money.accounts.length || this.money.subs.length;
+            const hasData = this.money.txns.length || this.money.accounts.length || this.money.subs.length || (this.bills || []).length;
             const body = this['_mv_' + v]();
             root.innerHTML = `
             <div class="max-w-6xl mx-auto pb-24 md:pb-10">
                 <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
                     <div>
-                        <h2 class="text-3xl font-black">Money</h2>
-                        <p class="text-sm text-slate-500">Budgets, subscriptions, net worth and more — private, on this device. No bank login needed.</p>
+                        <h2 class="text-3xl font-black">Money &amp; Bills</h2>
+                        <p class="text-sm text-slate-500">Bills, budgets, subscriptions, net worth and more — private, on this device. No bank login needed.</p>
                     </div>
                     <div class="flex flex-wrap gap-2">
                         <button onclick="app.toggleHideAmounts()" class="${this._ghostBtnCls} flex items-center gap-2" title="Blur amounts for screen sharing (Shift+H)"><i data-lucide="${document.body.classList.contains('wd-private') ? 'eye' : 'eye-off'}" class="w-4 h-4"></i><span class="hidden sm:inline">${document.body.classList.contains('wd-private') ? 'Show' : 'Hide'} amounts</span></button>
@@ -375,6 +375,12 @@
                 <div class="relative h-2 rounded-full bg-slate-200 dark:bg-slate-700 overflow-visible"><div class="h-full rounded-full" style="width:${Math.min(100, pct * 100).toFixed(1)}%;background:${col}"></div><div class="absolute -top-1 h-4 w-0.5 bg-slate-500/70 dark:bg-slate-300/70 rounded" style="left:${(pace * 100).toFixed(1)}%" aria-hidden="true"></div></div>
                 ${!compact ? `<div class="text-[11px] text-slate-400 mt-1">${pct > 1 ? `<span class="text-rose-500 font-bold">Over by ${M(spent - lim)}</span>` : `${M(lim - spent)} left`}${month === ym(todayStr()) && pct <= 1 ? ` · ${M0((lim - spent) / Math.max(1, daysIn(month) - parse(todayStr()).getDate() + 1))}/day` : ''}</div>` : ''}
             </div>`;
+        },
+
+        // ── Bills (the old Bills tab, now a Money section) ────────────
+        _mv_bills() {
+            this._afterMoneyRender = () => this.renderBills();
+            return '<div id="bills-root" class="mn-bills"></div>';
         },
 
         // ── Transactions ───────────────────────────────────────────
@@ -759,7 +765,7 @@
             return `
             <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
                 ${this._stat('Subscriptions', `${M0(mr.subs)}<span class="text-sm text-slate-400">/mo</span>`, `${M0(mr.subs * 12)} a year · ${this.money.subs.filter(s => s.status !== 'cancelled').length} active`)}
-                ${this._stat('Bills', `${M0(mr.bills)}<span class="text-sm text-slate-400">/mo</span>`, `${(this.bills || []).length} in the Bills tab`)}
+                ${this._stat('Bills', `${M0(mr.bills)}<span class="text-sm text-slate-400">/mo</span>`, `${(this.bills || []).length} bill${(this.bills || []).length === 1 ? '' : 's'} tracked`)}
                 ${this._stat('Still due this month', M0(sum(monthItems.filter(r => r.date >= today && !r.paid), r => r.amount)), `${monthItems.filter(r => r.date >= today && !r.paid).length} charge(s)`)}
                 ${this._stat('You\'ve saved', `<span class="text-emerald-600">${M0(saved)}</span>`, 'cancelled + negotiated, per year', `<span class="text-2xl">🏆</span>`)}
             </div>
@@ -767,7 +773,7 @@
             <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 <div class="lg:col-span-2 space-y-6">
                     ${this._card('Subscriptions', (subs.length ? `<div class="divide-y divide-slate-200/60 dark:divide-slate-700/60">${subs.map(subRow).join('')}</div>` : '<p class="text-sm text-slate-400 mb-2">Add streaming, apps, memberships, boxes — anything that renews.</p>') + `<div class="flex flex-wrap gap-2 mt-3"><button onclick="app.openSubModal()" class="${this._btnCls} text-sm">+ Add subscription</button><button onclick="app.openSubPicker()" class="${this._ghostBtnCls} text-sm">Pick from popular</button></div>`)}
-                    ${this._card('Bills', ((this.bills || []).length ? (this.bills || []).map(b => `<div class="flex items-center gap-3 py-2 text-sm"><span class="flex-1 truncate font-medium">${esc(b.name)}</span><span class="text-xs text-slate-400">${esc(b.cat || '')}</span><b class="tabular-nums">${M(b.amount)}</b>${/Phone|Utilities|Insurance|internet/i.test(b.cat || '') ? `<button onclick="app.openNegotiate('bill','${b.id}')" class="text-xs font-bold text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-900/30 px-2 py-1 rounded-lg">Lower it…</button>` : ''}</div>`).join('') : '<p class="text-sm text-slate-400">No bills yet.</p>'), `<button onclick="app.switchTab('bills')" class="text-[11px] font-bold text-indigo-500 hover:underline">Bills tab →</button>`)}
+                    ${this._card('Bills', ((this.bills || []).length ? (this.bills || []).map(b => `<div class="flex items-center gap-3 py-2 text-sm"><span class="flex-1 truncate font-medium">${esc(b.name)}</span><span class="text-xs text-slate-400">${esc(b.cat || '')}</span><b class="tabular-nums">${M(b.amount)}</b>${/Phone|Utilities|Insurance|internet/i.test(b.cat || '') ? `<button onclick="app.openNegotiate('bill','${b.id}')" class="text-xs font-bold text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-900/30 px-2 py-1 rounded-lg">Lower it…</button>` : ''}</div>`).join('') : '<p class="text-sm text-slate-400">No bills yet.</p>'), `<button onclick="app.setMoneyView('bills')" class="text-[11px] font-bold text-indigo-500 hover:underline">All bills →</button>`)}
                 </div>
                 <div class="space-y-6">
                     ${this._card(`${monthName(month, true)} calendar`, `<div class="grid grid-cols-7 gap-1 text-center text-[10px] font-bold text-slate-400 mb-1">${['S', 'M', 'T', 'W', 'T', 'F', 'S'].map(d => `<div>${d}</div>`).join('')}</div><div class="grid grid-cols-7 gap-1">${cal}</div>`)}

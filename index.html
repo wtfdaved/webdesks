@@ -1516,7 +1516,7 @@
             <div class="hidden sm:block wd-brand-slot">
                 <button type="button" onclick="app.switchTab('dashboard')" class="wd-logo wd-wm-swap" id="brand-mark" aria-label="WebDesks — go to Home"><img src="/logo-wordmark.png?v=45" alt="WebDesks" class="wd-wm wd-wm-k" width="146" height="24"><img src="/logo-wordmark-white.png?v=45" alt="WebDesks" class="wd-wm wd-wm-w" width="146" height="24"></button>
                 <span class="font-black text-base tracking-tight" id="brand-name" hidden>WebDesks</span>
-                <span class="text-[10px] font-bold text-indigo-500 uppercase tracking-widest ml-2">v0.48.0</span>
+                <span class="text-[10px] font-bold text-indigo-500 uppercase tracking-widest ml-2">v0.49.0</span>
             </div>
             <a href="/games/" class="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-lg hover:bg-indigo-500/10 transition-colors hover:text-indigo-600 dark:hover:text-indigo-400 text-sm font-medium ml-6">
                 <i data-lucide="party-popper" class="w-4 h-4"></i>
@@ -1583,10 +1583,6 @@
                 <span class="hidden lg:block ml-3 font-medium text-sm">Chores</span>
             </a>
 
-            <a href="/tools/bill-tracker" onclick="return app.navLink(event, 'bills')" class="nav-btn flex-shrink-0 w-12 md:w-full flex items-center justify-center md:justify-start p-3 rounded-xl transition-all hover:bg-white/40 dark:hover:bg-slate-800/50 group" data-tab="bills">
-                <i data-lucide="receipt" class="w-5 h-5 transition-transform group-hover:scale-110"></i>
-                <span class="hidden lg:block ml-3 font-medium text-sm">Bills</span>
-            </a>
 
             <a href="/tools/budget-planner" onclick="return app.navLink(event, 'money')" class="nav-btn flex-shrink-0 w-12 md:w-full flex items-center justify-center md:justify-start p-3 rounded-xl transition-all hover:bg-white/40 dark:hover:bg-slate-800/50 group" data-tab="money">
                 <i data-lucide="wallet" class="w-5 h-5 transition-transform group-hover:scale-110"></i>
@@ -1603,24 +1599,9 @@
                 <span class="hidden lg:block ml-3 font-medium text-sm">Self Care</span>
             </a>
 
-            <a href="/fitness/" class="nav-btn flex-shrink-0 w-12 md:w-full flex items-center justify-center md:justify-start p-3 rounded-xl transition-all hover:bg-white/40 dark:hover:bg-slate-800/50 group" data-link="fitness" title="Fitness — level up Strength, Cardio and Focus; track workouts, meals, sleep and weight">
+            <a href="/tools/fitness-tracker" onclick="return app.navLink(event, 'fitness')" class="nav-btn flex-shrink-0 w-12 md:w-full flex items-center justify-center md:justify-start p-3 rounded-xl transition-all hover:bg-white/40 dark:hover:bg-slate-800/50 group" data-tab="fitness" title="Fitness — level up Strength, Cardio and Focus; track workouts, meals, sleep and weight">
                 <i data-lucide="dumbbell" class="w-5 h-5 transition-transform group-hover:scale-110"></i>
                 <span class="hidden lg:block ml-3 font-medium text-sm">Fitness</span>
-            </a>
-
-            <a href="/studio/" class="nav-btn flex-shrink-0 w-12 md:w-full flex items-center justify-center md:justify-start p-3 rounded-xl transition-all hover:bg-white/40 dark:hover:bg-slate-800/50 group" data-link="studio" title="Studio — design anything, edit PDFs, photos and videos (members)">
-                <i data-lucide="palette" class="w-5 h-5 transition-transform group-hover:scale-110"></i>
-                <span class="hidden lg:block ml-3 font-medium text-sm">Studio</span>
-            </a>
-
-            <a href="/cut/" class="nav-btn flex-shrink-0 w-12 md:w-full flex items-center justify-center md:justify-start p-3 rounded-xl transition-all hover:bg-white/40 dark:hover:bg-slate-800/50 group" data-link="cut" title="Cut — pro video editor in your browser (members)">
-                <i data-lucide="clapperboard" class="w-5 h-5 transition-transform group-hover:scale-110"></i>
-                <span class="hidden lg:block ml-3 font-medium text-sm">Cut</span>
-            </a>
-
-            <a href="/circle/" class="nav-btn flex-shrink-0 w-12 md:w-full flex items-center justify-center md:justify-start p-3 rounded-xl transition-all hover:bg-white/40 dark:hover:bg-slate-800/50 group" data-link="circle" title="Circle — encrypted personal CRM and life journal (members)">
-                <i data-lucide="heart-handshake" class="w-5 h-5 transition-transform group-hover:scale-110"></i>
-                <span class="hidden lg:block ml-3 font-medium text-sm">Circle</span>
             </a>
 
             <div class="hidden lg:block text-[10px] font-bold text-slate-400 uppercase px-3 py-2 mt-4 tracking-widest">Workspace</div>
@@ -1732,6 +1713,23 @@
             <a href="/tools/image-to-text" onclick="return app.navLink(event, 'ocr')" class="nav-btn flex-shrink-0 w-12 md:w-full flex items-center justify-center md:justify-start p-3 rounded-xl transition-all hover:bg-white/40 dark:hover:bg-slate-800/50 group" data-tab="ocr">
                 <i data-lucide="scan-text" class="w-5 h-5 transition-transform group-hover:scale-110"></i>
                 <span class="hidden lg:block ml-3 font-medium text-sm">Image to Text</span>
+            </a>
+
+            <div class="hidden lg:block text-[10px] font-bold text-slate-400 uppercase px-3 py-2 mt-4 tracking-widest">Apps</div>
+
+            <a href="/studio/" class="nav-btn flex-shrink-0 w-12 md:w-full flex items-center justify-center md:justify-start p-3 rounded-xl transition-all hover:bg-white/40 dark:hover:bg-slate-800/50 group" data-link="studio" title="Studio — design anything, edit PDFs, photos and videos (members)">
+                <i data-lucide="palette" class="w-5 h-5 transition-transform group-hover:scale-110"></i>
+                <span class="hidden lg:block ml-3 font-medium text-sm">Studio</span>
+            </a>
+
+            <a href="/cut/" class="nav-btn flex-shrink-0 w-12 md:w-full flex items-center justify-center md:justify-start p-3 rounded-xl transition-all hover:bg-white/40 dark:hover:bg-slate-800/50 group" data-link="cut" title="Cut — pro video editor in your browser (members)">
+                <i data-lucide="clapperboard" class="w-5 h-5 transition-transform group-hover:scale-110"></i>
+                <span class="hidden lg:block ml-3 font-medium text-sm">Cut</span>
+            </a>
+
+            <a href="/circle/" class="nav-btn flex-shrink-0 w-12 md:w-full flex items-center justify-center md:justify-start p-3 rounded-xl transition-all hover:bg-white/40 dark:hover:bg-slate-800/50 group" data-link="circle" title="Circle — encrypted personal CRM and life journal (members)">
+                <i data-lucide="heart-handshake" class="w-5 h-5 transition-transform group-hover:scale-110"></i>
+                <span class="hidden lg:block ml-3 font-medium text-sm">Circle</span>
             </a>
 
             <div class="hidden lg:block text-[10px] font-bold text-slate-400 uppercase px-3 py-2 mt-2 tracking-widest">Group Games</div>
@@ -1854,13 +1852,9 @@
                             <span class="app-icon bg-gradient-to-br from-pink-500 to-rose-500"><i data-lucide="sparkles" class="w-5 h-5 text-white"></i></span>
                             <span class="min-w-0"><span class="app-title">Chores</span><span class="app-sub">ADHD-friendly routines</span></span>
                         </a>
-                        <a href="/tools/bill-tracker" onclick="return app.navLink(event, 'bills')" class="app-tile group">
-                            <span class="app-icon bg-gradient-to-br from-lime-500 to-emerald-600"><i data-lucide="receipt" class="w-5 h-5 text-white"></i></span>
-                            <span class="min-w-0"><span class="app-title">Bills</span><span class="app-sub">Never miss a due date</span></span>
-                        </a>
                         <a href="/tools/budget-planner" onclick="return app.navLink(event, 'money')" class="app-tile group">
                             <span class="app-icon bg-gradient-to-br from-emerald-500 to-cyan-600"><i data-lucide="wallet" class="w-5 h-5 text-white"></i></span>
-                            <span class="min-w-0"><span class="app-title">Money</span><span class="app-sub">Budgets, subscriptions, net worth</span></span>
+                            <span class="min-w-0"><span class="app-title">Money &amp; Bills</span><span class="app-sub">Bills, budgets, subscriptions, net worth</span></span>
                         </a>
                         <a href="/tools/grocery-list" onclick="return app.navLink(event, 'groceries')" class="app-tile group">
                             <span class="app-icon bg-gradient-to-br from-teal-400 to-green-600"><i data-lucide="shopping-basket" class="w-5 h-5 text-white"></i></span>
@@ -1874,7 +1868,7 @@
                             <span class="app-icon bg-gradient-to-br from-indigo-500 to-purple-600"><i data-lucide="hourglass" class="w-5 h-5 text-white"></i></span>
                             <span class="min-w-0"><span class="app-title">Focus timer</span><span class="app-sub">Pomodoro & Focus Town</span></span>
                         </a>
-                        <a href="/fitness/" class="app-tile group">
+                        <a href="/tools/fitness-tracker" onclick="return app.navLink(event, 'fitness')" class="app-tile group">
                             <span class="app-icon bg-gradient-to-br from-pink-500 to-orange-400"><i data-lucide="dumbbell" class="w-5 h-5 text-white"></i></span>
                             <span class="min-w-0"><span class="app-title">Fitness <span class="new-badge">New</span></span><span class="app-sub">Level up workouts, meals &amp; sleep</span></span>
                         </a>
@@ -2051,6 +2045,7 @@
                         <button onclick="app.toggleCalLayer('task')" data-cal-layer="task" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full glass text-xs font-bold transition-opacity"><span class="w-2.5 h-2.5 rounded-full" style="background:#0ea5e9"></span>Tasks</button>
                         <button onclick="app.toggleCalLayer('chore')" data-cal-layer="chore" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full glass text-xs font-bold transition-opacity"><span class="w-2.5 h-2.5 rounded-full" style="background:#10b981"></span>Chores</button>
                         <button onclick="app.toggleCalLayer('bill')" data-cal-layer="bill" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full glass text-xs font-bold transition-opacity"><span class="w-2.5 h-2.5 rounded-full" style="background:#f59e0b"></span>Bills</button>
+                        <button onclick="app.toggleCalLayer('life')" data-cal-layer="life" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full glass text-xs font-bold transition-opacity" title="Subscription renewals, free trials, appointments, refills and dinners"><span class="w-2.5 h-2.5 rounded-full" style="background:#db2777"></span>Life</button>
                         <button onclick="app.exportICS()" class="p-2 rounded-xl glass hover:bg-indigo-500 hover:text-white transition-all" title="Export events and bills as .ics (Google / Apple / Outlook)" aria-label="Export calendar"><i data-lucide="download" class="w-4 h-4"></i></button>
                         <button onclick="app.openEventModal()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-xl font-bold text-sm flex items-center gap-1.5"><i data-lucide="plus" class="w-4 h-4"></i> Add</button>
                     </div>
@@ -2099,11 +2094,6 @@
             <div id="chores-root"></div>
         </div>
 
-        <!-- BILLS — rendered by life.js -->
-        <div id="bills" class="tab-content">
-            <div id="bills-root"></div>
-        </div>
-
         <!-- MONEY — rendered by money.js -->
         <div id="money" class="tab-content">
             <div id="money-root"></div>
@@ -2112,6 +2102,11 @@
         <!-- GROCERIES — rendered by groceries.js -->
         <div id="groceries" class="tab-content">
             <div id="groceries-root"></div>
+        </div>
+
+        <!-- FITNESS — the Fitness app (/fitness/) loaded in place on first open (lifenav.js) -->
+        <div id="fitness" class="tab-content">
+            <div id="fitness-root" class="h-full"></div>
         </div>
 
         <!-- SELF CARE — rendered by selfcare.js -->
@@ -3089,7 +3084,7 @@
 
     <!-- Keyboard Shortcuts Help Modal -->
     <div id="shortcuts-overlay" class="fixed inset-0 z-[350] bg-slate-900/80 backdrop-blur-sm hidden flex-col items-center justify-center p-4" onclick="if(event.target === this) app.closeShortcuts()" role="dialog" aria-modal="true" aria-label="Keyboard shortcuts">
-        <div class="bg-white dark:bg-slate-900 w-full max-w-md rounded-3xl p-6 shadow-2xl border border-slate-200 dark:border-slate-700">
+        <div class="bg-white dark:bg-slate-900 w-full max-w-md rounded-3xl p-6 shadow-2xl border border-slate-200 dark:border-slate-700 max-h-[90vh] overflow-y-auto">
             <div class="flex justify-between items-center mb-5">
                 <h3 class="text-xl font-black">Keyboard Shortcuts</h3>
                 <button onclick="app.closeShortcuts()" class="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full transition-colors" aria-label="Close shortcuts dialog">
@@ -3120,6 +3115,18 @@
                 <div class="flex justify-between items-center py-2 border-b border-slate-100 dark:border-slate-800">
                     <span class="text-slate-600 dark:text-slate-300">Navigate to tool 1–9</span>
                     <div class="flex gap-1"><kbd class="px-2 py-1 bg-slate-100 dark:bg-slate-800 rounded font-mono text-xs font-bold">Alt</kbd><kbd class="px-2 py-1 bg-slate-100 dark:bg-slate-800 rounded font-mono text-xs font-bold">1–9</kbd></div>
+                </div>
+                <div class="flex justify-between items-center py-2 border-b border-slate-100 dark:border-slate-800">
+                    <span class="text-slate-600 dark:text-slate-300">Smart capture (spending, groceries, meds)</span>
+                    <div class="flex gap-1"><kbd class="px-2 py-1 bg-slate-100 dark:bg-slate-800 rounded font-mono text-xs font-bold">Q</kbd></div>
+                </div>
+                <div class="flex justify-between items-center py-2 border-b border-slate-100 dark:border-slate-800">
+                    <span class="text-slate-600 dark:text-slate-300">Go to… (then T, C, M, B, G, S, F, K, P, D)</span>
+                    <div class="flex gap-1"><kbd class="px-2 py-1 bg-slate-100 dark:bg-slate-800 rounded font-mono text-xs font-bold">G</kbd><kbd class="px-2 py-1 bg-slate-100 dark:bg-slate-800 rounded font-mono text-xs font-bold">…</kbd></div>
+                </div>
+                <div class="flex justify-between items-center py-2 border-b border-slate-100 dark:border-slate-800">
+                    <span class="text-slate-600 dark:text-slate-300">Hide money amounts</span>
+                    <div class="flex gap-1"><kbd class="px-2 py-1 bg-slate-100 dark:bg-slate-800 rounded font-mono text-xs font-bold">Shift</kbd><kbd class="px-2 py-1 bg-slate-100 dark:bg-slate-800 rounded font-mono text-xs font-bold">H</kbd></div>
                 </div>
                 <div class="flex justify-between items-center py-2 border-b border-slate-100 dark:border-slate-800">
                     <span class="text-slate-600 dark:text-slate-300">Close overlays</span>
@@ -3268,8 +3275,8 @@
                 { id: 'calendar', label: 'Calendar', icon: 'calendar-days', keywords: 'calendar month week day agenda schedule events appointments planner' },
                 { id: 'pages', label: 'Pages (Notion-style)', icon: 'notebook-pen', keywords: 'notion pages notes docs journal mood board block editor wiki writing' },
                 { id: 'chores', label: 'Chores (ADHD Organizer)', icon: 'sparkles', keywords: 'adhd chores cleaning routine habits household chore chart schedule premade' },
-                { id: 'bills', label: 'Bills', icon: 'receipt', keywords: 'bills budget money payments due dates rent utilities subscriptions finance' },
-                { id: 'money', label: 'Money (budgets, subscriptions, net worth)', icon: 'wallet', keywords: 'money budget spending transactions subscriptions cancel net worth accounts goals savings debt payoff credit score reports rocket money finance csv import' },
+                { id: 'bills', label: 'Bills (in Money)', icon: 'receipt', keywords: 'bills budget money payments due dates rent utilities subscriptions finance' },
+                { id: 'money', label: 'Money & Bills (budgets, subscriptions, net worth)', icon: 'wallet', keywords: 'money budget spending transactions subscriptions cancel net worth accounts goals savings debt payoff credit score reports rocket money finance csv import' },
                 { id: 'groceries', label: 'Groceries', icon: 'shopping-basket', keywords: 'grocery list shopping food meal plan recipes pantry store aisle' },
                 { id: 'selfcare', label: 'Self Care (meds, vitamins, skincare)', icon: 'heart-pulse', keywords: 'self care medication meds pills prescription rx refill vitamins supplements skincare routine retinol spf appointments doctor water' },
                 { id: 'scratchpad', label: 'Scratchpad', icon: 'file-text', keywords: 'notes write text editor' },
@@ -3277,7 +3284,7 @@
                 { id: 'board', label: 'Project Board', icon: 'columns', keywords: 'kanban agile trello' },
                 { id: 'whiteboard', label: 'Whiteboard', icon: 'pencil', keywords: 'draw sketch paint' },
                 { id: 'feud', label: 'Survey Says', icon: 'trophy', link: '/family-feud', keywords: 'survey says party game survey voting team game streaming group game family feud teams zoom tv' },
-                { id: 'fitness', label: 'Fitness', icon: 'dumbbell', link: '/fitness/', keywords: 'fitness workout gym exercise strength cardio stamina focus meals calories protein diet water sleep weight steps health tracker' },
+                { id: 'fitness', label: 'Fitness', icon: 'dumbbell', keywords: 'fitness workout gym exercise strength cardio stamina focus meals calories protein diet water sleep weight steps health tracker' },
                 { id: 'cut', label: 'Cut (video editor)', icon: 'clapperboard', link: '/cut/', keywords: 'cut video editor capcut edit video timeline trim split keyframe green screen chroma key mask speed curve transition effect filter text animation captions subtitles auto captions voice effects beat sync music sound effects reels tiktok shorts youtube export 4k' },
                 { id: 'circle', label: 'Circle (personal CRM & journal)', icon: 'heart-handshake', link: '/circle/', keywords: 'circle personal crm friends family contacts relationships keep in touch reach out last contacted conversation notes birthday reminders follow up journal diary mood gratitude encrypted private' },
                 { id: 'security', label: 'Security center (two-step verification)', icon: 'shield-check', link: '/secure/', keywords: 'security mfa 2fa two-step two factor authenticator totp vault password recovery code encryption sign out everywhere account safety' },
@@ -3587,7 +3594,8 @@
                     today: 'Today — Morning Check-in | WebDesks', calendar: 'Calendar & Planner | WebDesks',
                     pages: 'Pages — Notion-style Notes | WebDesks', chores: 'ADHD Chore Organizer | WebDesks',
                     bills: 'Bill Tracker | WebDesks',
-                    money: 'Money — Budgets, Subscriptions & Net Worth | WebDesks',
+                    money: 'Money & Bills — Budgets, Subscriptions & Net Worth | WebDesks',
+                    fitness: 'Fitness — Workouts, Meals & Sleep | WebDesks',
                     groceries: 'Grocery List & Meal Planner | WebDesks',
                     selfcare: 'Self Care — Medication, Vitamin & Skincare Tracker | WebDesks',
                     tasks: 'Task Manager | WebDesks', board: 'Project Board | WebDesks',
@@ -6824,10 +6832,10 @@
             // ═══════════════════════════════════════════════════════
 
             // ── Mobile Tab Order (for swipe + More drawer) ──────────
-            tabOrder: ['dashboard','today','calendar','pages','chores','bills','money','groceries','selfcare','scratchpad','tasks','board','whiteboard','clock','timer','stopwatch','focustown','audio','breathing','calculator','converter','colorpicker','pdf','zones','onair','recorder','mediaconv','devtools','ocr'],
+            tabOrder: ['dashboard','today','calendar','pages','chores','money','groceries','selfcare','fitness','scratchpad','tasks','board','whiteboard','clock','timer','stopwatch','focustown','audio','breathing','calculator','converter','colorpicker','pdf','zones','onair','recorder','mediaconv','devtools','ocr'],
             tabIcons: {
                 dashboard:'home', today:'sun', calendar:'calendar-days', pages:'notebook-pen',
-                chores:'sparkles', bills:'receipt', money:'wallet', groceries:'shopping-basket', selfcare:'heart-pulse', scratchpad:'file-text', tasks:'check-circle-2',
+                chores:'sparkles', bills:'receipt', money:'wallet', groceries:'shopping-basket', selfcare:'heart-pulse', fitness:'dumbbell', scratchpad:'file-text', tasks:'check-circle-2',
                 board:'columns', whiteboard:'pencil', clock:'clock', timer:'hourglass',
                 stopwatch:'timer', focustown:'building-2', audio:'headphones',
                 breathing:'wind', calculator:'calculator', converter:'arrow-left-right',
@@ -6837,7 +6845,7 @@
             },
             tabLabels: {
                 dashboard:'Home', today:'Today', calendar:'Calendar', pages:'Pages',
-                chores:'Chores', bills:'Bills', money:'Money', groceries:'Groceries', selfcare:'Self Care', scratchpad:'Notepad', tasks:'Tasks',
+                chores:'Chores', bills:'Bills', money:'Money', groceries:'Groceries', selfcare:'Self Care', fitness:'Fitness', scratchpad:'Notepad', tasks:'Tasks',
                 board:'Board', whiteboard:'Draw', clock:'Clock', timer:'Timer',
                 stopwatch:'Stopwatch', focustown:'Focus Town', audio:'Sounds',
                 breathing:'Breathing', calculator:'Calc', converter:'Convert',
@@ -7037,5 +7045,7 @@
     <script src="/glass.js"></script>
     <!-- Wires Money / Groceries / Self Care into the planner: smart capture (Q), today at a glance, nudges, weekly review, hide amounts -->
     <script src="/lifeplus.js"></script>
+    <!-- Bills inside Money, Fitness as a tab, deep links, go-to keys, search & calendar for the planner, setup guide -->
+    <script src="/lifenav.js"></script>
 </body>
 </html>

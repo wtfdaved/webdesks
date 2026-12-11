@@ -14,6 +14,7 @@
         'Workspace': ['#3b82f6', '#6366f1'],
         'Focus': ['#10b981', '#0ea5e9'],
         'Tools': ['#8b5cf6', '#d946ef'],
+        'Apps': ['#0ea5e9', '#8b5cf6'],
         'Group Games': ['#ec4899', '#f43f5e'],
     };
     const LINKS = {

@@ -12,7 +12,7 @@
 //  (5. Security & caching headers live in _headers.)
 // ═══════════════════════════════════════════════════════════════
 (() => {
-    const VERSION = '0.48';
+    const VERSION = '0.49';
     const $ = id => document.getElementById(id);
     const esc = s => app.escapeHtml(String(s ?? ''));
     const pad = n => String(n).padStart(2, '0');
@@ -21,6 +21,13 @@
 
     // Newest first. Keep each item short and in plain words.
     const CHANGELOG = [
+        { v: '0.49', title: 'Money & Bills together, Fitness in a tab', items: [
+            '💸 <b>Money & Bills</b> — Bills now lives inside Money, next to your budgets and subscriptions. Nothing was removed.',
+            '🏋️ <b>Fitness</b> opens as a tab, right inside WebDesks.',
+            '🧩 <b>Apps</b> — Studio, Cut and Circle have their own group in the sidebar.',
+            '⌨️ <b>Go-to keys</b> — press <b>G</b> then M, B, G, S, F… to jump anywhere. <b>⌘K</b> now finds transactions, meds, recipes and more.',
+            '📅 <b>Life layer</b> on the calendar, links to every Money / Self Care section, and a <b>Get set up</b> checklist.'
+        ] },
         { v: '0.48', title: 'Money, Groceries and Self Care', items: [
             '💸 <b>Money</b> — budgets, safe-to-spend, bank CSV import, subscriptions (with cancel help), net worth, goals, debt payoff, credit score and reports.',
             '🛒 <b>Groceries</b> — lists that sort by aisle, shopping mode, pantry, meal plan and recipes.',

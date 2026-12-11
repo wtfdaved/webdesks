@@ -6,7 +6,19 @@
     <script>
         // Inside webdesks.app the folder must end in "/" so relative files resolve.
         if (/\/fitness$/.test(location.pathname)) location.replace(location.pathname + '/' + location.search + location.hash);
+        // Opened as the Fitness tab inside WebDesks: drop the "back to my Desk"
+        // chrome, and send links that leave Fitness to the whole window.
+        if (window.top !== window.self || /[?&]embed=1/.test(location.search)) {
+            document.documentElement.classList.add('in-desk');
+            document.addEventListener('click', e => {
+                const a = e.target.closest && e.target.closest('a[href]');
+                if (!a || a.target || e.defaultPrevented) return;
+                const u = new URL(a.href, location.href);
+                if (u.origin === location.origin && !u.pathname.startsWith('/fitness')) { e.preventDefault(); window.top.location.href = u.href; }
+            }, true);
+        }
     </script>
+    <style>.in-desk .desk-link { display: none !important; } .in-desk .phone { border-radius: 0; }</style>
     <title>WebDesks Fitness — Level Up Strength, Cardio &amp; Focus | Free Workout, Meal &amp; Habit Tracker</title>
     <meta name="description" content="A free fitness tracker that plays like a game: level up Strength, Cardio and Focus, train inside workout windows, log meals, protein, water, sleep, weight and daily tasks. Saves to your free WebDesks account.">
     <meta name="robots" content="index, follow, max-image-preview:large">
