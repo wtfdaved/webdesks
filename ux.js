@@ -10,6 +10,9 @@
 //   • articles: a link button on each section heading copies a link to it;
 //   • a "Skip to content" link, and every #jump lands below the sticky header.
 // Everything is built from text already on the page (textContent only).
+// v0.47:
+//   • every email address shown on a page gets a Copy button (for people without a mail app);
+//   • the blog index marks posts from the last 30 days as New.
 // ═══════════════════════════════════════════════════════════════
 (function () {
     'use strict';
@@ -274,6 +277,44 @@
                 copy(url).then(function () { toast('Link to this section copied'); }, function () { toast('Copy failed — the link is in the address bar'); });
             };
             h.appendChild(b);
+        });
+    }
+
+    // ═════════════ v0.47 additions ═════════════
+    var css3 = document.createElement('style');
+    css3.textContent = [
+        '.wd-mcopy{display:inline-flex;align-items:center;gap:4px;margin-left:6px;padding:2px 8px;border-radius:999px;border:1px solid #c7d2fe;background:#fff;color:#4f46e5;font:600 12px/1.4 Inter,system-ui,sans-serif;cursor:pointer;vertical-align:middle}',
+        '.wd-mcopy:hover{background:#eef2ff}.wd-mcopy:focus-visible{outline:3px solid #a5b4fc;outline-offset:2px}',
+        '.wd-new{display:inline-block;margin-left:6px;padding:.25rem .55rem;border-radius:999px;background:#db2777;color:#fff;font:800 10px/1 Inter,system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;vertical-align:middle}'
+    ].join('');
+    document.head.appendChild(css3);
+
+    // ── 1. Copy buttons on email addresses ──
+    // A mailto: link does nothing for people without a mail app set up (common on
+    // work laptops and web-only email), so every address shown as text gets a Copy button.
+    [].forEach.call(document.querySelectorAll('a[href^="mailto:"]'), function (a) {
+        var addr = decodeURIComponent(a.getAttribute('href').slice(7).split('?')[0]);
+        if (!/^[^@\s]+@[^@\s]+$/.test(addr) || a.textContent.indexOf(addr) < 0 || a.closest('header, .wd-mmenu')) return;
+        if (a.nextElementSibling && a.nextElementSibling.classList.contains('wd-mcopy')) return;
+        var b = document.createElement('button'); b.type = 'button'; b.className = 'wd-mcopy'; b.textContent = 'Copy';
+        b.setAttribute('aria-label', 'Copy ' + addr); b.title = 'Copy the address';
+        b.onclick = function (e) {
+            e.preventDefault(); e.stopPropagation();
+            copy(addr).then(function () { b.textContent = 'Copied ✓'; toast(addr + ' copied'); setTimeout(function () { b.textContent = 'Copy'; }, 1800); },
+                function () { toast('Couldn’t copy. The address is ' + addr); });
+        };
+        a.insertAdjacentElement('afterend', b);
+    });
+
+    // ── 2. Blog index: a "New" badge on posts from the last 30 days ──
+    if (/^\/blog\/?(index\.html)?$/.test(location.pathname)) {
+        [].forEach.call(document.querySelectorAll('article[data-published]'), function (c) {
+            var d = Date.parse(c.getAttribute('data-published') + 'T00:00:00');
+            if (!d || Date.now() - d > 30 * 864e5 || Date.now() < d) return;
+            var pill = c.querySelector('span.rounded-full');
+            if (!pill || c.querySelector('.wd-new')) return;
+            var n = document.createElement('span'); n.className = 'wd-new'; n.textContent = 'New';
+            pill.insertAdjacentElement('afterend', n);
         });
     }
 })();

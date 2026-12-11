@@ -79,7 +79,7 @@
                         <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white py-3 rounded-xl font-bold">Verify</button>
                     </form>
                     <button id="mfa-out" class="w-full mt-3 py-3 rounded-xl font-bold text-slate-500 hover:text-indigo-600">Cancel and sign out</button>
-                    <p class="text-xs text-slate-400 mt-4 text-center">Lost your authenticator? Contact support@webdesks.app from your account's email.</p>
+                    <p class="text-xs text-slate-400 mt-4 text-center">Lost your authenticator? Contact hello@webdesks.app from your account's email.</p>
                 </section>
 
                 <!-- Sign in / Create account -->
@@ -356,7 +356,7 @@
         $('tab-signup').onclick = () => setMode('signup');
         $('go-forgot').onclick = () => {
             if (EMAIL) { setMode('forgot'); return; }
-            msg('Password reset by email isn\'t available yet. Contact us at support@webdesks.app (from the address on your account) and we\'ll help you get back in.', 'ok');
+            msg('Password reset by email isn\'t available yet. Contact us at hello@webdesks.app (from the address on your account) and we\'ll help you get back in.', 'ok');
         };
         document.querySelectorAll('[data-back]').forEach(b => b.onclick = () => setMode('signin'));
 
@@ -389,7 +389,7 @@
                     }
                     if (!EMAIL) {
                         // "Confirm email" is still on in Supabase, but no mail can be sent.
-                        msg('Your account was created but needs email confirmation, which isn\'t switched on yet. Please try again later or contact support@webdesks.app.');
+                        msg('Your account was created but needs email confirmation, which isn\'t switched on yet. Please try again later or contact hello@webdesks.app.');
                         return;
                     }
                     sent(`We sent a confirmation link to ${email}. Click it to finish creating your account.`, email, 'signup');

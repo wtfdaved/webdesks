@@ -28,7 +28,8 @@
         .gradient-hero { background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 50%, #6d28d9 100%); }
         .value-card { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 1rem; padding: 1.5rem; transition: all 0.2s; }
         .value-card:hover { border-color: #c7d2fe; box-shadow: 0 4px 20px rgba(79,70,229,0.1); }
-        .tool-pill { display: inline-flex; align-items: center; gap: 0.4rem; background: #eef2ff; color: #4f46e5; border-radius: 9999px; padding: 0.3rem 0.8rem; font-size: 0.8rem; font-weight: 600; margin: 0.25rem; }
+        .tool-pill:hover { background: #4f46e5; color: #fff; } .tool-pill small { font-weight: 500; opacity: .7; } .tool-group[hidden], .tool-pill[hidden] { display: none; }
+        .tool-pill { text-decoration: none; transition: background .15s, color .15s; display: inline-flex; align-items: center; gap: 0.4rem; background: #eef2ff; color: #4f46e5; border-radius: 9999px; padding: 0.3rem 0.8rem; font-size: 0.8rem; font-weight: 600; margin: 0.25rem; }
         .stat-box { text-align: center; padding: 2rem 1rem; }
         .stat-box .number { font-size: 3rem; font-weight: 900; color: #4f46e5; line-height: 1; }
         .stat-box .label { color: #64748b; font-size: 0.9rem; margin-top: 0.5rem; }
@@ -39,7 +40,7 @@
       "@type": "AboutPage",
       "name": "About WebDesks",
       "url": "https://webdesks.app/about",
-      "description": "WebDesks is a free, privacy-first browser productivity suite with 28 tools.",
+      "description": "WebDesks is a free, privacy-first browser productivity suite: 28 tools in one tab plus Studio, Cut, Circle, Fitness and group games.",
       "publisher": {
         "@type": "Organization",
         "name": "WebDesks",
@@ -86,8 +87,8 @@
     <section class="border-b border-slate-100 py-10 px-4 bg-slate-50">
         <div class="max-w-4xl mx-auto grid grid-cols-2 md:grid-cols-4 gap-4">
             <div class="stat-box">
-                <div class="number">21</div>
-                <div class="label">Free Tools</div>
+                <div class="number">30+</div>
+                <div class="label">Free Tools &amp; Apps</div>
             </div>
             <div class="stat-box">
                 <div class="number">0</div>
@@ -166,51 +167,120 @@
                     What started as a handful of tools grew into a full suite as more people asked for features. Focus Town — a pixel art town that grows with your completed focus sessions — was added when we realised productivity tools shouldn't feel like work to use. The Audio Mixer followed when we noticed how many people were looking for white noise, brown noise, and lo-fi combined.
                 </p>
                 <p class="text-slate-600 leading-relaxed">
-                    Today WebDesks has 28 tools and is used by students, developers, writers, designers, and remote workers who want their tools to stay out of the way and just work. The project remains independent, ad-supported, and completely free.
+                    Since then we've added a full life planner (Today, Calendar, Pages, Chores and Bills), an ADHD mode, Studio for design and PDFs, Cut for video, Circle for the people in your life, Fitness, and group games like Survey Says. Today WebDesks has 28 everyday tools plus those apps, and is used by students, developers, writers, designers, and remote workers who want their tools to stay out of the way and just work. The project remains independent, ad-supported, and completely free.
                 </p>
             </div>
         </div>
     </section>
 
-    <!-- Tools -->
-    <section class="max-w-4xl mx-auto px-4 py-16">
+    <!-- Tools: a searchable directory, every pill links to the tool -->
+    <section class="max-w-4xl mx-auto px-4 py-16" id="tools">
         <h2 class="text-3xl font-black text-slate-900 mb-4">What's in WebDesks</h2>
-        <p class="text-slate-500 mb-8">28 tools across planning, focus, utilities, and workspace management — all free, all browser-based.</p>
-        <div class="mb-6">
-            <h3 class="font-bold text-slate-700 mb-3">Focus & Time</h3>
+        <p class="text-slate-500 mb-6">Everything you can use today, updated December 2026. The 28 everyday tools open in one tab with no account; the apps need a free account. Click any tool to open it.</p>
+        <div class="mb-8">
+            <label for="tool-search" class="sr-only">Find a tool</label>
+            <input id="tool-search" type="search" placeholder="Find a tool, e.g. pdf, focus, video…" autocomplete="off"
+                class="w-full px-4 py-3 rounded-xl border border-slate-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none">
+            <p id="tool-count" class="text-xs text-slate-400 mt-2" aria-live="polite"></p>
+        </div>
+        <div class="mb-6 tool-group">
+            <h3 class="font-bold text-slate-700 mb-1">📅 Plan &amp; organise</h3>
+            <p class="text-slate-400 text-sm mb-2">Your day, your week and your projects in one place.</p>
             <div>
-                <span class="tool-pill">⏱️ Pomodoro Timer</span>
-                <span class="tool-pill">⏲️ Stopwatch</span>
-                <span class="tool-pill">🕐 Desk Clock</span>
-                <span class="tool-pill">🎯 Focus Lock</span>
-                <span class="tool-pill">🏙️ Focus Town</span>
-                <span class="tool-pill">🌬️ Breathing Guide</span>
+                <a class="tool-pill" href="/tools/daily-planner" title="morning check-in, top 3, agenda">☀️ Today</a>
+                <a class="tool-pill" href="/tools/calendar" title="month, week, day, .ics export">📅 Calendar</a>
+                <a class="tool-pill" href="/tools/notes" title="Notion-style notes &amp; templates">📄 Pages</a>
+                <a class="tool-pill" href="/tools/todo-list" title="smart dates, Today / Upcoming / Inbox">✅ Task Manager</a>
+                <a class="tool-pill" href="/tools/kanban-board" title="kanban: To Do, Doing, Done">📋 Project Board</a>
+                <a class="tool-pill" href="/tools/chore-chart" title="ADHD-friendly chore organiser">🧹 Chores</a>
+                <a class="tool-pill" href="/tools/bill-tracker" title="due dates, autopay, totals">💸 Bills</a>
+                <a class="tool-pill" href="/tools/notepad" title="notes, Markdown &amp; code mode">📝 Scratchpad</a>
+                <a class="tool-pill" href="/tools/whiteboard" title="sketch &amp; export PNG">✏️ Whiteboard</a>
             </div>
         </div>
-        <div class="mb-6">
-            <h3 class="font-bold text-slate-700 mb-3">Utilities</h3>
+        <div class="mb-6 tool-group">
+            <h3 class="font-bold text-slate-700 mb-1">🎯 Focus &amp; calm</h3>
+            <p class="text-slate-400 text-sm mb-2">Get into deep work and stay there.</p>
             <div>
-                <span class="tool-pill">📄 PDF Merger</span>
-                <span class="tool-pill">🎥 Screen Recorder</span>
-                <span class="tool-pill">🎬 Media Converter</span>
-                <span class="tool-pill">🔢 Calculator</span>
-                <span class="tool-pill">📐 Unit Converter</span>
-                <span class="tool-pill">🎨 Color Picker</span>
-                <span class="tool-pill">🌐 Time Zones</span>
+                <a class="tool-pill" href="/tools/pomodoro-timer" title="Pomodoro 25 / 45 / 60, breaks &amp; streaks">⏱️ Focus Timer</a>
+                <a class="tool-pill" href="/tools/focus-town" title="a town that grows as you focus">🏙️ Focus Town</a>
+                <a class="tool-pill" href="/tools/ambient-sounds" title="ad-free lo-fi &amp; ambience mixer">🎵 Sounds</a>
+                <a class="tool-pill" href="/tools/breathing-exercise" title="box, 4-7-8 &amp; coherence">🌬️ Breathing Guide</a>
+                <a class="tool-pill" href="/tools/on-air-sign" title="busy / focus / free sign">📡 On Air Sign</a>
+                <a class="tool-pill" href="/tools/alarm-clock" title="big clock and alarms">🕐 Desk Clock &amp; Alarm</a>
+                <a class="tool-pill" href="/tools/stopwatch" title="laps and splits">⏲️ Stopwatch</a>
+                <a class="tool-pill" href="/tools/world-clock" title="world clock for remote teams">🌍 Time Zones</a>
+                <a class="tool-pill" href="/" title="Pick 1 for me, Fresh start, tiny steps">🧠 ADHD mode</a>
             </div>
         </div>
-        <div>
-            <h3 class="font-bold text-slate-700 mb-3">Workspace</h3>
+        <div class="mb-6 tool-group">
+            <h3 class="font-bold text-slate-700 mb-1">📁 Files &amp; media</h3>
+            <p class="text-slate-400 text-sm mb-2">Processed on your device, never uploaded.</p>
             <div>
-                <span class="tool-pill">📝 Scratchpad</span>
-                <span class="tool-pill">✅ Task Manager</span>
-                <span class="tool-pill">📋 Kanban Board</span>
-                <span class="tool-pill">✏️ Whiteboard</span>
-                <span class="tool-pill">🎵 Audio Mixer</span>
-                <span class="tool-pill">📡 On Air Sign</span>
+                <a class="tool-pill" href="/tools/pdf-merger" title="combine &amp; reorder PDFs">📄 PDF Merger</a>
+                <a class="tool-pill" href="/tools/screen-recorder" title="record video of your screen, window or tab with audio">🎥 Screen Recorder</a>
+                <a class="tool-pill" href="/tools/webm-to-mp4" title="video WebM → MP4, image resize">🎬 Media Converter</a>
+                <a class="tool-pill" href="/tools/image-to-text" title="OCR in your browser">🔎 Image to Text</a>
             </div>
         </div>
+        <div class="mb-6 tool-group">
+            <h3 class="font-bold text-slate-700 mb-1">🧰 Utilities</h3>
+            <p class="text-slate-400 text-sm mb-2">The small things you reach for every day.</p>
+            <div>
+                <a class="tool-pill" href="/tools/calculator">🔢 Calculator</a>
+                <a class="tool-pill" href="/tools/unit-converter" title="length, weight, temperature…">📐 Unit Converter</a>
+                <a class="tool-pill" href="/tools/color-picker" title="HEX, RGB, HSL &amp; swatches">🎨 Colour Picker</a>
+                <a class="tool-pill" href="/tools/dev-toolkit" title="13 tools: JSON, JWT, regex, QR, hashes…">💻 Dev Toolkit</a>
+                <a class="tool-pill" href="/" title="subscriptions &amp; quick expenses">💰 Money widget</a>
+                <a class="tool-pill" href="/" title="one-click copy for text you reuse">📌 Snippet vault</a>
+            </div>
+        </div>
+        <div class="mb-6 tool-group">
+            <h3 class="font-bold text-slate-700 mb-1">✨ Apps (free account)</h3>
+            <p class="text-slate-400 text-sm mb-2">Bigger apps that share your WebDesks sign-in.</p>
+            <div>
+                <a class="tool-pill" href="/studio/" title="design editor, photo editor, PDF editor, video editor, background remover">🎨 Studio</a>
+                <a class="tool-pill" href="/cut/" title="video editor with timeline, effects &amp; captions">🎬 Cut</a>
+                <a class="tool-pill" href="/circle/" title="personal CRM &amp; life journal, end-to-end encrypted">👥 Circle</a>
+                <a class="tool-pill" href="/fitness/" title="workouts, meals, water, sleep &amp; levels">💪 Fitness</a>
+                <a class="tool-pill" href="/profile" title="your own link-in-bio page">🔗 Profile page</a>
+            </div>
+        </div>
+        <div class="mb-6 tool-group">
+            <h3 class="font-bold text-slate-700 mb-1">🎉 Group games</h3>
+            <p class="text-slate-400 text-sm mb-2">Play on a call, in class or on the TV.</p>
+            <div>
+                <a class="tool-pill" href="/games/survey-says" title="survey game show, players join by QR code">🏆 Survey Says</a>
+                <a class="tool-pill" href="/games/magic-8-ball" title="five themes, talk to it">🎱 Magic 8 Ball</a>
+            </div>
+        </div>
+        <div class="mb-6 tool-group">
+            <h3 class="font-bold text-slate-700 mb-1">🔐 Your account</h3>
+            <p class="text-slate-400 text-sm mb-2">Optional, free and private.</p>
+            <div>
+                <a class="tool-pill" href="/login" title="your Desk on every device">🔄 Desk sync</a>
+                <a class="tool-pill" href="/secure/" title="two-step verification &amp; encrypted vault">🛡️ Security center</a>
+                <a class="tool-pill" href="/" title="press ⌘K / Ctrl+K anywhere">⌘ Command palette</a>
+            </div>
+        </div>
+        <p id="tool-empty" class="text-slate-500 text-center py-6" hidden>No tool matches that — <a href="/contact?topic=feature" class="text-indigo-600 font-semibold">suggest it to us</a>.</p>
+        <p class="text-sm text-slate-500 mt-6">Want the full story of what's new? Read <a href="/blog/whats-new-webdesks-december-2026" class="text-indigo-600 font-semibold hover:underline">What's new in WebDesks: every tool you can use</a>.</p>
     </section>
+    <script>
+        // Instant tool search: matches the name and the description (title attribute).
+        (function () {
+            var inp = document.getElementById('tool-search'), count = document.getElementById('tool-count'), empty = document.getElementById('tool-empty');
+            var pills = [].slice.call(document.querySelectorAll('#tools .tool-pill')), groups = [].slice.call(document.querySelectorAll('#tools .tool-group'));
+            var run = function () {
+                var q = inp.value.trim().toLowerCase(), n = 0;
+                pills.forEach(function (p) { var ok = !q || (p.textContent + ' ' + (p.title || '')).toLowerCase().indexOf(q) >= 0; p.hidden = !ok; if (ok) n++; });
+                groups.forEach(function (g) { g.hidden = !g.querySelector('.tool-pill:not([hidden])'); });
+                count.textContent = q ? n + ' of ' + pills.length + ' match' : pills.length + ' tools and features';
+                empty.hidden = n > 0;
+            };
+            inp.addEventListener('input', run); run();
+        })();
+    </script>
 
     <!-- AdSense -->
     <div class="max-w-5xl mx-auto px-4 py-6 text-center">
@@ -250,7 +320,7 @@
     <section class="py-16 px-4 text-center">
         <div class="max-w-2xl mx-auto">
             <h2 class="text-3xl font-black text-slate-900 mb-4">Ready to Get to Work?</h2>
-            <p class="text-slate-500 mb-8">Open WebDesks in your browser and access all 28 tools instantly — no setup required.</p>
+            <p class="text-slate-500 mb-8">Open WebDesks in your browser and access every tool instantly — no setup required.</p>
             <div class="flex flex-col sm:flex-row gap-4 justify-center">
                 <a href="/" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-8 py-4 rounded-xl text-lg transition-all shadow-lg">
                     🖥️ Open WebDesks
@@ -287,6 +357,6 @@
     </footer>
 
     <script src="/coffee.js" defer></script>
-    <script src="/ux.js?v=46" defer></script>
+    <script src="/ux.js?v=47" defer></script>
 </body>
 </html>

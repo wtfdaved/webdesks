@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Contact Us | WebDesks</title>
-    <meta name="description" content="Get in touch with the WebDesks team — for support, feedback, bug reports, advertising inquiries, or privacy questions.">
+    <meta name="description" content="Get in touch with the WebDesks team at hello@webdesks.app — one inbox for support, feedback, bug reports, advertising and privacy questions.">
     <meta name="author" content="WebDesks">
     <meta name="robots" content="index, follow">
     <link rel="canonical" href="https://webdesks.app/contact">
@@ -81,7 +81,7 @@
             </ul>
             <p class="text-slate-600 text-sm mb-5">Placements are booked by the month and can target a Desk preset (Developer, Student or Remote Work). Every card is labelled <i>Sponsor</i> or <i>Affiliate</i>, links are marked <code>rel="sponsored"</code>, and you get daily view and click counts. Signed-in members never see sponsors.</p>
             <div class="flex flex-wrap gap-3">
-                <a href="mailto:ads@webdesks.app?subject=Desk%20Sponsor%20inquiry" class="inline-flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-5 py-3 rounded-xl">Email ads@webdesks.app</a>
+                <a href="mailto:hello@webdesks.app?subject=Desk%20Sponsor%20inquiry" class="inline-flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-5 py-3 rounded-xl">Email hello@webdesks.app</a>
                 <a href="#contact-form" onclick="document.getElementById('subject').value='advertising'" class="inline-flex items-center gap-2 border border-slate-300 font-bold px-5 py-3 rounded-xl text-slate-700 hover:border-indigo-400">Or use the form below</a>
             </div>
         </div>
@@ -90,36 +90,45 @@
     <!-- Main -->
     <div class="max-w-5xl mx-auto px-4 py-14 grid md:grid-cols-3 gap-10">
 
-        <!-- Contact Options -->
+        <!-- Contact Options: one inbox for everything -->
         <div class="space-y-4">
             <h2 class="text-xl font-bold text-slate-800 mb-5">Ways to Reach Us</h2>
+
+            <div class="contact-card" style="background:linear-gradient(135deg,#eef2ff,#f5f3ff);border-color:#c7d2fe">
+                <div class="text-3xl mb-3">📬</div>
+                <h3 class="font-bold text-slate-800 mb-1">One inbox for everything</h3>
+                <p class="text-slate-500 text-sm mb-3">Support, bugs, ideas, privacy, legal and advertising all go to the same place, and a real person reads every message.</p>
+                <a href="mailto:hello@webdesks.app" class="text-indigo-600 font-bold hover:underline">hello@webdesks.app</a>
+            </div>
+
+            <p class="text-xs font-bold uppercase tracking-widest text-slate-400 pt-2">Email us about…</p>
 
             <div class="contact-card">
                 <div class="text-3xl mb-3">🛠️</div>
                 <h3 class="font-bold text-slate-800 mb-1">Bug Reports</h3>
                 <p class="text-slate-500 text-sm mb-3">Found something broken? Tell us and we'll fix it.</p>
-                <a href="mailto:bugs@webdesks.app" class="text-indigo-600 font-semibold text-sm hover:underline">bugs@webdesks.app</a>
+                <a href="mailto:hello@webdesks.app?subject=Bug%20report" class="text-indigo-600 font-semibold text-sm hover:underline" data-topic="bug">hello@webdesks.app</a>
             </div>
 
             <div class="contact-card">
                 <div class="text-3xl mb-3">💡</div>
                 <h3 class="font-bold text-slate-800 mb-1">Feature Requests</h3>
                 <p class="text-slate-500 text-sm mb-3">Have an idea for a new tool or improvement?</p>
-                <a href="mailto:ideas@webdesks.app" class="text-indigo-600 font-semibold text-sm hover:underline">ideas@webdesks.app</a>
+                <a href="mailto:hello@webdesks.app?subject=Feature%20idea" class="text-indigo-600 font-semibold text-sm hover:underline" data-topic="feature">hello@webdesks.app</a>
             </div>
 
             <div class="contact-card">
                 <div class="text-3xl mb-3">🔒</div>
-                <h3 class="font-bold text-slate-800 mb-1">Privacy Inquiries</h3>
-                <p class="text-slate-500 text-sm mb-3">Questions about data, GDPR, or our Privacy Policy.</p>
-                <a href="mailto:privacy@webdesks.app" class="text-indigo-600 font-semibold text-sm hover:underline">privacy@webdesks.app</a>
+                <h3 class="font-bold text-slate-800 mb-1">Privacy, Security &amp; Legal</h3>
+                <p class="text-slate-500 text-sm mb-3">Data requests, GDPR/CCPA, account access or a security report.</p>
+                <a href="mailto:hello@webdesks.app?subject=Privacy%20request" class="text-indigo-600 font-semibold text-sm hover:underline" data-topic="privacy">hello@webdesks.app</a>
             </div>
 
             <div class="contact-card">
                 <div class="text-3xl mb-3">📢</div>
                 <h3 class="font-bold text-slate-800 mb-1">Advertising</h3>
                 <p class="text-slate-500 text-sm mb-3">Partnership or advertising inquiries.</p>
-                <a href="mailto:ads@webdesks.app" class="text-indigo-600 font-semibold text-sm hover:underline">ads@webdesks.app</a>
+                <a href="mailto:hello@webdesks.app?subject=Advertising%20inquiry" class="text-indigo-600 font-semibold text-sm hover:underline" data-topic="advertising">hello@webdesks.app</a>
             </div>
         </div>
 
@@ -129,7 +138,8 @@
 
             <div id="success-msg" class="bg-green-50 border border-green-200 text-green-800 rounded-xl p-4 mb-6">
                 <div class="flex items-center gap-2 font-semibold mb-1">✅ Message Sent!</div>
-                <p class="text-sm">Thanks for reaching out. We'll get back to you within 2 business days.</p>
+                <p class="text-sm">Thanks for reaching out. Your message went to <b>hello@webdesks.app</b> and we'll get back to you within 2 business days<span id="ack-note"></span>.</p>
+                <button type="button" id="send-another" class="mt-3 text-sm font-semibold text-green-800 underline hover:no-underline">Send another message</button>
             </div>
 
             <form id="contact-form" action="/api/inbox" method="POST" class="space-y-5" onsubmit="handleFormSubmit(event)" novalidate>
@@ -156,23 +166,61 @@
                         <option value="general">General Question</option>
                         <option value="other">Other</option>
                     </select>
+                    <p id="topic-hint" class="text-xs text-slate-500 mt-2" aria-live="polite" hidden></p>
                 </div>
 
                 <div>
                     <label for="tool" class="form-label">Related Tool (optional)</label>
                     <select id="tool" name="tool" class="form-input">
                         <option value="" selected>Not tool-specific</option>
-                        <option value="pdf-merger">PDF Merger</option>
-                        <option value="screen-recorder">Screen Recorder</option>
-                        <option value="pomodoro-timer">Pomodoro Timer</option>
-                        <option value="audio-mixer">Audio Mixer</option>
-                        <option value="media-converter">Media Converter</option>
-                        <option value="calculator">Calculator</option>
-                        <option value="breathing-guide">Breathing Guide</option>
-                        <option value="whiteboard">Whiteboard</option>
-                        <option value="task-manager">Task Manager</option>
-                        <option value="scratchpad">Scratchpad</option>
-                        <option value="other-tool">Other Tool</option>
+                        <optgroup label="Plan">
+                            <option value="daily-planner-today">Daily Planner (Today)</option>
+                            <option value="calendar">Calendar</option>
+                            <option value="pages-notes">Pages (Notes)</option>
+                            <option value="chores">Chores</option>
+                            <option value="bills">Bills</option>
+                            <option value="task-manager">Task Manager</option>
+                            <option value="project-board-kanban">Project Board (Kanban)</option>
+                            <option value="circle-people-and-journal">Circle (people &amp; journal)</option>
+                        </optgroup>
+                        <optgroup label="Focus">
+                            <option value="focus-timer-pomodoro">Focus Timer (Pomodoro)</option>
+                            <option value="focus-town">Focus Town</option>
+                            <option value="sounds-lo-fi-and-ambience">Sounds (Lo-fi &amp; ambience)</option>
+                            <option value="breathing-guide">Breathing Guide</option>
+                            <option value="on-air-sign">On Air Sign</option>
+                            <option value="desk-clock-and-alarm">Desk Clock &amp; Alarm</option>
+                            <option value="stopwatch">Stopwatch</option>
+                            <option value="adhd-mode">ADHD mode</option>
+                        </optgroup>
+                        <optgroup label="Create &amp; files">
+                            <option value="studio-design-photo-pdf-video">Studio (design, photo, PDF, video)</option>
+                            <option value="cut-video-editor">Cut (video editor)</option>
+                            <option value="pdf-merger">PDF Merger</option>
+                            <option value="screen-recorder">Screen Recorder</option>
+                            <option value="media-converter">Media Converter</option>
+                            <option value="image-to-text-ocr">Image to Text (OCR)</option>
+                            <option value="whiteboard">Whiteboard</option>
+                            <option value="scratchpad">Scratchpad</option>
+                        </optgroup>
+                        <optgroup label="Utilities">
+                            <option value="calculator">Calculator</option>
+                            <option value="unit-converter">Unit Converter</option>
+                            <option value="colour-picker">Colour Picker</option>
+                            <option value="time-zones">Time Zones</option>
+                            <option value="dev-toolkit">Dev Toolkit</option>
+                        </optgroup>
+                        <optgroup label="Life &amp; fun">
+                            <option value="fitness">Fitness</option>
+                            <option value="survey-says">Survey Says</option>
+                            <option value="magic-8-ball">Magic 8 Ball</option>
+                            <option value="profile-page-link-in-bio">Profile page (link in bio)</option>
+                        </optgroup>
+                        <optgroup label="Account">
+                            <option value="account-sign-in-and-sync">Account, sign-in &amp; sync</option>
+                            <option value="security-center-and-vault">Security center &amp; vault</option>
+                        </optgroup>
+                        <option value="other-tool">Other / not listed</option>
                     </select>
                 </div>
 
@@ -180,6 +228,14 @@
                     <label for="message" class="form-label">Message <span class="text-red-500">*</span></label>
                     <textarea id="message" name="message" rows="6" class="form-input" placeholder="Describe your question, bug, or idea in detail…" required maxlength="4000" aria-describedby="msg-count"></textarea>
                     <div class="flex justify-between text-xs text-slate-400 mt-1"><span id="draft-note" aria-live="polite"></span><span id="msg-count">0 / 4000</span></div>
+                </div>
+
+                <div id="diag-row" class="flex items-start gap-3 bg-slate-50 border border-slate-200 rounded-xl p-3" hidden>
+                    <input type="checkbox" id="diag" class="mt-1 w-4 h-4 text-indigo-600 rounded" checked>
+                    <label for="diag" class="text-sm text-slate-600">
+                        Add my browser and device details to help fix the bug <span class="text-slate-400">(browser, operating system, screen size and language, nothing else)</span>
+                        <code id="diag-preview" class="block text-xs text-slate-400 mt-1 break-all"></code>
+                    </label>
                 </div>
 
                 <div class="flex items-start gap-3">
@@ -198,7 +254,7 @@
                 </button>
             </form>
 
-            <p class="text-slate-400 text-xs mt-4 text-center">We aim to respond to all messages within 2 business days.</p>
+            <p class="text-slate-400 text-xs mt-4 text-center">We aim to respond to all messages within 2 business days. Tip: press <kbd class="px-1 border border-slate-300 rounded">Ctrl</kbd>/<kbd class="px-1 border border-slate-300 rounded">⌘</kbd> + <kbd class="px-1 border border-slate-300 rounded">Enter</kbd> to send.</p>
         </div>
     </div>
 
@@ -289,6 +345,48 @@
             window.clearContactDraft = function () { try { localStorage.removeItem(KEY); } catch (e) { } note.textContent = ''; upd(); };
             upd();
         })();
+        // Topic hints + optional device details for bug reports, ⌘/Ctrl+Enter to send,
+        // "Send another message" after a send, and the email cards preselect the form topic.
+        (function () {
+            var form = document.getElementById('contact-form'), sel = document.getElementById('subject');
+            var hint = document.getElementById('topic-hint'), row = document.getElementById('diag-row'), prev = document.getElementById('diag-preview');
+            var HINTS = {
+                bug: 'Tell us what you did, what you expected and what happened instead. Which tool and page helps a lot.',
+                feature: 'What would you like to do that you can’t today? Tell us how you’d use it.',
+                privacy: 'Data copies, corrections, deletion, GDPR/CCPA or security reports. Use the email on your account so we can verify it’s you.',
+                advertising: 'Tell us about your product, who it’s for and the months you’re interested in. See “Sponsor the Desk” above.',
+                report: 'Include the page link and what’s wrong with it. We review every report.',
+                general: 'Ask us anything, we’re happy to help.',
+                other: ''
+            };
+            window.wdDiag = function () {
+                var ua = navigator.userAgent, os = /Windows/.test(ua) ? 'Windows' : /iPhone|iPad|iPod/.test(ua) ? 'iOS' : /Mac OS X/.test(ua) ? 'macOS' : /Android/.test(ua) ? 'Android' : /CrOS/.test(ua) ? 'ChromeOS' : /Linux/.test(ua) ? 'Linux' : 'Other';
+                var m = ua.match(/(Edg|OPR|Firefox|CriOS|FxiOS|Chrome|Version)\/(\d+)/), b = m ? ({ Edg: 'Edge', OPR: 'Opera', CriOS: 'Chrome', FxiOS: 'Firefox', Version: 'Safari' }[m[1]] || m[1]) + ' ' + m[2] : 'Unknown browser';
+                return b + ' · ' + os + ' · ' + screen.width + '×' + screen.height + ' @' + (window.devicePixelRatio || 1) + 'x · window ' + innerWidth + '×' + innerHeight + ' · ' + (navigator.language || '');
+            };
+            var upd = function () {
+                var t = HINTS[sel.value] || '';
+                hint.textContent = t; hint.hidden = !t;
+                row.hidden = sel.value !== 'bug';
+                if (!row.hidden) prev.textContent = wdDiag();
+            };
+            sel.addEventListener('change', upd); upd();
+            form.addEventListener('keydown', function (e) {
+                if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); handleFormSubmit(e); }
+            });
+            document.getElementById('send-another').onclick = function () {
+                document.getElementById('success-msg').style.display = 'none';
+                var btn = document.getElementById('submit-btn');
+                btn.disabled = false; btn.textContent = 'Send Message →';
+                btn.classList.replace('bg-green-600', 'bg-indigo-600'); btn.classList.replace('hover:bg-green-700', 'hover:bg-indigo-700');
+                upd(); document.getElementById('message').focus();
+            };
+            // Ctrl/⌘-click still opens the email app; a plain click on a topic card's address
+            // also fills in the form topic, so either route works.
+            [].forEach.call(document.querySelectorAll('a[data-topic]'), function (a) {
+                a.addEventListener('click', function () { sel.value = a.getAttribute('data-topic'); upd(); });
+            });
+        })();
         // Sends to /api/inbox: stored for the team and emailed to hello@webdesks.app.
         var formOpenedAt = Date.now();
         function handleFormSubmit(e) {
@@ -306,14 +404,18 @@
                 return;
             }
             var f = form.elements, topic = f.subject.options[f.subject.selectedIndex].text, tool = f.tool.value ? f.tool.options[f.tool.selectedIndex].text : '';
+            var body = f.message.value;
+            if (f.subject.value === 'bug' && document.getElementById('diag').checked) body = (body + '\n\n— Device: ' + wdDiag()).slice(0, 4000);
             btn.disabled = true;
             btn.textContent = 'Sending…';
             fetch('/api/inbox', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ kind: 'contact', name: f.name.value, email: f.email.value, subject: topic + (tool ? ' · ' + tool : ''), message: f.message.value, website: f.website.value, t: Date.now() - formOpenedAt })
+                body: JSON.stringify({ kind: 'contact', name: f.name.value, email: f.email.value, subject: topic + (tool ? ' · ' + tool : ''), message: body, website: f.website.value, t: Date.now() - formOpenedAt })
             }).then(function (r) { return r.json().catch(function () { return { ok: false }; }); }).then(function (j) {
                 if (j && j.ok) {
+                    var em = f.email.value;
+                    document.getElementById('ack-note').textContent = em ? ' — we\u2019ll reply to ' + em : '';
                     form.reset(); if (window.clearContactDraft) clearContactDraft();
                     successMsg.style.display = 'block';
                     successMsg.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -334,6 +436,6 @@
     </script>
 
     <script src="/coffee.js" defer></script>
-    <script src="/ux.js?v=46" defer></script>
+    <script src="/ux.js?v=47" defer></script>
 </body>
 </html>

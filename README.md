@@ -169,6 +169,43 @@ environment variables `SUPABASE_URL` / `SUPABASE_ANON_KEY` override
 
 Test locally exactly as Cloudflare serves it: `npx wrangler pages dev .`
 
+## v0.47: one inbox, a guide to everything, five contact & reading improvements
+
+**One inbox.** Every address on the site (contact, privacy, terms, disclaimer,
+Trade terms, login and the Security center) is now **hello@webdesks.app**, the
+same inbox `/api/inbox` emails (`lib/mail.js` → `INBOX`). The old bugs@,
+ideas@, privacy@, legal@, security@, support@ and ads@ addresses are gone;
+`noreply@` is still only the sender. The contact page leads with a single
+“One inbox for everything” card; the topic cards open the mail app with a
+subject line already filled in.
+
+**Content**
+- `about.html` — the stats, story and tool list now cover everything: the
+  28 everyday tools plus Studio, Cut, Circle, Fitness, profile pages, Group
+  Games and the account features. Every entry links to its tool.
+- `blog/whats-new-webdesks-december-2026.html` — a new post: the biggest
+  additions, then a table of every tool. It's linked from the blog index
+  (a banner plus a “What's New” row), About, the in-app changelog (⌘K → What's
+  new, `essentials.js` v0.47) and `sitemap.xml`.
+- The contact form's *Related tool* list has every current tool, grouped.
+
+**Five improvements**
+1. **Copy buttons on email addresses** (`ux.js`, every content page) — for
+   people with no mail app set up, where a `mailto:` link does nothing.
+2. **Topic tips on the contact form** — choosing a topic shows a one-line tip
+   on what to include.
+3. **Device details for bug reports** — an opt-in, pre-ticked box adds
+   browser, OS, screen size and language to bug reports, with a preview of
+   exactly what is added.
+4. **Searchable tool directory on About** — a search box filters by name and
+   description (`#tools`), with a “suggest it to us” link when nothing matches.
+5. **“New” badges on the blog index** (`ux.js`) — cards with
+   `data-published` from the last 30 days get a badge.
+
+Also: ⌘/Ctrl+Enter sends the contact form, and after sending the success
+note names the inbox and offers **Send another message**. `ux.js` links carry
+`?v=47` and the service worker cache is `webdesks-v47.0`.
+
 ## v0.46: header fixes and five focus comforts
 
 **Fixes**
@@ -1286,7 +1323,7 @@ which only answers for public Desks. Migration:
 The app no longer runs AdSense or A-ADS (`ads.js data-programmatic="off"` on
 `index.html` and `/tools/*`); the dashboard shows one curated sponsor or
 affiliate card instead, hidden for signed-in members. Book a sponsor through
-ads@webdesks.app / the contact form's *Advertising* topic (`/contact#sponsor`
+hello@webdesks.app / the contact form's *Advertising* topic (`/contact#sponsor`
 describes the slot), then add an entry to `sponsors.json` (id, name, tagline,
 https url, cta, logo emoji or image, `Sponsor`/`Affiliate` label, category,
 Desk presets to target, start/end dates, weight) and deploy. Links get UTM
