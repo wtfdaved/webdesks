@@ -59,6 +59,7 @@
     const SERIES = ['var(--vz-s1)', 'var(--vz-s2)', 'var(--vz-s3)', 'var(--vz-s4)', 'var(--vz-s5)', 'var(--vz-s6)', 'var(--vz-s7)', 'var(--vz-s8)'];
     const color = i => i < 0 ? 'var(--vz-other)' : SERIES[i % SERIES.length];
     const e = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    let sym = '$';
     let fmt = n => (Number(n) || 0).toLocaleString(undefined, { style: 'currency', currency: 'USD', maximumFractionDigits: Math.abs(n) >= 1000 ? 0 : 2 });
     const short = n => {
         const a = Math.abs(n);
@@ -111,6 +112,7 @@
     const api = {
         color, SERIES, legend,
         setFormat(f) { fmt = f; },
+        setSymbol(s) { sym = s || '$'; },
         get fmt() { return fmt; },
 
         // Part-to-whole. items: [{label, value, color?}] — >7 folds into "Other".
@@ -160,7 +162,7 @@
             const groupW = Math.min(bw * 0.72, opts.stacked ? 34 : 22 * series.length + 2 * (series.length - 1));
             const each = opts.stacked ? groupW : (groupW - 2 * (series.length - 1)) / series.length;
             let grid = '';
-            for (let v = 0; v <= max + 1e-9; v += step) grid += `<line x1="${L}" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="var(--vz-grid)"/><text x="${L - 6}" y="${y(v) + 3}" text-anchor="end">${opts.money === false ? short(v) : '$' + short(v)}</text>`;
+            for (let v = 0; v <= max + 1e-9; v += step) grid += `<line x1="${L}" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="var(--vz-grid)"/><text x="${L - 6}" y="${y(v) + 3}" text-anchor="end">${opts.money === false ? short(v) : sym + short(v)}</text>`;
             let marks = '';
             labels.forEach((lab, i) => {
                 const x0 = L + bw * i + (bw - groupW) / 2;
@@ -194,7 +196,7 @@
             if (n < 2) return `<div class="vz"><div class="vz-empty">${e(opts.empty || 'Add a little more history to see the trend')}</div></div>`;
             const all = series.flatMap(s => s.values.filter(v => v != null));
             let lo = Math.min(0, ...all), hi = Math.max(...all, 0, opts.target || 0);
-            if (opts.fit && all.length) { lo = Math.min(...all); hi = Math.max(...all); const pad = (hi - lo) * 0.12 || Math.abs(hi) * 0.1 || 1; lo -= pad; hi += pad; }
+            if (opts.fit && all.length) { lo = Math.min(...all, opts.target ?? Infinity); hi = Math.max(...all, opts.target ?? -Infinity); const pad = (hi - lo) * 0.12 || Math.abs(hi) * 0.1 || 1; lo -= pad; hi += pad; }
             const span = nice(hi - lo);
             if (!opts.fit) hi = lo + span.max;
             const y = v => T + (H - T - B) * (1 - (v - lo) / ((hi - lo) || 1));
@@ -203,7 +205,7 @@
             const ticks = 4;
             for (let k = 0; k <= ticks; k++) {
                 const v = lo + (hi - lo) * k / ticks;
-                grid += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--vz-grid)"/><text x="${L - 6}" y="${y(v) + 3}" text-anchor="end">${opts.money === false ? short(v) + (opts.unit || '') : (v < 0 ? '-$' : '$') + short(Math.abs(v))}</text>`;
+                grid += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--vz-grid)"/><text x="${L - 6}" y="${y(v) + 3}" text-anchor="end">${opts.money === false ? short(v) + (opts.unit || '') : (v < 0 ? '-' + sym : sym) + short(Math.abs(v))}</text>`;
             }
             if (lo < 0) grid += `<line x1="${L}" x2="${W - R}" y1="${y(0)}" y2="${y(0)}" stroke="var(--vz-axis)"/>`;
             let paths = '';
@@ -233,7 +235,7 @@
             const every = Math.ceil(n / 8);
             const xl = labels.map((lab, i) => ((i % every === 0 && (n - 1 - i >= every * 0.6 || i === 0)) || i === n - 1) ? `<text x="${x(i)}" y="${H - 6}" text-anchor="${i === 0 ? 'start' : i === n - 1 ? 'end' : 'middle'}">${e(lab)}</text>` : '').join('');
             const leg = series.length > 1 && !opts.endLabels ? legend(series.map((s, k) => ({ label: s.name, color: s.color || color(k) }))) : '';
-            const tgt = opts.target && opts.target <= hi ? `<line x1="${L}" x2="${W - R}" y1="${y(opts.target)}" y2="${y(opts.target)}" stroke="var(--vz-text)" stroke-dasharray="4 4" stroke-width="1.5" opacity=".6"/><text x="${W - R}" y="${y(opts.target) - 4}" text-anchor="end" class="vz-val">${e(opts.targetLabel || 'Budget')}</text>` : '';
+            const tgt = opts.target && opts.target <= hi && opts.target >= lo ? `<line x1="${L}" x2="${W - R}" y1="${y(opts.target)}" y2="${y(opts.target)}" stroke="var(--vz-text)" stroke-dasharray="4 4" stroke-width="1.5" opacity=".6"/><text x="${W - R}" y="${y(opts.target) + (y(opts.target) > H - B - 14 ? -4 : 12)}" text-anchor="end" class="vz-val">${e(opts.targetLabel || 'Budget')}</text>` : '';
             return `<div class="vz"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${e(opts.title || 'Trend')}">${grid}${tgt}${paths}${cols}${xl}</svg>${leg}</div>`;
         },
 

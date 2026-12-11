@@ -12,7 +12,7 @@
 //  (5. Security & caching headers live in _headers.)
 // ═══════════════════════════════════════════════════════════════
 (() => {
-    const VERSION = '0.49';
+    const VERSION = '0.50';
     const $ = id => document.getElementById(id);
     const esc = s => app.escapeHtml(String(s ?? ''));
     const pad = n => String(n).padStart(2, '0');
@@ -21,6 +21,13 @@
 
     // Newest first. Keep each item short and in plain words.
     const CHANGELOG = [
+        { v: '0.50', title: 'Money: cash flow, splits and statements', items: [
+            '🧪 <b>Sample data</b> is easy to spot and remove — a banner on every Money page, with Undo.',
+            '📈 <b>Cash flow</b> — add your paychecks and see your balance 45 days ahead, plus a spending calendar and no-spend streaks.',
+            '✂️ <b>Split</b> a purchase across categories, and <b>bulk edit</b> many transactions at once.',
+            '💱 <b>Your currency</b> — pick it in Money settings.',
+            '🧾 <b>Monthly statement</b> — print it or save it as a PDF.'
+        ] },
         { v: '0.49', title: 'Money & Bills together, Fitness in a tab', items: [
             '💸 <b>Money & Bills</b> — Bills now lives inside Money, next to your budgets and subscriptions. Nothing was removed.',
             '🏋️ <b>Fitness</b> opens as a tab, right inside WebDesks.',
