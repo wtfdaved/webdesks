@@ -617,7 +617,7 @@
                 case 'img': { const f = await S.pickFile('image/*'); if (f[0]) E.addFile(f[0]); break; }
                 case 'draw': E.openPanel('draw'); break;
                 case 'rect': { const r = E.addShape('rect', { fill: 'transparent' }); r.set({ stroke: '#ff3131', strokeWidth: 3 }); cv.requestRenderAll(); E.commit(); break; }
-                case 'pages': S.$('#ed').classList.add('pages-open'); E.renderPages(); setTimeout(E.fit, 220); break;
+                case 'pages': S.$('#ed').classList.add('pages-open'); E.renderPages(); setTimeout(E.relayout, 220); break;
                 case 'dl': E.exportDialog(); break;
             }
         };
