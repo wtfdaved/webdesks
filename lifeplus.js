@@ -27,8 +27,8 @@
     const diffDays = (a, b) => Math.round((parse(b) - parse(a)) / 86400000);
     const load = (k, fb) => { try { const v = JSON.parse(localStorage.getItem(k)); return v ?? fb; } catch (e) { return fb; } };
     const esc = s => app.escapeHtml(String(s ?? ''));
-    const $m = n => (Number(n) || 0).toLocaleString(undefined, { style: 'currency', currency: 'USD' });
-    const $0 = n => (Number(n) || 0).toLocaleString(undefined, { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
+    const $m = n => app.moneyFmt ? app.moneyFmt.$m(n) : (Number(n) || 0).toLocaleString(undefined, { style: 'currency', currency: 'USD' });
+    const $0 = n => app.moneyFmt ? app.moneyFmt.$0(n) : (Number(n) || 0).toLocaleString(undefined, { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
     const sum = (a, f = x => x) => a.reduce((s, x) => s + (Number(f(x)) || 0), 0);
 
     const css = `

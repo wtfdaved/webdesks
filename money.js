@@ -42,9 +42,13 @@
     const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { app.showToast('Storage is full — export something and clear space'); } };
     const esc = s => app.escapeHtml(String(s ?? ''));
     const round2 = n => Math.round((Number(n) || 0) * 100) / 100;
-    const $m = n => (Number(n) || 0).toLocaleString(undefined, { style: 'currency', currency: 'USD' });
+    // Currency follows the one picked in Money settings (shared with the Dashboard money widget).
+    const cur = () => { const c = localStorage.getItem('wd_money_cur') || 'USD'; return /^[A-Z]{3}$/.test(c) ? c : 'USD'; };
+    const $m = n => { try { return (Number(n) || 0).toLocaleString(undefined, { style: 'currency', currency: cur() }); } catch (e) { return (Number(n) || 0).toFixed(2); } };
+    const $0 = n => { try { return (Number(n) || 0).toLocaleString(undefined, { style: 'currency', currency: cur(), maximumFractionDigits: 0 }); } catch (e) { return String(Math.round(n || 0)); } };
     const M = n => `<span class="wd-amt">${$m(n)}</span>`;
-    const M0 = n => `<span class="wd-amt">${(Number(n) || 0).toLocaleString(undefined, { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })}</span>`;
+    const M0 = n => `<span class="wd-amt">${$0(n)}</span>`;
+    const CURRENCIES = ['USD', 'EUR', 'GBP', 'CAD', 'AUD', 'NZD', 'JPY', 'CHF', 'SEK', 'NOK', 'DKK', 'INR', 'MXN', 'BRL', 'ZAR', 'SGD', 'HKD', 'PHP', 'PLN', 'ILS', 'AED', 'KRW', 'CNY'];
     const sum = (arr, f = x => x) => arr.reduce((s, x) => s + (Number(f(x)) || 0), 0);
     const V = () => window.WDViz;
 
@@ -92,7 +96,7 @@
         return ymd(d);
     };
     const VIEWS = [
-        ['overview', 'Overview', 'layout-dashboard'], ['bills', 'Bills', 'receipt'], ['transactions', 'Transactions', 'list'], ['budgets', 'Budgets', 'pie-chart'],
+        ['overview', 'Overview', 'layout-dashboard'], ['bills', 'Bills', 'receipt'], ['cashflow', 'Cash flow', 'calendar-range'], ['transactions', 'Transactions', 'list'], ['budgets', 'Budgets', 'pie-chart'],
         ['recurring', 'Recurring', 'repeat'], ['networth', 'Net worth', 'landmark'], ['goals', 'Goals', 'target'],
         ['debt', 'Debt payoff', 'trending-down'], ['credit', 'Credit', 'gauge'], ['reports', 'Reports', 'bar-chart-3']
     ];
@@ -118,6 +122,7 @@
             (which.length ? which : ['txns', 'accounts', 'budgets', 'rules', 'goals', 'subs', 'credit', 'nw', 'prefs']).forEach(k => save('wd_money_' + k, m[k]));
         },
         moneyCats: () => CATS,
+        moneyFmt: { $m: n => $m(n), $0: n => $0(n), cur: () => cur(), CURRENCIES },
 
         // ── Derived numbers ─────────────────────────────────────────
         _isSpend: t => t.amount < 0 && !t.excluded && !CATS[t.cat]?.kind,
@@ -173,7 +178,7 @@
         _safeToSpend() {
             const today = todayStr(), month = ym(today);
             const end = `${month}-${pad(daysIn(month))}`;
-            const income = Math.max(this._incomeIn(month), Number(this.money.prefs.income) || 0);
+            const income = Math.max(this._incomeIn(month), Number(this.money.prefs.income) || 0, this._payMonthly ? this._payMonthly() : 0);
             const spent = this._spentIn(month);
             const upcoming = sum(this._recurringBetween(today, end).filter(r => !r.paid), r => r.amount);
             const goalPlan = sum(this.money.goals.filter(g => !g.done), g => this._goalNeed(g));
@@ -277,12 +282,14 @@
                     </div>
                     <div class="flex flex-wrap gap-2">
                         <button onclick="app.toggleHideAmounts()" class="${this._ghostBtnCls} flex items-center gap-2" title="Blur amounts for screen sharing (Shift+H)"><i data-lucide="${document.body.classList.contains('wd-private') ? 'eye' : 'eye-off'}" class="w-4 h-4"></i><span class="hidden sm:inline">${document.body.classList.contains('wd-private') ? 'Show' : 'Hide'} amounts</span></button>
+                        <button onclick="app.openMoneySettings()" class="${this._ghostBtnCls} !px-3" title="Money settings — income, currency, paychecks" aria-label="Money settings"><i data-lucide="settings-2" class="w-4 h-4"></i></button>
                         <button onclick="app.openTxnModal()" class="${this._btnCls} flex items-center gap-2"><i data-lucide="plus" class="w-4 h-4"></i> Add transaction</button>
                     </div>
                 </div>
                 <div class="mn-tabs flex gap-1 overflow-x-auto no-scrollbar mb-6 glass p-1 rounded-2xl" role="tablist">
                     ${VIEWS.map(([id, label, icon]) => `<button role="tab" aria-selected="${id === v}" onclick="app.setMoneyView('${id}')" class="shrink-0 flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-bold ${id === v ? 'bg-indigo-600 text-white shadow' : 'text-slate-500 hover:bg-white/60 dark:hover:bg-slate-800/60'}"><i data-lucide="${icon}" class="w-4 h-4"></i>${label}</button>`).join('')}
                 </div>
+                ${this._demoBanner()}
                 ${!hasData && v === 'overview' ? this._moneyEmpty() : body}
             </div>`;
             this._rebuildIcons();
@@ -387,11 +394,15 @@
         _txnRow(t, full) {
             const c = CATS[t.cat] || CATS.Other;
             const acct = full && t.acct ? this.money.accounts.find(a => a.id === t.acct) : null;
-            return `<button onclick="app.openTxnModal('${t.id}')" class="w-full flex items-center gap-3 py-2 text-left hover:bg-white/40 dark:hover:bg-slate-800/40 rounded-xl px-1 ${t.excluded ? 'opacity-50' : ''}">
+            const sel = full && this._txnSelect;
+            const on = sel && this._txnSel.has(t.id);
+            return `<${sel ? 'label' : 'button'} ${sel ? '' : `onclick="app.openTxnModal('${t.id}')"`} class="w-full flex items-center gap-3 py-2 text-left hover:bg-white/40 dark:hover:bg-slate-800/40 rounded-xl px-1 cursor-pointer ${t.excluded ? 'opacity-50' : ''} ${on ? 'bg-indigo-50 dark:bg-indigo-900/30' : ''}">
+                ${sel ? `<input type="checkbox" ${on ? 'checked' : ''} onchange="app.txnToggleSel('${t.id}', this.checked)" class="w-5 h-5 accent-indigo-600 shrink-0" aria-label="Select ${esc(t.payee || 'transaction')}">` : ''}
                 <span class="w-9 h-9 shrink-0 rounded-xl flex items-center justify-center text-lg" style="background:color-mix(in srgb, ${catColor(t.cat)} 18%, transparent)">${c.e}</span>
-                <span class="flex-1 min-w-0"><span class="block truncate font-medium">${esc(t.payee || '(no description)')}</span><span class="block text-[11px] text-slate-400 truncate">${fmtDay(t.date)} · ${esc(t.cat)}${acct ? ' · ' + esc(acct.name) : ''}${t.tags?.length ? ' · ' + t.tags.map(x => '#' + esc(x)).join(' ') : ''}${t.note ? ' · ' + esc(t.note) : ''}${t.excluded ? ' · excluded' : ''}</span></span>
+                <span class="flex-1 min-w-0"><span class="block truncate font-medium">${esc(t.payee || '(no description)')}</span><span class="block text-[11px] text-slate-400 truncate">${fmtDay(t.date)} · ${esc(t.cat)}${acct ? ' · ' + esc(acct.name) : ''}${t.tags?.length ? ' · ' + t.tags.map(x => '#' + esc(x)).join(' ') : ''}${t.note ? ' · ' + esc(t.note) : ''}${t.excluded ? ' · excluded' : ''}${t.splitOf ? ' · ✂️ split' : ''}</span></span>
+                ${t.demo ? '<span class="mn-sample">Sample</span>' : ''}
                 <span class="font-bold tabular-nums ${t.amount > 0 ? 'text-emerald-600' : ''}">${t.amount > 0 ? '+' : ''}${M(t.amount)}</span>
-            </button>`;
+            </${sel ? 'label' : 'button'}>`;
         },
         _filteredTxns() {
             const f = this._txnFilter, q = f.q.toLowerCase();
@@ -408,7 +419,8 @@
             const out = -sum(list.filter(t => this._isSpend(t)), t => t.amount), inc = sum(list.filter(t => this._isIncome(t)), t => t.amount);
             const shown = list.slice(0, this._txnLimit || 150);
             let lastDay = '';
-            el.innerHTML = `<div class="flex flex-wrap gap-4 text-xs text-slate-500 mb-3"><span>${list.length} transaction${list.length === 1 ? '' : 's'}</span><span>Spent <b class="text-slate-700 dark:text-slate-200">${M(out)}</b></span><span>Income <b class="text-emerald-600">${M(inc)}</b></span><span>Net <b>${M(inc - out)}</b></span></div>` +
+            this._txnVisible = list.map(t => t.id);
+            el.innerHTML = this._bulkBar() + `<div class="flex flex-wrap gap-4 text-xs text-slate-500 mb-3"><span>${list.length} transaction${list.length === 1 ? '' : 's'}</span><span>Spent <b class="text-slate-700 dark:text-slate-200">${M(out)}</b></span><span>Income <b class="text-emerald-600">${M(inc)}</b></span><span>Net <b>${M(inc - out)}</b></span></div>` +
                 (shown.map(t => { const head = t.date !== lastDay ? `<div class="text-[11px] font-bold uppercase tracking-widest text-slate-400 mt-3 mb-1">${fmtDay(t.date)}</div>` : ''; lastDay = t.date; return head + this._txnRow(t, true); }).join('') || '<p class="text-sm text-slate-400 py-6 text-center">No transactions match.</p>') +
                 (list.length > shown.length ? `<button onclick="app._txnLimit=(app._txnLimit||150)+200;app._renderTxnList()" class="w-full mt-3 ${this._ghostBtnCls}">Show more (${list.length - shown.length})</button>` : '');
             this._rebuildIcons();
@@ -432,12 +444,12 @@
                 <div class="space-y-4">
                     ${this._card('Add & import', `<div class="grid gap-2">
                         <button onclick="app.openTxnModal()" class="${this._btnCls} text-sm">+ Add transaction</button>
+                        <button onclick="app.txnSelectMode(!app._txnSelect)" class="${this._ghostBtnCls} text-sm">${this._txnSelect ? '✓ Done selecting' : '☑️ Select & bulk edit'}</button>
                         <button onclick="app.openImportCSV()" class="${this._ghostBtnCls} text-sm">📥 Import bank CSV</button>
                         <button onclick="app.exportTxnsCSV()" class="${this._ghostBtnCls} text-sm">📤 Export CSV</button>
                     </div>`)}
                     ${this._card('Auto-categorise rules', `${this.money.rules.length ? this.money.rules.map((r, i) => `<div class="flex items-center gap-2 text-sm py-1"><span class="flex-1 truncate">“${esc(r.match)}” → ${CATS[r.cat]?.e || ''} ${esc(r.cat)}</span><button onclick="app.removeRule(${i})" class="text-slate-400 hover:text-rose-500" aria-label="Remove rule"><i data-lucide="x" class="w-4 h-4"></i></button></div>`).join('') : '<p class="text-xs text-slate-400 mb-2">When a description contains some text, file it under a category. Also created when you re-categorise a transaction.</p>'}
                         <button onclick="app.openRuleModal()" class="text-sm font-bold text-indigo-500 hover:underline mt-1">+ Add rule</button>`)}
-                    ${this.money.txns.some(t => t.demo) ? `<button onclick="app.clearMoneyDemo()" class="text-xs font-bold text-rose-500 hover:underline">Remove sample data</button>` : ''}
                 </div>
             </div>`;
         },
@@ -451,7 +463,7 @@
                     <button data-dir="in" class="flex-1 py-2 rounded-lg text-sm font-bold ${!out ? 'bg-white dark:bg-slate-700 shadow' : 'text-slate-500'}">Money in</button>
                 </div>
                 <div class="grid grid-cols-2 gap-3">
-                    ${this._field('Amount ($)', `<input id="tx-amt" type="number" inputmode="decimal" step="0.01" min="0" class="${this._inputCls} text-lg font-bold" value="${t.amount ? Math.abs(t.amount) : ''}">`)}
+                    ${this._field('Amount', `<input id="tx-amt" type="number" inputmode="decimal" step="0.01" min="0" class="${this._inputCls} text-lg font-bold" value="${t.amount ? Math.abs(t.amount) : ''}">`)}
                     ${this._field('Date', `<input id="tx-date" type="date" class="${this._inputCls}" value="${t.date}">`)}
                 </div>
                 ${this._field('Payee / description', `<input id="tx-payee" class="${this._inputCls}" value="${esc(t.payee)}" placeholder="Trader Joe's, paycheck, rent…" list="tx-payees"><datalist id="tx-payees">${[...new Set(this.money.txns.map(x => x.payee))].slice(-80).map(p => `<option value="${esc(p)}">`).join('')}</datalist>`)}
@@ -465,6 +477,7 @@
                 </div>
                 <label class="flex items-center gap-2 mb-2 text-sm"><input id="tx-excl" type="checkbox" ${t.excluded ? 'checked' : ''} class="w-4 h-4 accent-indigo-500"> Leave out of budgets & reports</label>
                 <label class="flex items-center gap-2 mb-2 text-sm ${isEdit ? 'hidden' : ''}"><input id="tx-rule" type="checkbox" class="w-4 h-4 accent-indigo-500"> Always use this category for this payee</label>
+                ${isEdit && t.amount < 0 ? `<div class="flex flex-wrap gap-3 text-sm font-bold mb-1">${t.splitOf ? `<button onclick="app.unsplitTxn('${t.splitOf}')" class="text-indigo-500 hover:underline">↩︎ Merge split back together</button>` : `<button onclick="app.openSplitTxn('${t.id}')" class="text-indigo-500 hover:underline">✂️ Split across categories</button>`}</div>` : ''}
                 <div class="flex justify-between gap-2 mt-4">
                     ${isEdit ? `<button onclick="app.deleteTxn('${t.id}')" class="text-red-500 font-bold text-sm px-3">Delete</button>` : '<span></span>'}
                     <div class="flex gap-2"><button onclick="app.closeLifeModal()" class="${this._ghostBtnCls}">Cancel</button><button id="tx-save" class="${this._btnCls}">Save</button></div>
@@ -711,7 +724,7 @@
         },
         setBudget(cat, v) { const n = Math.max(0, parseFloat(v) || 0); if (n) this.money.budgets[cat] = n; else delete this.money.budgets[cat]; this._saveMoney('budgets'); this.renderMoneyTab(); },
         editBudget(cat) {
-            this.lifeModal(`${CATS[cat]?.e || ''} ${cat} budget`, `${this._field('Monthly limit ($)', `<input id="bd-v" type="number" min="0" step="10" class="${this._inputCls}" value="${this.money.budgets[cat] || ''}">`)}
+            this.lifeModal(`${CATS[cat]?.e || ''} ${cat} budget`, `${this._field('Monthly limit', `<input id="bd-v" type="number" min="0" step="10" class="${this._inputCls}" value="${this.money.budgets[cat] || ''}">`)}
                 <div class="flex justify-end gap-2 mt-4"><button onclick="app.closeLifeModal()" class="${this._ghostBtnCls}">Cancel</button><button id="bd-s" class="${this._btnCls}">Save</button></div>`, w => {
                 w.querySelector('#bd-s').onclick = () => { this.closeLifeModal(); this.setBudget(cat, w.querySelector('#bd-v').value); };
             });
@@ -743,7 +756,7 @@
             const cal = Array.from({ length: first }, () => '<div></div>').concat(Array.from({ length: daysIn(month) }, (_, i) => {
                 const d = `${month}-${pad(i + 1)}`, items = dayMap[d] || [];
                 const tot = sum(items, r => r.amount);
-                return `<div class="aspect-square rounded-lg p-1 text-[10px] ${d === today ? 'ring-2 ring-indigo-500' : ''} ${items.length ? 'bg-indigo-50 dark:bg-indigo-900/30' : 'bg-slate-100/60 dark:bg-slate-800/40'}" ${items.length ? `data-vz-tip data-tip="${esc(fmtDay(d) + '\n' + items.map(r => `${r.name}: ${$m(r.amount)}`).join('\n'))}" tabindex="0"` : ''}><div class="font-bold text-slate-400">${i + 1}</div>${items.length ? `<div class="font-black text-[10px] text-indigo-600 dark:text-indigo-300 truncate wd-amt">$${Math.round(tot)}</div>` : ''}</div>`;
+                return `<div class="aspect-square rounded-lg p-1 text-[10px] ${d === today ? 'ring-2 ring-indigo-500' : ''} ${items.length ? 'bg-indigo-50 dark:bg-indigo-900/30' : 'bg-slate-100/60 dark:bg-slate-800/40'}" ${items.length ? `data-vz-tip data-tip="${esc(fmtDay(d) + '\n' + items.map(r => `${r.name}: ${$m(r.amount)}`).join('\n'))}" tabindex="0"` : ''}><div class="font-bold text-slate-400">${i + 1}</div>${items.length ? `<div class="font-black text-[10px] text-indigo-600 dark:text-indigo-300 truncate wd-amt">${$0(tot)}</div>` : ''}</div>`;
             })).join('');
             const subRow = s => {
                 const m = s.amount * (FREQ[s.freq]?.[2] ?? 1);
@@ -784,7 +797,7 @@
         },
         openSubPicker() {
             const POP = [['Netflix', 15.49], ['Spotify', 11.99], ['Hulu', 9.99], ['Disney+', 13.99], ['Max', 16.99], ['YouTube Premium', 13.99], ['Apple One', 19.95], ['iCloud+', 2.99], ['Google One', 2.99], ['Amazon Prime', 14.99], ['Paramount+', 7.99], ['Peacock', 7.99], ['Xbox Game Pass', 16.99], ['PlayStation Plus', 9.99], ['Adobe Creative Cloud', 59.99], ['Microsoft 365', 9.99], ['ChatGPT Plus', 20], ['Claude Pro', 20], ['Dropbox', 11.99], ['Audible', 14.95], ['Kindle Unlimited', 11.99], ['Duolingo', 6.99], ['Headspace', 12.99], ['Gym membership', 30], ['Meal kit', 60], ['DoorDash DashPass', 9.99], ['Uber One', 9.99], ['Patreon', 5], ['Newspaper', 4], ['Cloud storage', 9.99]];
-            this.lifeModal('Popular subscriptions', `<p class="text-sm text-slate-500 mb-3">Tap the ones you pay for. Typical prices are filled in — edit them after.</p><div class="grid grid-cols-2 gap-2 max-h-[55vh] overflow-y-auto">${POP.map(([n, a], i) => `<label class="flex items-center gap-2 glass p-2.5 rounded-xl text-sm cursor-pointer"><input type="checkbox" data-i="${i}" class="w-4 h-4 accent-indigo-500"><span class="flex-1 truncate">${esc(n)}</span><span class="text-xs text-slate-400">$${a}</span></label>`).join('')}</div>
+            this.lifeModal('Popular subscriptions', `<p class="text-sm text-slate-500 mb-3">Tap the ones you pay for. Typical prices are filled in — edit them after.</p><div class="grid grid-cols-2 gap-2 max-h-[55vh] overflow-y-auto">${POP.map(([n, a], i) => `<label class="flex items-center gap-2 glass p-2.5 rounded-xl text-sm cursor-pointer"><input type="checkbox" data-i="${i}" class="w-4 h-4 accent-indigo-500"><span class="flex-1 truncate">${esc(n)}</span><span class="text-xs text-slate-400">${$m(a)}</span></label>`).join('')}</div>
                 <div class="flex justify-end gap-2 mt-4"><button onclick="app.closeLifeModal()" class="${this._ghostBtnCls}">Cancel</button><button id="sp-add" class="${this._btnCls}">Add selected</button></div>`, w => {
                 w.querySelector('#sp-add').onclick = () => {
                     const picks = [...w.querySelectorAll('input:checked')].map(x => POP[+x.dataset.i]);
@@ -800,7 +813,7 @@
             this.lifeModal(isEdit ? 'Edit subscription' : 'Add a subscription', `
                 ${this._field('Name', `<input id="sb-name" class="${this._inputCls}" value="${esc(s.name)}" placeholder="Netflix, gym, cloud storage…">`)}
                 <div class="grid grid-cols-2 gap-3">
-                    ${this._field('Price ($)', `<input id="sb-amt" type="number" step="0.01" min="0" class="${this._inputCls}" value="${esc(s.amount)}">`)}
+                    ${this._field('Price', `<input id="sb-amt" type="number" step="0.01" min="0" class="${this._inputCls}" value="${esc(s.amount)}">`)}
                     ${this._field('Billed', `<select id="sb-freq" class="${this._inputCls}">${Object.entries(FREQ).map(([k, v]) => `<option value="${k}" ${s.freq === k ? 'selected' : ''}>${v[0]}</option>`).join('')}</select>`)}
                     ${this._field('Next renewal', `<input id="sb-next" type="date" class="${this._inputCls}" value="${esc(s.next)}">`)}
                     ${this._field('Category', `<select id="sb-cat" class="${this._inputCls}">${SPEND_CATS.map(c => `<option ${s.cat === c ? 'selected' : ''}>${c}</option>`).join('')}</select>`)}
@@ -883,7 +896,7 @@
                 <div class="text-xs font-bold uppercase tracking-widest text-slate-400 mb-1">Say this</div>
                 <div class="glass p-3 rounded-xl text-sm mb-3 italic">“Hi — I've been a customer for [years] and my bill is ${$m(b.amount)}. I've found [competitor] for [price]. I'd rather stay, but I need a lower rate. What promotions or loyalty discounts can you put on my account? … If not, could you transfer me to the retention / cancellation team?”</div>
                 <ul class="text-sm space-y-1 mb-4 list-disc pl-5"><li>Ask for the retention team if the first person can't help.</li><li>Ask about autopay / paperless discounts and removing equipment rental fees.</li><li>Get the new price and how long it lasts in writing (email or chat).</li></ul>
-                ${this._field('New monthly price after the call ($)', `<input id="ng-new" type="number" step="0.01" min="0" class="${this._inputCls}" placeholder="${b.amount}">`)}
+                ${this._field('New monthly price after the call', `<input id="ng-new" type="number" step="0.01" min="0" class="${this._inputCls}" placeholder="${b.amount}">`)}
                 <div class="flex justify-end gap-2"><button onclick="app.closeLifeModal()" class="${this._ghostBtnCls}">Later</button><button id="ng-save" class="${this._btnCls}">Save new price</button></div>`, w => {
                 w.querySelector('#ng-save').onclick = () => {
                     const nv = parseFloat(w.querySelector('#ng-new').value);
@@ -937,18 +950,18 @@
                 ${this._field('Name', `<input id="ac-name" class="${this._inputCls}" value="${esc(a.name)}" placeholder="Everyday checking, Visa, Car loan…">`)}
                 <div class="grid grid-cols-2 gap-3">
                     ${this._field('Type', `<select id="ac-type" class="${this._inputCls}">${Object.entries(ACCT_TYPES).map(([k, v]) => `<option value="${k}" ${a.type === k ? 'selected' : ''}>${v.icon} ${v.label}</option>`).join('')}</select>`)}
-                    ${this._field('<span id="ac-bal-l">Current balance ($)</span>', `<input id="ac-bal" type="number" step="0.01" class="${this._inputCls} font-bold" value="${esc(a.balance)}">`)}
+                    ${this._field('<span id="ac-bal-l">Current balance</span>', `<input id="ac-bal" type="number" step="0.01" class="${this._inputCls} font-bold" value="${esc(a.balance)}">`)}
                     ${this._field('Bank / provider', `<input id="ac-inst" class="${this._inputCls}" value="${esc(a.institution || '')}">`)}
                     <div class="ac-debt">${this._field('Interest rate (APR %)', `<input id="ac-apr" type="number" step="0.01" min="0" class="${this._inputCls}" value="${esc(a.apr || '')}">`)}</div>
-                    <div class="ac-debt">${this._field('Minimum payment ($/mo)', `<input id="ac-min" type="number" step="1" min="0" class="${this._inputCls}" value="${esc(a.minPay || '')}">`)}</div>
-                    <div class="ac-card">${this._field('Credit limit ($)', `<input id="ac-lim" type="number" step="100" min="0" class="${this._inputCls}" value="${esc(a.limit || '')}">`)}</div>
+                    <div class="ac-debt">${this._field('Minimum payment (per month)', `<input id="ac-min" type="number" step="1" min="0" class="${this._inputCls}" value="${esc(a.minPay || '')}">`)}</div>
+                    <div class="ac-card">${this._field('Credit limit', `<input id="ac-lim" type="number" step="100" min="0" class="${this._inputCls}" value="${esc(a.limit || '')}">`)}</div>
                 </div>
                 <div class="flex justify-between gap-2 mt-4">
                     ${isEdit ? `<button onclick="app.deleteAccount('${a.id}')" class="text-red-500 font-bold text-sm px-3">Delete</button>` : '<span></span>'}
                     <div class="flex gap-2"><button onclick="app.closeLifeModal()" class="${this._ghostBtnCls}">Cancel</button><button id="ac-save" class="${this._btnCls}">Save</button></div>
                 </div>`, w => {
                 const q = x => w.querySelector(x);
-                const sync = () => { const t = q('#ac-type').value, debt = !ACCT_TYPES[t].asset; w.querySelectorAll('.ac-debt').forEach(e => e.style.display = debt ? '' : 'none'); w.querySelectorAll('.ac-card').forEach(e => e.style.display = t === 'credit' ? '' : 'none'); q('#ac-bal-l').textContent = debt ? 'Amount owed ($)' : 'Current balance ($)'; };
+                const sync = () => { const t = q('#ac-type').value, debt = !ACCT_TYPES[t].asset; w.querySelectorAll('.ac-debt').forEach(e => e.style.display = debt ? '' : 'none'); w.querySelectorAll('.ac-card').forEach(e => e.style.display = t === 'credit' ? '' : 'none'); q('#ac-bal-l').textContent = debt ? 'Amount owed' : 'Current balance'; };
                 q('#ac-type').onchange = sync; sync();
                 q('#ac-save').onclick = () => {
                     const name = q('#ac-name').value.trim();
@@ -990,7 +1003,7 @@
                         <div class="flex items-start gap-3 mb-3">${V().ring(pct, { size: 72, center: x.emoji || '🎯', label: x.name })}<div class="flex-1 min-w-0"><div class="font-black truncate">${esc(x.name)}</div><div class="text-sm tabular-nums">${M0(x.saved)} <span class="text-slate-400">/ ${M0(x.target)}</span></div><div class="text-[11px] text-slate-400">${x.done ? '🎉 Reached!' : days != null ? (days < 0 ? 'Target date passed' : `${M0(need)}/mo · ${days}d left`) : 'No date — save at your own pace'}</div></div><button onclick="app.openGoalModal('${x.id}')" class="text-slate-400 hover:text-indigo-500" aria-label="Edit goal"><i data-lucide="pencil" class="w-4 h-4"></i></button></div>
                         <div class="h-2 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden mb-3"><div class="h-full rounded-full" style="width:${Math.min(100, pct * 100)}%;background:${x.done ? 'var(--vz-good)' : 'var(--vz-s1)'}"></div></div>
                         ${contrib.length > 1 ? `<div class="mb-3">${V().bars(contrib.map(c => parse(c.d).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })), [{ name: 'Added', values: contrib.map(c => c.a) }], { height: 90, title: 'Contributions' })}</div>` : ''}
-                        ${!x.done ? `<div class="flex gap-2">${[25, 50, 100].map(v => `<button onclick="app.contributeGoal('${x.id}', ${v})" class="flex-1 glass py-1.5 rounded-lg text-xs font-bold hover:ring-2 hover:ring-indigo-400">+$${v}</button>`).join('')}<button onclick="app.contributeGoal('${x.id}')" class="flex-1 glass py-1.5 rounded-lg text-xs font-bold hover:ring-2 hover:ring-indigo-400">+ …</button></div>` : ''}
+                        ${!x.done ? `<div class="flex gap-2">${[25, 50, 100].map(v => `<button onclick="app.contributeGoal('${x.id}', ${v})" class="flex-1 glass py-1.5 rounded-lg text-xs font-bold hover:ring-2 hover:ring-indigo-400">+${$0(v)}</button>`).join('')}<button onclick="app.contributeGoal('${x.id}')" class="flex-1 glass py-1.5 rounded-lg text-xs font-bold hover:ring-2 hover:ring-indigo-400">+ …</button></div>` : ''}
                     </div>`;
                 }).join('') || `<div class="glass p-8 rounded-2xl text-center sm:col-span-2 lg:col-span-3"><div class="text-4xl mb-2">🎯</div><div class="font-black text-lg mb-1">Save for something</div><p class="text-sm text-slate-500 mb-4">Emergency fund, a trip, a new laptop, holiday gifts…</p><div class="flex flex-wrap justify-center gap-2">${[['🛟', 'Emergency fund', 1000], ['✈️', 'Trip', 1500], ['🎁', 'Holiday gifts', 500], ['💻', 'New laptop', 1200]].map(([e, n, t]) => `<button onclick="app.quickGoal('${e}','${n}',${t})" class="${this._ghostBtnCls} text-sm">${e} ${n}</button>`).join('')}</div></div>`}
             </div>`;
@@ -1002,7 +1015,7 @@
             this.lifeModal(isEdit ? 'Edit goal' : 'New savings goal', `
                 <div class="grid grid-cols-[4rem_1fr] gap-3">${this._field('Icon', `<input id="gl-e" class="${this._inputCls} text-center text-xl" value="${esc(g.emoji)}" maxlength="4">`)}${this._field('Goal', `<input id="gl-n" class="${this._inputCls}" value="${esc(g.name)}" placeholder="Emergency fund">`)}</div>
                 <div class="grid grid-cols-3 gap-3">
-                    ${this._field('Target ($)', `<input id="gl-t" type="number" min="0" step="50" class="${this._inputCls}" value="${esc(g.target)}">`)}
+                    ${this._field('Target', `<input id="gl-t" type="number" min="0" step="50" class="${this._inputCls}" value="${esc(g.target)}">`)}
                     ${this._field('Saved so far', `<input id="gl-s" type="number" min="0" step="10" class="${this._inputCls}" value="${esc(g.saved)}">`)}
                     ${this._field('By', `<input id="gl-d" type="date" class="${this._inputCls}" value="${esc(g.date || '')}">`)}
                 </div>
@@ -1165,7 +1178,7 @@
             if (totalIn > totalOut) targets.push({ label: 'Saved', value: round2(totalIn - totalOut), color: 'var(--vz-good)' });
             const avgOut = totalOut / range;
             return `
-            <div class="flex flex-wrap items-center gap-2 mb-4"><span class="text-sm font-bold text-slate-500">Range</span>${[3, 6, 12].map(n => `<button onclick="app._reportRange=${n};app.renderMoneyTab()" class="px-3 py-1.5 rounded-xl text-sm font-bold ${range === n ? 'bg-indigo-600 text-white' : 'glass'}">${n} months</button>`).join('')}<div class="flex-1"></div><button onclick="app.openWeeklyReview()" class="${this._ghostBtnCls} text-sm">📋 Weekly review</button></div>
+            <div class="flex flex-wrap items-center gap-2 mb-4"><span class="text-sm font-bold text-slate-500">Range</span>${[3, 6, 12].map(n => `<button onclick="app._reportRange=${n};app.renderMoneyTab()" class="px-3 py-1.5 rounded-xl text-sm font-bold ${range === n ? 'bg-indigo-600 text-white' : 'glass'}">${n} months</button>`).join('')}<div class="flex-1"></div><button onclick="app.openStatement()" class="${this._ghostBtnCls} text-sm">🧾 Monthly statement</button><button onclick="app.openWeeklyReview()" class="${this._ghostBtnCls} text-sm">📋 Weekly review</button></div>
             <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
                 ${this._stat('Income', M0(totalIn), `${M0(totalIn / range)}/mo avg`)}
                 ${this._stat('Spending', M0(totalOut), `${M0(avgOut)}/mo avg`)}
@@ -1189,10 +1202,12 @@
         openMoneySettings() {
             const p = this.money.prefs;
             this.lifeModal('Money settings', `
-                ${this._field('Expected monthly take-home income ($)', `<input id="ms-inc" type="number" min="0" step="50" class="${this._inputCls}" value="${p.income || ''}" placeholder="Used for safe-to-spend until your paychecks are logged">`)}
+                ${this._field('Expected monthly take-home income', `<input id="ms-inc" type="number" min="0" step="50" class="${this._inputCls}" value="${p.income || ''}" placeholder="Used for safe-to-spend until your paychecks are logged">`)}
+                ${this._field('Currency', `<select id="ms-cur" class="${this._inputCls}">${CURRENCIES.map(c => `<option ${cur() === c ? 'selected' : ''}>${c}</option>`).join('')}</select>`)}
                 <label class="flex items-center gap-2 mb-3 text-sm"><input id="ms-bills" type="checkbox" ${p.logBills ? 'checked' : ''} class="w-4 h-4 accent-indigo-500"> When I mark a bill paid, log it as a transaction</label>
+                <button onclick="app.closeLifeModal();app.setMoneyView('cashflow');app.openPaySchedule()" class="text-sm font-bold text-indigo-500 hover:underline">💵 Set up your paycheck schedule →</button>
                 <div class="flex justify-end gap-2 mt-4"><button onclick="app.closeLifeModal()" class="${this._ghostBtnCls}">Cancel</button><button id="ms-save" class="${this._btnCls}">Save</button></div>`, w => {
-                w.querySelector('#ms-save').onclick = () => { p.income = parseFloat(w.querySelector('#ms-inc').value) || 0; p.logBills = w.querySelector('#ms-bills').checked; this._saveMoney('prefs'); this.closeLifeModal(); this._moneyChanged(); };
+                w.querySelector('#ms-save').onclick = () => { p.income = parseFloat(w.querySelector('#ms-inc').value) || 0; p.demoIncome = false; localStorage.setItem('wd_money_cur', w.querySelector('#ms-cur').value); window.WDViz?.refreshCurrency?.(); p.logBills = w.querySelector('#ms-bills').checked; this._saveMoney('prefs'); this.closeLifeModal(); this._moneyChanged(); };
             });
         },
         _moneyChanged() {
@@ -1200,6 +1215,7 @@
             this.lifeRefresh?.();
         },
         loadMoneyDemo() {
+            if (this._hasMoneyDemo()) { this.showToast('Sample data is already loaded'); return; }
             const today = parse(todayStr());
             const D = n => { const d = new Date(today); d.setDate(d.getDate() - n); return ymd(d); };
             const chk = { id: uid(), name: 'Everyday checking', type: 'checking', balance: 2140.55, institution: 'Sample Bank', updated: todayStr(), history: [], demo: true };
@@ -1232,28 +1248,50 @@
             S('Gym membership', 30, 'monthly', addDays(todayStr(), 2), 'Health & wellness', { lastUsed: D(41), status: 'cancel' });
             S('Streaming bundle (trial)', 12.99, 'monthly', addDays(todayStr(), 1), 'Subscriptions', { trial: true });
             S('Password manager', 36, 'yearly', addDays(todayStr(), 140), 'Subscriptions');
-            if (!Object.keys(this.money.budgets).length) Object.assign(this.money.budgets, { 'Groceries': 400, 'Dining & drinks': 250, 'Transportation': 150, 'Shopping': 150, 'Entertainment': 60 });
+            if (!Object.keys(this.money.budgets).length) { const B = { 'Groceries': 400, 'Dining & drinks': 250, 'Transportation': 150, 'Shopping': 150, 'Entertainment': 60 }; Object.assign(this.money.budgets, B); this.money.prefs.demoBudgets = B; }
             this.money.goals.push({ id: uid(), emoji: '🛟', name: 'Emergency fund', target: 6000, saved: 4200, date: addDays(todayStr(), 240), log: [{ d: D(60), a: 200 }, { d: D(30), a: 200 }, { d: D(1), a: 200 }], demo: true }, { id: uid(), emoji: '✈️', name: 'Summer trip', target: 1800, saved: 450, date: addDays(todayStr(), 200), log: [], demo: true });
             this.money.credit.push({ d: D(90), score: 702, src: 'Sample', demo: true }, { d: D(60), score: 708, src: 'Sample', demo: true }, { d: D(30), score: 715, src: 'Sample', demo: true }, { d: D(1), score: 721, src: 'Sample', demo: true });
             for (let i = 8; i >= 1; i--) this.money.nw.push({ d: D(i * 14), assets: 22500 + (8 - i) * 330, debts: 10600 - (8 - i) * 120, demo: true });
             this.money.nw.sort((a, b) => a.d.localeCompare(b.d));
-            this.money.prefs.income = this.money.prefs.income || 4700;
+            if (!this.money.prefs.income) { this.money.prefs.income = 4700; this.money.prefs.demoIncome = true; }
             this._saveMoney();
             this._snapNetWorth();
             this.renderMoneyTab();
-            this.showToast('Sample data loaded — remove it any time from Transactions');
+            this.showToast('Sample data loaded — the banner at the top removes it in one tap');
         },
-        clearMoneyDemo() {
+        _hasMoneyDemo() {
             const m = this.money;
+            return !!m && [m.txns, m.accounts, m.goals, m.subs, m.credit].some(l => l.some(x => x.demo));
+        },
+        _demoBanner() {
+            if (!this._hasMoneyDemo()) return '';
+            const m = this.money, n = m.txns.filter(t => t.demo).length;
+            return `<div class="mn-demo-banner glass rounded-2xl p-4 mb-6 flex flex-wrap items-center gap-3" role="status">
+                <span class="text-2xl" aria-hidden="true">🧪</span>
+                <div class="flex-1 min-w-[220px]"><div class="font-black">You're exploring sample data</div><div class="text-sm text-slate-500">${n} sample transactions, ${m.accounts.filter(a => a.demo).length} accounts, ${m.subs.filter(s => s.demo).length} subscriptions and more — marked <span class="mn-sample">Sample</span>. Anything you add yourself is kept when you remove it.</div></div>
+                <button onclick="app.clearMoneyDemo()" class="bg-rose-600 hover:bg-rose-700 text-white px-4 py-2.5 rounded-xl font-bold text-sm flex items-center gap-2"><i data-lucide="trash-2" class="w-4 h-4"></i> Remove sample data</button>
+                <button onclick="app.clearMoneyDemo(true)" class="${this._ghostBtnCls} text-sm">Start with my own →</button>
+            </div>`;
+        },
+        clearMoneyDemo(startOwn) {
+            const m = this.money;
+            const snap = JSON.parse(JSON.stringify({ txns: m.txns, accounts: m.accounts, goals: m.goals, subs: m.subs, credit: m.credit, nw: m.nw, budgets: m.budgets, prefs: m.prefs }));
             const demoAccts = new Set(m.accounts.filter(a => a.demo).map(a => a.id));
             m.txns = m.txns.filter(t => !t.demo); m.accounts = m.accounts.filter(a => !a.demo);
             m.goals = m.goals.filter(g => !g.demo); m.subs = m.subs.filter(s => !s.demo); m.credit = m.credit.filter(c => !c.demo); m.nw = m.nw.filter(x => !x.demo);
             m.txns.forEach(t => { if (demoAccts.has(t.acct)) t.acct = ''; });
+            // Undo what the sample filled in for you, unless you've changed it since.
+            if (m.prefs.demoIncome) { m.prefs.income = 0; m.prefs.demoIncome = false; }
+            Object.entries(m.prefs.demoBudgets || {}).forEach(([c, v]) => { if (m.budgets[c] === v) delete m.budgets[c]; });
+            delete m.prefs.demoBudgets;
             this._saveMoney();
             this._snapNetWorth();
-            this.renderMoneyTab();
-            this.showToast('Sample data removed');
-        }
+            if (startOwn) this._moneyView = 'overview';
+            this._moneyChanged();
+            const undo = () => { Object.assign(m, snap); this._saveMoney(); this._moneyChanged(); this.showToast('Sample data is back'); };
+            if (this.offerUndo) this.offerUndo('Sample data removed — your own entries are untouched', undo); else this.showToast('Sample data removed');
+            if (startOwn) this.openSetupGuide?.();
+        },
     });
 
     // Bills tab: marking a bill paid also logs a transaction (and un-marking removes it).

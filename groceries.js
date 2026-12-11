@@ -25,7 +25,7 @@
     const load = (k, fb) => { try { const v = JSON.parse(localStorage.getItem(k)); return v ?? fb; } catch (e) { return fb; } };
     const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { app.showToast('Storage is full — export something and clear space'); } };
     const esc = s => app.escapeHtml(String(s ?? ''));
-    const $m = n => (Number(n) || 0).toLocaleString(undefined, { style: 'currency', currency: 'USD' });
+    const $m = n => app.moneyFmt ? app.moneyFmt.$m(n) : (Number(n) || 0).toLocaleString(undefined, { style: 'currency', currency: 'USD' });
     const M = n => `<span class="wd-amt">${$m(n)}</span>`;
     const sum = (a, f = x => x) => a.reduce((s, x) => s + (Number(f(x)) || 0), 0);
     const key = s => String(s || '').toLowerCase().replace(/[^a-z0-9 ]/g, '').replace(/\s+/g, ' ').trim().replace(/(ies)$/, 'y').replace(/([^s])s$/, '$1');
@@ -145,7 +145,7 @@
                 ${this._field('Item', `<input id="gi-n" class="${this._inputCls}" value="${esc(it.name)}">`)}
                 <div class="grid grid-cols-3 gap-3">
                     ${this._field('Qty', `<input id="gi-q" class="${this._inputCls}" value="${esc(it.qty || '')}" placeholder="2 lb">`)}
-                    ${this._field('Price ($)', `<input id="gi-p" type="number" step="0.01" min="0" class="${this._inputCls}" value="${it.price ?? ''}">`)}
+                    ${this._field('Price', `<input id="gi-p" type="number" step="0.01" min="0" class="${this._inputCls}" value="${it.price ?? ''}">`)}
                     ${this._field('Aisle', `<select id="gi-a" class="${this._inputCls}">${AISLE_NAMES.map(a => `<option ${it.aisle === a ? 'selected' : ''}>${a}</option>`).join('')}</select>`)}
                 </div>
                 ${this._field('Note', `<input id="gi-note" class="${this._inputCls}" value="${esc(it.note || '')}" placeholder="brand, size, coupon…">`)}
@@ -316,7 +316,7 @@
             this.lifeModal('🧾 Finish trip', `
                 <p class="text-sm text-slate-500 mb-3">${got.length} item${got.length === 1 ? '' : 's'} in the cart. What did the receipt say?</p>
                 <div class="grid grid-cols-2 gap-3">
-                    ${this._field('Total paid ($)', `<input id="ft-t" type="number" step="0.01" min="0" class="${this._inputCls} text-xl font-black" value="${est ? est.toFixed(2) : ''}">`)}
+                    ${this._field('Total paid', `<input id="ft-t" type="number" step="0.01" min="0" class="${this._inputCls} text-xl font-black" value="${est ? est.toFixed(2) : ''}">`)}
                     ${this._field('Store', `<input id="ft-s" class="${this._inputCls}" value="${esc(l.name === 'Groceries' ? '' : l.name)}" placeholder="Store name">`)}
                 </div>
                 ${this.money?.accounts.length ? this._field('Paid with', `<select id="ft-a" class="${this._inputCls}"><option value="">—</option>${this.money.accounts.map(a => `<option value="${a.id}">${esc(a.name)}</option>`).join('')}</select>`) : ''}

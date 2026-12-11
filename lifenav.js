@@ -33,7 +33,7 @@
     const todayStr = () => ymd(new Date());
     const addDays = (s, n) => { const d = parse(s); d.setDate(d.getDate() + n); return ymd(d); };
     const esc = s => app.escapeHtml(String(s ?? ''));
-    const $m = n => (Number(n) || 0).toLocaleString(undefined, { style: 'currency', currency: 'USD' });
+    const $m = n => app.moneyFmt ? app.moneyFmt.$m(n) : (Number(n) || 0).toLocaleString(undefined, { style: 'currency', currency: 'USD' });
     const typing = t => t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
 
     // Read #view=… before the app rewrites the address on startup.
@@ -218,7 +218,7 @@
             const m = this.money || {}, c = this.care || {}, gr = this.groc || {};
             const remind = (() => { try { return JSON.parse(localStorage.getItem('wd_reminder_prefs') || '{}').on; } catch (e) { return false; } })();
             return [
-                ['💰', 'Tell Money what you earn', 'Powers “safe to spend”.', !!(m.prefs && m.prefs.income) || (m.txns || []).some(t => t.amount > 0 && !t.demo), () => this.openMoneySettings()],
+                ['💰', 'Tell Money what you earn', 'Powers “safe to spend”.', !!(m.prefs && ((m.prefs.income && !m.prefs.demoIncome) || m.prefs.pay)) || (m.txns || []).some(t => t.amount > 0 && !t.demo), () => this.openMoneySettings()],
                 ['🧾', 'Add your bills', 'Rent, utilities, phone — due dates land on your calendar.', (this.bills || []).length > 0, () => { this.setMoneyView('bills'); this.openBillModal(); }],
                 ['🏦', 'Add an account or import a CSV', 'See your net worth and spending.', (m.accounts || []).some(a => !a.demo) || (m.txns || []).some(t => !t.demo), () => { this.setMoneyView('transactions'); this.openImportCSV(); }],
                 ['🔁', 'List your subscriptions', 'And see what they cost a year.', (m.subs || []).some(s => !s.demo), () => { this.setMoneyView('recurring'); this.openSubPicker(); }],

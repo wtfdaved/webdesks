@@ -169,6 +169,39 @@ environment variables `SUPABASE_URL` / `SUPABASE_ANON_KEY` override
 
 Test locally exactly as Cloudflare serves it: `npx wrangler pages dev .`
 
+## v0.50: Money — easy sample data, cash flow, splits, bulk edit, currency, statements
+
+**Sample data** (`money.js`, `moneyplus.js`): while it's loaded, every Money
+section shows a banner with **Remove sample data** and **Start with my own**
+(removes it and opens the setup checklist). Sample rows carry a *Sample* tag.
+Removing keeps everything you added yourself, also clears the expected income
+and the budgets the sample filled in (unless you changed them), and offers
+Undo. Loading twice is prevented; it's also in ⌘K ("Remove Money sample data").
+
+**Six upgrades to Money** (`moneyplus.js`):
+
+1. **Cash flow** section — a paycheck schedule (weekly, every 2 weeks, twice a
+   month, monthly; also feeds safe-to-spend) and a 45-day balance forecast from
+   checking/cash balances, paydays, bills, subscriptions and optional everyday
+   spending (60-day average of non-fixed categories), with the lowest point,
+   a low-balance warning and the next 14 money events.
+2. **Spending calendar & no-spend days** — the month shaded by daily spend
+   (tap a day for its transactions); no-spend days this month, current and best
+   streak (bills and subscriptions don't break a streak).
+3. **Split transactions** — divide one purchase into categories (must add up);
+   parts keep the account balance unchanged; *Merge split back* restores it.
+4. **Bulk edit** — *Select & bulk edit* in Transactions: select all (filtered)
+   or some, then move to a category, tag, leave out / include, or delete — all
+   with Undo.
+5. **Currency** — chosen in Money settings (stored in `wd_money_cur`, shared
+   with the Dashboard money widget); amounts and chart axes in Money,
+   Groceries and the planner follow it.
+6. **Monthly statement** — Reports → *Monthly statement*: a printable / PDF
+   page with totals, savings rate, categories vs budget, top merchants, bills
+   and subscriptions due, largest purchases and every transaction.
+
+A settings button now sits in the Money header.
+
 ## v0.49: Money & Bills in one tab, Fitness as a tab, an Apps group
 
 - **Bills lives inside Money** (`money.js` Bills section, `lifenav.js`). The
