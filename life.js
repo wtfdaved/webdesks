@@ -111,7 +111,7 @@
             ['check-bank', 'Check bank balance', 3, 1, 3],
             ['inbox-zero', 'Clear 10 emails', 10, 2, 2],
             ['open-mail', 'Open physical mail', 5, 1, 3],
-            ['pay-bills', 'Review & pay upcoming bills', 15, 2, 7, ['Open the Bills tab', 'Pay anything due this week', 'Mark them paid']],
+            ['pay-bills', 'Review & pay upcoming bills', 15, 2, 7, ['Open Money → Bills', 'Pay anything due this week', 'Mark them paid']],
             ['budget-review', 'Weekly money check-in', 20, 2, 7],
             ['subscriptions', 'Review subscriptions', 15, 2, 30],
             ['backup-phone', 'Back up phone photos', 10, 1, 30],
@@ -189,7 +189,7 @@
         weekly: { title: () => 'Weekly review — week of ' + fmtDay(todayStr()), icon: '🎯', blocks: [
             h('Wins this week'), ul(['']),
             h('What got in the way?'), p(''),
-            h('Bills & money'), check(['Checked the Bills tab', 'Paid everything due next week', 'Looked at bank balance']),
+            h('Bills & money'), check(['Checked Money → Bills', 'Paid everything due next week', 'Looked at bank balance']),
             h('Top 3 for next week'), check(['Priority one', 'Priority two', 'Priority three']),
             { type: 'delimiter', data: {} },
             p('Be kind to yourself — progress, not perfection.')
@@ -205,7 +205,7 @@
                 type: 'table', data: { withHeadings: true, content: [['Source', 'Amount', 'When'], ['Paycheck', '', ''], ['', '', '']] }
             },
             h('Savings goals'), check(['Emergency fund', 'Next big thing']),
-            h('Notes'), p('Bills live in the Bills tab and show up on your calendar automatically.')
+            h('Notes'), p('Bills live in Money → Bills and show up on your calendar automatically.')
         ] },
         meals: { title: 'Meal plan', icon: '🍽️', blocks: [
             h('This week'), {
@@ -701,6 +701,7 @@
                     if (x.kind === 'chore') this.openChoreDetail(x.ref);
                     if (x.kind === 'bill') this.toggleBillPaid(x.ref, x.date);
                     if (x.kind === 'chores-day') this.openChoreDay(x.date);
+                    if (x.kind === 'life' && this.openLifeItem) this.openLifeItem(x);
                 },
                 eventDrop: info => this._calMoved(info),
                 eventResize: info => this._calMoved(info),

@@ -11,7 +11,7 @@ file operation done locally.
 
 | Group | Tools |
 | --- | --- |
-| **Life planner** | **Today** (morning check-in), **Calendar** (month / week / day / agenda), **Pages** (Notion-style), **Chores** (ADHD organiser), **Bills**, **Money** (budgets, subscriptions, net worth), **Groceries**, **Self Care** (meds, vitamins, skincare) |
+| **Life planner** | **Today** (morning check-in), **Calendar** (month / week / day / agenda), **Pages** (Notion-style), **Chores** (ADHD organiser), **Money & Bills** (bills, budgets, subscriptions, net worth), **Groceries**, **Self Care** (meds, vitamins, skincare), **Fitness** |
 | Focus | Focus Timer (Pomodoro), **Focus Town**, **Sounds** (ad-free Lo-fi + ambience mixer), Breathing Guide, On Air, Desk Clock, Stopwatch |
 | Work | Scratchpad, Task Manager, Project Board, Whiteboard, Time Zones |
 | Files & media | PDF Merger, Screen Recorder, Media Converter (WebM → MP4, image resize) |
@@ -168,6 +168,43 @@ environment variables `SUPABASE_URL` / `SUPABASE_ANON_KEY` override
 `supabase-config.js` for the Public Desk function.
 
 Test locally exactly as Cloudflare serves it: `npx wrangler pages dev .`
+
+## v0.49: Money & Bills in one tab, Fitness as a tab, an Apps group
+
+- **Bills lives inside Money** (`money.js` Bills section, `lifenav.js`). The
+  Bills view is the same `renderBills()` (due dates, autopay, paid tracking,
+  overdue, totals, by category, free-trial & return-by rescues from
+  `adhd.js`), rendered into Money → Bills. `switchTab('bills')`, the Bills
+  palette entry, reminders, the calendar, hub cards and `/tools/bill-tracker`
+  all land there. The separate Bills panel and sidebar button are gone; the
+  nav badge for bills due now sits on Money.
+- **Fitness is a tab** (`#fitness`, `/tools/fitness-tracker`): the Fitness app
+  loads in place on first open (an iframe of `/fitness/?embed=1`, same origin,
+  so it shares storage and the account) and keeps running while you switch
+  tools. Embedded, it hides its "back to my Desk" button and sends links that
+  leave Fitness to the whole window. Any `/fitness/` link in the app opens the
+  tab; `/fitness/` still works on its own.
+- **Apps group**: Studio, Cut and Circle moved out of Life Planner into a new
+  *Apps* sidebar group (they still open as their own pages).
+
+**Five site-wide comforts** (`lifenav.js`):
+
+1. **Go-to keys** — <kbd>G</kbd> then T Today · C Calendar · M Money · B Bills
+   · G Groceries · S Self Care · F Fitness · K Tasks · P Pages · H Chores ·
+   D Dashboard, with an on-screen hint. Listed in the <kbd>?</kbd> sheet with
+   Q and Shift+H.
+2. **Deep links & Back** — Money and Self Care sections have their own address
+   (`/tools/budget-planner#view=recurring`); Back / Forward step between
+   sections and bookmarks reopen them. (`#view=` avoids the old `#<tab>` links.)
+3. **Search everything** — ⌘K also finds transactions, subscriptions,
+   accounts, goals, grocery items, recipes, meds and products, routines and
+   appointments, and opens each one directly.
+4. **Calendar "Life" layer** — subscription renewals (and trials / ones to
+   cancel), check-ups, the day each med runs out, and planned dinners; click
+   one to open it.
+5. **Get set up** — a nine-step checklist that ticks itself off (income,
+   bills, an account, subscriptions, meds, a routine, groceries, Fitness,
+   reminders), shown on Today until done or hidden.
 
 ## v0.48: Money, Groceries and Self Care in the Life Planner
 

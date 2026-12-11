@@ -160,7 +160,7 @@
             if (this._billsBetween && Array.isArray(this.bills)) {
                 try { bills = this._billsBetween(addDays(t, -30), addDays(t, 3)).filter(o => !o.paid).length; } catch (e) {}
             }
-            set('bills', bills, 'bills due soon');
+            set('money', bills, 'bills due soon');
         },
 
         // ── Dashboard 4: floating dock ──────────────────────────
