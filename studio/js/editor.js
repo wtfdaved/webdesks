@@ -115,7 +115,7 @@
         D.pages = D.pages && D.pages.length ? D.pages : S.blankPages(D.w, D.h);
         hist = D.pages.map(() => ({ stack: [], i: -1 }));
         thumbs.clear();
-        E.page = 0; E.zoom = 1; E.panel = opts.panel || (D.source && D.source.type === 'pdf' ? 'pdf' : 'templates');
+        E.page = 0; E.zoom = 1; E.fitMode = true; E.panel = opts.panel || (D.source && D.source.type === 'pdf' ? 'pdf' : 'templates');
         renderShell();
         await loadPage(0);
         if (opts.select === 'first-image') {
@@ -133,6 +133,10 @@
         window.removeEventListener('resize', onResize);
         document.removeEventListener('keydown', onKey);
         document.removeEventListener('paste', onPaste);
+        document.removeEventListener('keyup', onKeyUp);
+        window.removeEventListener('blur', endSpace);
+        if (stageObserver) { stageObserver.disconnect(); stageObserver = null; }
+        spaceDown = false; panning = null; hovered = null; badge = null; pinch = null;
         try { cv.dispose(); } catch (e) { }
         cv = null; D = null;
     };
@@ -173,7 +177,7 @@
                     <button class="icon-btn" data-a="zoom-out" title="Zoom out">${S.I('minus')}</button>
                     <input type="range" id="zoom" min="10" max="400" value="100" aria-label="Zoom">
                     <button class="icon-btn" data-a="zoom-in" title="Zoom in">${S.I('plus')}</button>
-                    <button class="btn ghost sm" data-a="fit" id="zoom-lbl">100%</button>
+                    <button class="btn ghost sm" data-a="fit" id="zoom-lbl" title="Zoom options">100%</button>
                     <button class="icon-btn" data-a="shortcuts" title="Keyboard shortcuts">${S.I('keyboard')}</button>
                 </footer>
                 <div class="ed-pages" id="pages"></div>
@@ -217,7 +221,7 @@
         objs.forEach(o => isText(o) && o.initDimensions && (o.initDimensions(), o.setCoords()));
         S.fitPdfText(cv);
         cv.clipPath = new fabric.Rect({ left: 0, top: 0, width: D.w, height: D.h, absolutePositioned: true });
-        fit();
+        relayout(); // keeps your zoom across undo, redo and page changes
         loading = false;
         if (!json && hist[i].i < 0) snapshot();
         cv.requestRenderAll();
@@ -288,27 +292,70 @@
     };
 
     // ── Zoom & viewport ─────────────────────────────────────────
+    // E.fitMode: the view follows the stage size (page fitted). Any manual
+    // zoom or pan turns it off, so panels, resizes and undo keep your view.
+    E.fitMode = true;
     function fit() {
         const st = S.$('#stage'); if (!st || !cv) return;
         cv.setDimensions({ width: st.clientWidth, height: st.clientHeight });
-        const z = Math.min((st.clientWidth - 64) / D.w, (st.clientHeight - 64) / D.h);
-        setZoom(Math.max(.02, z), true);
+        const z = Math.max(.02, Math.min((st.clientWidth - 64) / D.w, (st.clientHeight - 64) / D.h));
+        setView(z, (st.clientWidth - D.w * z) / 2, (st.clientHeight - D.h * z) / 2);
+        E.fitMode = true;
     }
     E.fit = fit;
-    function setZoom(z, center = true, point) {
+    // Set zoom + pan in one go, keeping part of the page on screen.
+    function setView(z, x, y) {
         z = S.clamp(z, .02, 8);
-        if (center || !point) {
-            const st = S.$('#stage');
-            cv.setViewportTransform([z, 0, 0, z, (st.clientWidth - D.w * z) / 2, (st.clientHeight - D.h * z) / 2]);
-        } else cv.zoomToPoint(point, z);
-        E.zoom = z;
+        const vw = cv.getWidth(), vh = cv.getHeight(), pw = D.w * z, ph = D.h * z;
+        // At least this much of the page stays visible on each axis.
+        const mx = Math.min(80, pw), my = Math.min(80, ph);
+        x = S.clamp(x, mx - pw, vw - mx); y = S.clamp(y, my - ph, vh - my);
+        cv.setViewportTransform([z, 0, 0, z, x, y]);
+        E.zoom = z; E.fitMode = false;
         const zl = S.$('#zoom-lbl'), zr = S.$('#zoom');
         if (zl) zl.textContent = Math.round(z * 100) + '%';
         if (zr) zr.value = Math.round(z * 100);
         cv.requestRenderAll();
     }
+    // Zoom around a screen point (default: the middle of the stage).
+    function setZoom(z, _center, point) {
+        z = S.clamp(z, .02, 8);
+        const v = cv.viewportTransform;
+        const p = point || new fabric.Point(cv.getWidth() / 2, cv.getHeight() / 2);
+        const k = z / v[0];
+        setView(z, p.x - (p.x - v[4]) * k, p.y - (p.y - v[5]) * k);
+    }
     E.setZoom = setZoom;
-    const onResize = S.debounce(() => { if (cv) fit(); }, 120);
+    function panBy(dx, dy) { const v = cv.viewportTransform; setView(v[0], v[4] + dx, v[5] + dy); }
+    // Zoom presets for the zoom menu.
+    function zoomTo(how) {
+        const st = S.$('#stage'); if (!st) return;
+        const W = st.clientWidth, H = st.clientHeight;
+        if (how === 'fit') return fit();
+        if (how === 'width') { const z = (W - 64) / D.w; return setView(z, (W - D.w * z) / 2, 32); }
+        if (how === 'sel') {
+            const o = cv.getActiveObject();
+            if (!o || isBg(o)) return S.toast('Select something to zoom to it.');
+            const b = o.getBoundingRect(true, true);
+            const z = S.clamp(Math.min((W - 160) / Math.max(1, b.width), (H - 160) / Math.max(1, b.height)), .02, 4);
+            return setView(z, W / 2 - (b.left + b.width / 2) * z, H / 2 - (b.top + b.height / 2) * z);
+        }
+        const z = +how; setView(z, (W - D.w * z) / 2, (H - D.h * z) / 2);
+    }
+    E.zoomTo = zoomTo;
+    // The stage changed size (panel opened, window resized): keep the
+    // user's zoom and keep the same spot in the middle, unless fitted.
+    function relayout() {
+        const st = S.$('#stage'); if (!st || !cv || !D) return;
+        if (E.fitMode) return fit();
+        const ow = cv.getWidth(), oh = cv.getHeight();
+        if (ow === st.clientWidth && oh === st.clientHeight) return;
+        cv.setDimensions({ width: st.clientWidth, height: st.clientHeight });
+        const v = cv.viewportTransform;
+        setView(v[0], v[4] + (st.clientWidth - ow) / 2, v[5] + (st.clientHeight - oh) / 2);
+    }
+    E.relayout = relayout;
+    const onResize = S.debounce(() => { if (cv) relayout(); }, 120);
 
     // ── Canvas events ───────────────────────────────────────────
     let guides = [];
@@ -336,24 +383,27 @@
         });
         cv.on('mouse:move', e => {
             if (!panning) return;
-            const vpt = cv.viewportTransform;
-            vpt[4] += e.e.clientX - panning.x; vpt[5] += e.e.clientY - panning.y;
+            panBy(e.e.clientX - panning.x, e.e.clientY - panning.y);
             panning = { x: e.e.clientX, y: e.e.clientY };
-            cv.setViewportTransform(vpt); cv.requestRenderAll();
         });
-        cv.on('mouse:up', () => { if (panning) { panning = null; cv.selection = !cv.isDrawingMode; } if (guides.length) { guides = []; cv.requestRenderAll(); } });
+        cv.on('mouse:up', () => {
+            if (panning) { panning = null; cv.selection = !cv.isDrawingMode; cv.setCursor(spaceDown ? 'grab' : cv.defaultCursor); }
+            if (guides.length || badge) { guides = []; badge = null; cv.requestRenderAll(); }
+        });
         cv.on('mouse:wheel', e => {
             const ev = e.e;
             if (ev.ctrlKey || ev.metaKey) {
                 setZoom(E.zoom * Math.pow(0.998, ev.deltaY), false, new fabric.Point(ev.offsetX, ev.offsetY));
             } else {
-                const vpt = cv.viewportTransform; vpt[4] -= ev.deltaX; vpt[5] -= ev.deltaY; cv.setViewportTransform(vpt); cv.requestRenderAll();
+                panBy(-ev.deltaX, -ev.deltaY);
             }
             ev.preventDefault(); ev.stopPropagation();
         });
-        cv.on('object:moving', snap);
-        cv.on('object:scaling', e => { const o = e.target; if (o && isText(o) && o.type === 'textbox') { /* fabric handles width */ } updateSelInfo(); });
-        cv.on('object:rotating', e => { const o = e.target; if (o && e.e.shiftKey) o.set('angle', Math.round(o.angle / 15) * 15); updateSelInfo(); });
+        cv.on('object:moving', e => { snap(e); setBadge(e.target, 'move'); });
+        cv.on('object:scaling', e => { updateSelInfo(); setBadge(e.target, 'size'); });
+        cv.on('object:resizing', e => setBadge(e.target, 'size'));
+        cv.on('object:rotating', e => { const o = e.target; if (o && e.e.shiftKey) o.set('angle', Math.round(o.angle / 15) * 15); updateSelInfo(); setBadge(o, 'angle'); });
+        bindViewExtras();
         // Fabric also fires before/after:render when it renders into a
         // temporary canvas for toDataURL (thumbnails on every save), with a
         // temporary viewport. Only paint the page backdrop and guides onto
@@ -409,6 +459,89 @@
     }
 
     let spaceDown = false, panning = null;
+    let hovered = null;  // element under the pointer (outlined)
+    let badge = null;    // { o, kind } while moving / resizing / rotating
+    let pinch = null;    // two-finger touch gesture in progress
+
+    const setBadge = (o, kind) => { if (o) badge = { o, kind }; };
+    function badgeText(o, kind) {
+        if (kind === 'angle') return `${Math.round(((o.angle % 360) + 360) % 360)}°`;
+        if (kind === 'size') return `${Math.round(o.getScaledWidth())} × ${Math.round(o.getScaledHeight())}`;
+        const b = o.getBoundingRect(true, true);
+        return `x ${Math.round(b.left)}  ·  y ${Math.round(b.top)}`;
+    }
+
+    // Hover outline, live size badge and two-finger pinch/pan on touch.
+    function bindViewExtras() {
+        cv.on('mouse:over', e => {
+            const t = e.target;
+            if (!t || isBg(t) || t._wdTemp || t === hovered) return;
+            hovered = t; cv.requestRenderAll();
+        });
+        cv.on('mouse:out', e => { if (hovered && e.target === hovered) { hovered = null; cv.requestRenderAll(); } });
+        cv.on('mouse:down', () => { if (hovered) { hovered = null; cv.requestRenderAll(); } });
+        cv.on('after:render', e => {
+            // Only draw on the live canvas, never into toDataURL renders.
+            if (e && e.ctx && e.ctx !== cv.getContext()) return;
+            const showHover = hovered && hovered.canvas === cv && hovered.visible && !cv.isDrawingMode && !E.cropping && !panning && !pinch
+                && !cv._currentTransform && !active().includes(hovered);
+            if (!showHover && !badge) return;
+            const ctx = cv.getContext(), v = cv.viewportTransform, r = window.devicePixelRatio || 1;
+            ctx.save(); ctx.setTransform(r, 0, 0, r, 0, 0);
+            if (showHover) {
+                const c = hovered.calcACoords();
+                const pts = [c.tl, c.tr, c.br, c.bl].map(p => fabric.util.transformPoint(p, v));
+                ctx.strokeStyle = '#5b7bff'; ctx.lineWidth = 1.5;
+                ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.closePath(); ctx.stroke();
+            }
+            if (badge && badge.o.canvas === cv) {
+                const o = badge.o, txt = badgeText(o, badge.kind);
+                const b = o.getBoundingRect(true, true);
+                ctx.font = '600 12px Inter, system-ui, sans-serif';
+                const w = ctx.measureText(txt).width + 16, h = 22;
+                let x = (b.left + b.width / 2) * v[0] + v[4] - w / 2, y = (b.top + b.height) * v[3] + v[5] + 14;
+                x = S.clamp(x, 6, cv.getWidth() - w - 6); y = S.clamp(y, 6, cv.getHeight() - h - 6);
+                ctx.fillStyle = 'rgba(24,21,19,.9)';
+                ctx.beginPath();
+                if (ctx.roundRect) ctx.roundRect(x, y, w, h, 7); else ctx.rect(x, y, w, h);
+                ctx.fill();
+                ctx.fillStyle = '#ffffff'; ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
+                ctx.fillText(txt, x + w / 2, y + h / 2 + .5);
+            }
+            ctx.restore();
+        });
+
+        // Two fingers: pinch to zoom, drag to pan. One finger stays Fabric's.
+        const wrap = cv.wrapperEl;
+        const pts = t => { const rc = cv.upperCanvasEl.getBoundingClientRect(); return [0, 1].map(i => ({ x: t[i].clientX - rc.left, y: t[i].clientY - rc.top })); };
+        const stop = e => { e.preventDefault(); e.stopPropagation(); };
+        wrap.addEventListener('touchstart', e => {
+            if (e.touches.length !== 2 || cv.isDrawingMode) return;
+            stop(e);
+            // Cancel whatever the first finger started (a drag or a lasso).
+            if (cv._currentTransform && cv._currentTransform.original) { const t = cv._currentTransform; t.target.set(t.original); t.target.setCoords(); }
+            cv._currentTransform = null; cv._groupSelector = null; guides = []; badge = null; hovered = null;
+            const [a, b] = pts(e.touches), v = cv.viewportTransform;
+            const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+            pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, z: v[0], world: { x: (mid.x - v[4]) / v[0], y: (mid.y - v[5]) / v[3] } };
+        }, { capture: true, passive: false });
+        wrap.addEventListener('touchmove', e => {
+            if (!pinch) return;
+            stop(e);
+            if (e.touches.length < 2) return; // wait for the last finger to lift
+            const [a, b] = pts(e.touches);
+            const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+            const z = S.clamp(pinch.z * Math.hypot(a.x - b.x, a.y - b.y) / pinch.d, .02, 8);
+            setView(z, mid.x - pinch.world.x * z, mid.y - pinch.world.y * z);
+        }, { capture: true, passive: false });
+        const end = e => {
+            if (!pinch) return;
+            if (e.touches.length) { stop(e); return; }
+            pinch = null; cv.requestRenderAll();
+        };
+        wrap.addEventListener('touchend', end, { capture: true, passive: false });
+        wrap.addEventListener('touchcancel', end, { capture: true, passive: false });
+    }
 
     function snap(e) {
         const o = e.target; guides = [];
@@ -460,16 +593,25 @@
         S.$('#zoom').addEventListener('input', e => setZoom(+e.target.value / 100));
         window.addEventListener('resize', onResize);
         document.addEventListener('keydown', onKey);
-        document.addEventListener('keyup', e => { if (e.code === 'Space') { spaceDown = false; if (cv) cv.defaultCursor = 'default'; } });
+        document.addEventListener('keyup', onKeyUp);
+        window.addEventListener('blur', endSpace);
         document.addEventListener('paste', onPaste);
-        new ResizeObserver(onResize).observe(S.$('#stage'));
+        stageObserver = new ResizeObserver(onResize);
+        stageObserver.observe(S.$('#stage'));
     }
 
     const ACTIONS = {
         home: () => S.go('#/'),
         undo: () => E.undo(), redo: () => E.redo(),
-        'zoom-in': () => setZoom(E.zoom * 1.2), 'zoom-out': () => setZoom(E.zoom / 1.2), fit: () => fit(),
-        'toggle-pages': () => { S.$('#ed').classList.toggle('pages-open'); renderPages(); setTimeout(fit, 220); },
+        'zoom-in': () => setZoom(E.zoom * 1.2), 'zoom-out': () => setZoom(E.zoom / 1.2),
+        fit: (btn) => menu(btn, [
+            ['maximize', 'Fit page', () => zoomTo('fit'), '⇧ 1'],
+            ['move-horizontal', 'Fill width', () => zoomTo('width')],
+            ['scan-search', 'Zoom to selection', () => zoomTo('sel'), '⇧ 2'],
+            null,
+            ...[.5, 1, 2].map(z => ['zoom-in', Math.round(z * 100) + '%', () => zoomTo(z), z === 1 ? '⇧ 0' : undefined])
+        ]),
+        'toggle-pages': () => { S.$('#ed').classList.toggle('pages-open'); renderPages(); setTimeout(relayout, 220); },
         present: () => E.present(),
         export: () => E.exportDialog(),
         resize: () => E.resizeDialog(),
@@ -489,6 +631,11 @@
         ])
     };
 
+    let stageObserver = null;
+    // Space-to-pan ends on key up, or when the window loses focus mid-press
+    // (otherwise the grab cursor and pan mode got stuck).
+    function endSpace() { if (!spaceDown) return; spaceDown = false; if (cv) { cv.defaultCursor = 'default'; cv.skipTargetFind = false; cv.setCursor('default'); } }
+    function onKeyUp(e) { if (e.code === 'Space') endSpace(); }
     function onKey(e) {
         if (!cv || !S.$('#ed')) return;
         const tag = (e.target.tagName || '').toLowerCase();
@@ -497,7 +644,7 @@
         const editing = o && o.isEditing;
         const mod = e.ctrlKey || e.metaKey;
         if (S.$('.modal') || S.$('.present')) return;
-        if (e.code === 'Space' && !typing && !editing) { spaceDown = true; cv.defaultCursor = 'grab'; e.preventDefault(); return; }
+        if (e.code === 'Space' && !typing && !editing) { if (!spaceDown) { spaceDown = true; cv.defaultCursor = 'grab'; cv.skipTargetFind = true; cv.setCursor('grab'); } e.preventDefault(); return; }
         if (typing || editing) { if (e.key === 'Escape' && editing) { o.exitEditing(); cv.requestRenderAll(); } return; }
         const k = e.key.toLowerCase();
         if (mod && k === 'z') { e.preventDefault(); e.shiftKey ? E.redo() : E.undo(); return; }
@@ -525,6 +672,7 @@
             if (e.key === 'ArrowLeft') o.left -= s; if (e.key === 'ArrowRight') o.left += s; if (e.key === 'ArrowUp') o.top -= s; if (e.key === 'ArrowDown') o.top += s;
             o.setCoords(); cv.requestRenderAll(); commit(); updateSelInfo(); return;
         }
+        if (e.shiftKey && !mod && !e.altKey && ['Digit0', 'Digit1', 'Digit2'].includes(e.code)) { e.preventDefault(); zoomTo({ Digit0: 1, Digit1: 'fit', Digit2: 'sel' }[e.code]); return; }
         if (!mod && !e.altKey) {
             if (k === 't') E.addText('body');
             else if (k === 'r') E.addShape('rect');
@@ -976,7 +1124,7 @@
         hist.splice(E.page + 1, 0, { stack: [], i: -1 });
         reindex();
         await loadPage(E.page + 1);
-        S.$('#ed').classList.add('pages-open'); renderPages(); E.save(); setTimeout(fit, 220);
+        S.$('#ed').classList.add('pages-open'); renderPages(); E.save(); setTimeout(relayout, 220);
     };
     E.dupPage = async (i) => {
         commitPage();
@@ -1199,7 +1347,7 @@
 
     function shortcuts() {
         const rows = [['T', 'Add text'], ['R / C / L', 'Rectangle / circle / line'], ['P', 'Draw'], ['Ctrl Z / Ctrl ⇧ Z', 'Undo / redo'], ['Ctrl C / V / X / D', 'Copy / paste / cut / duplicate'], ['Ctrl G / Ctrl ⇧ G', 'Group / ungroup'],
-            ['Ctrl ] / [', 'Forward / backward'], ['Arrows (⇧ ×10)', 'Nudge'], ['Enter', 'Edit text / finish crop'], ['Esc', 'Deselect / stop drawing'], ['Ctrl + / − / 0', 'Zoom in / out / fit'], ['Space + drag', 'Pan'], ['Ctrl scroll', 'Zoom'], ['Alt while dragging', 'No snapping'], ['Shift while rotating', '15° steps'], ['Double-click', 'Crop a photo · edit text · fill a frame']];
+            ['Ctrl ] / [', 'Forward / backward'], ['Arrows (⇧ ×10)', 'Nudge'], ['Enter', 'Edit text / finish crop'], ['Esc', 'Deselect / stop drawing'], ['Ctrl + / − / 0', 'Zoom in / out / fit'], ['⇧ 1 / ⇧ 2 / ⇧ 0', 'Fit page / zoom to selection / 100%'], ['Space + drag', 'Pan'], ['Two-finger pinch', 'Zoom on touch screens'], ['Ctrl scroll', 'Zoom'], ['Alt while dragging', 'No snapping'], ['Shift while rotating', '15° steps'], ['Double-click', 'Crop a photo · edit text · fill a frame']];
         S.modal({ title: 'Keyboard shortcuts', body: `<div class="keys">${rows.map(([k, d]) => `<div><kbd>${k}</kbd><span>${d}</span></div>`).join('')}</div>` });
     }
 
@@ -1207,10 +1355,10 @@
     async function openPanel(id, opts = {}) {
         const ed = S.$('#ed'); if (!ed) return;
         hideMenus();
-        if (!id) { ed.classList.add('no-panel'); S.$$('.ed-rail button').forEach(b => b.classList.remove('on')); E.panel = null; setTimeout(fit, 200); return; }
+        if (!id) { ed.classList.add('no-panel'); S.$$('.ed-rail button').forEach(b => b.classList.remove('on')); E.panel = null; setTimeout(relayout, 200); return; }
         const wasHidden = ed.classList.contains('no-panel');
         ed.classList.remove('no-panel');
-        if (wasHidden) setTimeout(fit, 200);
+        if (wasHidden) setTimeout(relayout, 200);
         E.panel = id;
         S.$$('.ed-rail button').forEach(b => b.classList.toggle('on', b.dataset.panel === id));
         if (id !== 'draw' && cv.isDrawingMode) E.setDraw(false);
@@ -1254,7 +1402,7 @@
             S.go('#/design/' + copy.id);
             return;
         }
-        D.w = v.w; D.h = v.h; D.pages = pages;
+        D.w = v.w; D.h = v.h; D.pages = pages; E.fitMode = true;
         if (D.source && D.source.mode === 'keep') D.source.mode = 'edit';
         hist = D.pages.map(() => ({ stack: [], i: -1 })); thumbs.clear();
         S.$('#ed-size').textContent = `${D.w} × ${D.h} px`;
