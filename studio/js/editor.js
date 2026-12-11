@@ -354,7 +354,13 @@
         cv.on('object:moving', snap);
         cv.on('object:scaling', e => { const o = e.target; if (o && isText(o) && o.type === 'textbox') { /* fabric handles width */ } updateSelInfo(); });
         cv.on('object:rotating', e => { const o = e.target; if (o && e.e.shiftKey) o.set('angle', Math.round(o.angle / 15) * 15); updateSelInfo(); });
-        cv.on('before:render', () => {
+        // Fabric also fires before/after:render when it renders into a
+        // temporary canvas for toDataURL (thumbnails on every save), with a
+        // temporary viewport. Only paint the page backdrop and guides onto
+        // the live canvas, or stray white boxes are left on the stage.
+        const liveCtx = e => !e || !e.ctx || e.ctx === cv.getContext();
+        cv.on('before:render', e => {
+            if (!liveCtx(e)) return;
             const ctx = cv.getContext(), v = cv.viewportTransform;
             ctx.save();
             ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -374,8 +380,8 @@
             }
             ctx.restore();
         });
-        cv.on('after:render', () => {
-            if (!guides.length) return;
+        cv.on('after:render', e => {
+            if (!liveCtx(e) || !guides.length) return;
             const ctx = cv.getContext(), v = cv.viewportTransform, r = window.devicePixelRatio || 1;
             ctx.save(); ctx.setTransform(r, 0, 0, r, 0, 0);
             ctx.strokeStyle = '#ff3eb5'; ctx.lineWidth = 1; ctx.setLineDash([4, 3]);
