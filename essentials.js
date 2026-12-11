@@ -12,7 +12,7 @@
 //  (5. Security & caching headers live in _headers.)
 // ═══════════════════════════════════════════════════════════════
 (() => {
-    const VERSION = '0.47';
+    const VERSION = '0.48';
     const $ = id => document.getElementById(id);
     const esc = s => app.escapeHtml(String(s ?? ''));
     const pad = n => String(n).padStart(2, '0');
@@ -21,6 +21,13 @@
 
     // Newest first. Keep each item short and in plain words.
     const CHANGELOG = [
+        { v: '0.48', title: 'Money, Groceries and Self Care', items: [
+            '💸 <b>Money</b> — budgets, safe-to-spend, bank CSV import, subscriptions (with cancel help), net worth, goals, debt payoff, credit score and reports.',
+            '🛒 <b>Groceries</b> — lists that sort by aisle, shopping mode, pantry, meal plan and recipes.',
+            '💊 <b>Self Care</b> — meds, vitamins and skincare by time of day, refill countdowns, routines and check-ups.',
+            '⚡ <b>Smart capture</b> — press <b>Q</b> and type “$12 lunch”, “buy milk” or “took vitamin d”.',
+            '📋 <b>Weekly review</b>, a <b>Life at a glance</b> row on Today, new reminders, and <b>Shift+H</b> to hide amounts.'
+        ] },
         { v: '0.47', title: 'One inbox, and a guide to everything', items: [
             '📬 <b>One email for everything</b> — support, ideas, privacy and advertising all go to <b>hello@webdesks.app</b>.',
             '🆕 <b><a href="/blog/whats-new-webdesks-december-2026" style="color:inherit;text-decoration:underline">What’s new</a></b> — every tool you can use, in one post.',

@@ -11,7 +11,7 @@ file operation done locally.
 
 | Group | Tools |
 | --- | --- |
-| **Life planner** | **Today** (morning check-in), **Calendar** (month / week / day / agenda), **Pages** (Notion-style), **Chores** (ADHD organiser), **Bills** |
+| **Life planner** | **Today** (morning check-in), **Calendar** (month / week / day / agenda), **Pages** (Notion-style), **Chores** (ADHD organiser), **Bills**, **Money** (budgets, subscriptions, net worth), **Groceries**, **Self Care** (meds, vitamins, skincare) |
 | Focus | Focus Timer (Pomodoro), **Focus Town**, **Sounds** (ad-free Lo-fi + ambience mixer), Breathing Guide, On Air, Desk Clock, Stopwatch |
 | Work | Scratchpad, Task Manager, Project Board, Whiteboard, Time Zones |
 | Files & media | PDF Merger, Screen Recorder, Media Converter (WebM → MP4, image resize) |
@@ -168,6 +168,89 @@ environment variables `SUPABASE_URL` / `SUPABASE_ANON_KEY` override
 `supabase-config.js` for the Public Desk function.
 
 Test locally exactly as Cloudflare serves it: `npx wrangler pages dev .`
+
+## v0.48: Money, Groceries and Self Care in the Life Planner
+
+Three new Life Planner tabs, each its own file that extends `app` like
+`life.js`, plus a tiny shared chart kit. Everything is localStorage (and
+synced like every other `wd_` key); no bank login, nothing uploaded.
+
+- **Money** (`money.js`, `/tools/budget-planner`) — nine views, covering what
+  people use Rocket Money, Monarch, Copilot and YNAB for:
+  - *Overview*: safe-to-spend (income − spent − bills/subscriptions still due −
+    goal saving, with a per-day figure and an explainer), spending pace this
+    month vs last against the budget, category donut, insights (category
+    spikes, budgets near/over, biggest purchase, untracked repeating charges,
+    price hikes, low balance, card utilisation, round-ups), the next 14 days of
+    charges, budgets and goals.
+  - *Transactions*: quick add, **bank CSV import** (auto-detects date /
+    description / amount or debit+credit columns, US or EU dates, sign
+    convention, de-duplicates), auto-categorising (your rules → your history →
+    keywords), learning rules when you re-categorise, search, month / category
+    / account / in-out filters, tags, notes, exclude from reports, CSV export,
+    sample data to explore.
+  - *Budgets*: monthly limit per category, an even-pace tick on every bar,
+    per-day allowance, optional rollover, "suggest from my spending", spending
+    without a budget, 6-month budget-vs-actual.
+  - *Recurring*: subscriptions + Bills in one place, **detected from your
+    transactions** (weekly to yearly, steady amounts), price history and hike
+    badges, free-trial and "to cancel" flags, last-used date, a month
+    calendar, a **cancel helper** (steps, app-store paths, a cancellation
+    email) and a **negotiate helper** for phone / internet / insurance bills,
+    with a running "you've saved" total.
+  - *Net worth*: accounts (checking, savings, cash, investments, property,
+    cards, loans) with balance history and sparklines, assets vs debts,
+    low-balance alert. Transactions on an account move its balance.
+  - *Goals*: target, date, monthly need, quick contributions, round-ups.
+  - *Debt payoff*: avalanche vs snowball simulation with extra payments,
+    debt-free date, interest saved, payoff order.
+  - *Credit*: score log with bands and trend, card utilisation.
+  - *Reports*: income vs spending, savings rate, an income → spending flow
+    chart, category trends, category donut, daily heatmap, top merchants,
+    day-of-week, and a table view.
+  - Marking a bill paid in **Bills** logs a transaction (unmarking removes it).
+- **Groceries** (`groceries.js`, `/tools/grocery-list`) — several lists;
+  smart add (`2 lb chicken $8, milk, eggs x12`) with quantities, prices and
+  aisle; grouped by aisle; buy-again from staples and history; **shopping
+  mode** (big targets, screen stays awake, running total); **Finish trip**
+  logs the spend in Money and remembers prices; pantry Full / Low / Out (Out
+  adds it to the list); week meal plan; recipes that fill the list; weekly
+  spend and most-bought charts; share / copy the list.
+- **Self Care** (`selfcare.js`, `/tools/medication-tracker`) — *Today*
+  (Morning / Midday / Evening / Bedtime with doses, skincare in layering order
+  and routine steps; Take / Skip; as-needed meds with a too-soon and max-per-day
+  guard; water; a low-energy self-care menu), *Meds & vitamins* (Rx, OTC,
+  supplements; dose, form, with food, schedule, prescriber, pharmacy, Rx #,
+  refills; on-hand count → days of supply and refill alerts; 30-day adherence;
+  **printable med list**), *Skincare* (AM / PM order, active ingredients with
+  conflict checks, missing-SPF warning, opened date + shelf life → expiry, the
+  next 7 nights of actives), *Routines* (templates, any slot or days,
+  step-by-step mode), *Appointments* (repeat every N months, due / overdue,
+  add to calendar), *Insights* (13-week heatmap, 30-day trend, adherence by
+  item, as-needed use per week). A tracker, not medical advice.
+- **Charts** (`lifeviz.js`) — dependency-free SVG: donut, bars (grouped /
+  stacked, target line), line (crosshair, area, budget line), ranked bars,
+  calendar heatmap, flow, ring, sparkline, table. Every mark has a hover /
+  focus tooltip; separate validated light and dark palettes.
+
+**Five comforts** (`lifeplus.js`):
+
+1. **Smart capture** — press <kbd>Q</kbd> (or the link in Quick capture): “$14
+   lunch”, “got paid 2350” → Money; “buy milk, eggs” → Groceries; “took vitamin
+   d”, “took my morning meds”, “water” → Self Care; anything else → a task with
+   smart dates. Shows where it's going before you press Enter.
+2. **Life at a glance** on Today — safe-to-spend, doses due now, the grocery
+   list and tonight's dinner, and alerts, each one tap from its tab.
+3. **Smart nudges** through the existing reminders — dose times, low supply,
+   expiring products, check-ups, trials ending, subscriptions renewing (and
+   ones marked to cancel), going over a budget.
+4. **Weekly review** — wins, spending by day, top categories, self care by
+   day, tasks; copy the summary or save it to Pages with one small intention
+   for next week (added as a task).
+5. **Hide amounts** — <kbd>Shift</kbd>+<kbd>H</kbd> or the eye button blurs
+   every amount and money chart for screen sharing (hover to peek).
+
+The planner backup (Back up planner) now includes every new store.
 
 ## v0.47: one inbox, a guide to everything, five contact & reading improvements
 

@@ -68,7 +68,7 @@
 
     // /tools/ — a plain index of every tool page.
     function renderToolsIndex() {
-        const groups = [['Planner', ['daily-planner', 'calendar', 'notes', 'chore-chart', 'bill-tracker']],
+        const groups = [['Planner', ['daily-planner', 'calendar', 'notes', 'chore-chart', 'bill-tracker', 'budget-planner', 'grocery-list', 'medication-tracker']],
             ['Work', ['todo-list', 'kanban-board', 'notepad', 'whiteboard', 'world-clock', 'on-air-sign']],
             ['Focus', ['pomodoro-timer', 'focus-town', 'ambient-sounds', 'breathing-exercise', 'alarm-clock', 'stopwatch']],
             ['Files & media', ['pdf-merger', 'screen-recorder', 'webm-to-mp4', 'image-to-text']],
