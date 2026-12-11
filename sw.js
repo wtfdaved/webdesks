@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'webdesks-v45.0';
+const CACHE_VERSION = 'webdesks-v46.0';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -14,7 +14,8 @@ const STATIC_ASSETS = [
   '/growth.js',
   '/home.js',
   '/hub.js',
-  '/brand.css',
+  '/brand.css?v=46',
+  '/comfort.js',
   '/glass.js',
   '/profile',
   '/profile-editor.js',
@@ -47,7 +48,7 @@ const STATIC_ASSETS = [
   '/favicon-32.png?v=45',
   '/logo-wordmark.png?v=45',
   '/logo-wordmark-white.png?v=45',
-  '/ux.js',
+  '/ux.js?v=46',
   '/about.html',
   '/privacy.html',
   '/terms.html',

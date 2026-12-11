@@ -196,7 +196,7 @@ html body #app-header {
 #brand-name + span { font-family: var(--display); color: var(--muted) !important; letter-spacing: .04em !important; }
 #header-time { background: none !important; -webkit-text-fill-color: currentColor; color: var(--text) !important; font-size: 1rem !important; font-weight: 600 !important; letter-spacing: 0 !important; }
 #header-date { letter-spacing: .04em !important; }
-#account-slot .from-indigo-500, #acct-avatar, .bg-gradient-to-br.from-indigo-500.to-purple-500 { background-image: linear-gradient(135deg, #ff9a8b, #d66bb0) !important; color: #fff !important; }
+#account-slot .from-indigo-500, #acct-avatar, .bg-gradient-to-br.from-indigo-500.to-purple-500 { background-image: linear-gradient(135deg, #6b86ff, #3f5efb) !important; color: #fff !important; }
 #account-slot a.bg-indigo-600, #account-slot button.bg-indigo-600, #account-slot .bg-indigo-600 { border-radius: 999px !important; }
 
 @media (min-width: 768px) {
@@ -657,3 +657,7 @@ footer .wd-wm { --wd-wm-h: 1.75rem; opacity: .95; }
 #app-header #brand-mark .wd-wm { --wd-wm-h: 1.35rem; }
 #brand-mark[hidden], #brand-name[hidden] { display: none !important; }
 @media (prefers-reduced-motion: reduce) { #app-header .wd-appicon { transition: none; } }
+/* Account pill: avatar + name (the round-button rule above squeezed it). */
+#app-header #account-slot .acct-btn { width: auto !important; height: 2.5rem !important; padding: .25rem !important; gap: .5rem; border-radius: 999px !important; }
+#app-header #account-slot .acct-av { width: 2rem; height: 2rem; flex: none; border-radius: 999px !important; line-height: 1; box-shadow: 0 4px 10px -4px rgba(48, 72, 232, .5); }
+@media (min-width: 640px) { #app-header #account-slot .acct-btn { padding-right: .85rem !important; } }

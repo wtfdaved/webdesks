@@ -1484,7 +1484,21 @@
         .wd-sheet .wd-perks div { text-align: center; font-size: .75rem; font-weight: 700; color: var(--muted); padding: .6rem .3rem; border-radius: .9rem; background: var(--bg); }
         .wd-sheet .wd-perks div span { display: block; font-size: 1.3rem; margin-bottom: .2rem; }
     </style>
-    <link rel="stylesheet" href="/brand.css">
+    <link rel="stylesheet" href="/brand.css?v=46">
+    <!-- Header brand + account pill, inline so a cached stylesheet can never stack both wordmarks again. -->
+    <style id="wd-brand-critical">
+        #app-header .wd-logo { display: inline-flex; align-items: center; gap: .6rem; line-height: 0; flex: none; background: none; border: 0; padding: 0; cursor: pointer; }
+        #app-header .wd-appicon { display: block; width: 2.3rem; height: 2.3rem; flex: none; }
+        #app-header .wd-wm { display: block; height: 1.35rem; width: auto; max-width: none; }
+        #app-header .wd-wm-swap .wd-wm-w { display: none; }
+        html.dark #app-header .wd-wm-swap .wd-wm-k { display: none; }
+        html.dark #app-header .wd-wm-swap .wd-wm-w { display: block; }
+        #app-header .wd-brand-slot.sm\:block { display: flex; align-items: center; min-width: 0; }
+        #brand-mark[hidden], #brand-name[hidden] { display: none !important; }
+        #app-header #account-slot .acct-btn { width: auto !important; height: 2.5rem !important; padding: .25rem !important; gap: .5rem; border-radius: 999px !important; }
+        #app-header #account-slot .acct-av { width: 2rem; height: 2rem; flex: none; border-radius: 999px !important; display: flex; align-items: center; justify-content: center; line-height: 1; }
+        @media (min-width: 640px) { #app-header #account-slot .acct-btn { padding-right: .85rem !important; } }
+    </style>
 </head>
 <body class="text-slate-800 dark:text-slate-100 flex flex-col overflow-hidden selection:bg-indigo-500 selection:text-white">
     <a href="#main-content" class="skip-link" onclick="setTimeout(() => { const t = document.querySelector('.tab-content.active'); if (t) { t.setAttribute('tabindex', '-1'); t.focus(); } })">Skip to content</a>
@@ -1502,7 +1516,7 @@
             <div class="hidden sm:block wd-brand-slot">
                 <button type="button" onclick="app.switchTab('dashboard')" class="wd-logo wd-wm-swap" id="brand-mark" aria-label="WebDesks — go to Home"><img src="/logo-wordmark.png?v=45" alt="WebDesks" class="wd-wm wd-wm-k" width="146" height="24"><img src="/logo-wordmark-white.png?v=45" alt="WebDesks" class="wd-wm wd-wm-w" width="146" height="24"></button>
                 <span class="font-black text-base tracking-tight" id="brand-name" hidden>WebDesks</span>
-                <span class="text-[10px] font-bold text-indigo-500 uppercase tracking-widest ml-2">v0.45.0</span>
+                <span class="text-[10px] font-bold text-indigo-500 uppercase tracking-widest ml-2">v0.46.0</span>
             </div>
             <a href="/games/" class="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-lg hover:bg-indigo-500/10 transition-colors hover:text-indigo-600 dark:hover:text-indigo-400 text-sm font-medium ml-6">
                 <i data-lucide="party-popper" class="w-4 h-4"></i>
@@ -6963,6 +6977,7 @@
     <script src="/polish.js"></script>
     <!-- Next up, app badge, what's new, Desk backup & restore -->
     <script src="/essentials.js"></script>
+    <script src="/comfort.js"></script>
     <!-- ADHD mode: Pick 1, What fits?, Fresh start, trial rescue, 5-min starts, tiny steps, focus tunnel, day bar, Where was I?, doom pile -->
     <script src="/adhd.js"></script>
     <!-- v0.41 Glass: Ask pill, icon rail, nav badges, dock, day gauge, control center, landing sections -->

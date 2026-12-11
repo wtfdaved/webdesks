@@ -12,7 +12,7 @@
 //  (5. Security & caching headers live in _headers.)
 // ═══════════════════════════════════════════════════════════════
 (() => {
-    const VERSION = '0.42';
+    const VERSION = '0.46';
     const $ = id => document.getElementById(id);
     const esc = s => app.escapeHtml(String(s ?? ''));
     const pad = n => String(n).padStart(2, '0');
@@ -21,6 +21,13 @@
 
     // Newest first. Keep each item short and in plain words.
     const CHANGELOG = [
+        { v: '0.46', title: 'A new logo, and a smoother focus flow', items: [
+            '✨ <b>New look</b> — the new webdesks logo and app icon, everywhere.',
+            '↩️ <b>Undo</b> — deleted a task by mistake? Tap Undo in the message that appears.',
+            '⏳ <b>Timer in your tab</b> — the time left shows in the tab title and its icon fills as you focus.',
+            '☕ <b>Breaks</b> — when a session ends, start a 5-minute break with one tap.',
+            '⌨️ <b>Space</b> starts and pauses the Focus timer; closing the tab mid-session asks first.'
+        ] },
         { v: '0.42', title: 'New: WebDesks Studio', items: [
             '🎨 <b><a href="/studio/" style="color:inherit;text-decoration:underline">Studio</a></b> — design social posts, stories, slides, posters, docs and cards from 25 templates, free for members.',
             '📄 <b>Edit PDFs</b> — change the text in place, or fill, sign and annotate the original.',

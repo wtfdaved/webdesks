@@ -9,6 +9,17 @@
   Strict-Transport-Security: max-age=31536000
   Permissions-Policy: camera=(self), microphone=(self), display-capture=(self), geolocation=(self), payment=(), usb=(), serial=(), hid=()
 
+# Shared styles and scripts change with every release: always check for a
+# fresh copy (a stale brand.css once stacked both header wordmarks).
+/brand.css
+  Cache-Control: public, max-age=0, must-revalidate
+/ux.js
+  Cache-Control: public, max-age=0, must-revalidate
+/comfort.js
+  Cache-Control: public, max-age=0, must-revalidate
+/games/games.css
+  Cache-Control: public, max-age=0, must-revalidate
+
 # Images never change in place (new artwork gets a new name): cache them.
 /icon-*
   Cache-Control: public, max-age=2592000

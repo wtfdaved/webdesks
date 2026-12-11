@@ -169,6 +169,30 @@ environment variables `SUPABASE_URL` / `SUPABASE_ANON_KEY` override
 
 Test locally exactly as Cloudflare serves it: `npx wrangler pages dev .`
 
+## v0.46: header fixes and five focus comforts
+
+**Fixes**
+- **Two wordmarks in the app header** — a browser holding an old cached
+  `brand.css` stacked the black and white wordmarks. The header's brand and
+  account styles now sit inline in `index.html`, shared CSS/JS links carry
+  `?v=46`, and `_headers` makes `brand.css`, `ux.js`, `comfort.js` and
+  `games.css` revalidate on every load.
+- **Squashed account avatar** — the round header-button rule forced the
+  account button (avatar + name) into a 40 px circle. It is now a pill with a
+  round avatar in the brand blue and the sync dot on the avatar.
+
+**Five comforts** (`comfort.js`, the app):
+1. **Undo delete** — deleting a task shows “Deleted … · Undo” for 6 seconds.
+2. **Timer in your tab** — while the Focus timer runs, the tab title shows the
+   time left and the tab icon fills as a progress ring.
+3. **Break nudge** — when a session ends: “Take a 5-minute break?”, a break
+   countdown (also in the tab), and a ping when it is over.
+4. **Safety net** — closing or reloading mid-session, mid-break or while
+   screen recording asks first.
+5. **Space bar** — on the Focus tab, Space starts and pauses the timer.
+
+What's new (⌘K) has a v0.46 entry, so returning visitors hear about them once.
+
 ## v0.45: the new logo, and five reading comforts
 
 **Brand** — the "webdesks" wordmark and the square "wd" app icon replace the

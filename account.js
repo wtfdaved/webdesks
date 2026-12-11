@@ -437,10 +437,10 @@
             const name = p.display_name || this.account.email.split('@')[0];
             const dot = { idle: 'bg-emerald-500', syncing: 'bg-amber-400 animate-pulse', offline: 'bg-slate-400', error: 'bg-rose-500', signedout: 'bg-rose-500' }[this._syncStatus] || 'bg-emerald-500';
             slot.innerHTML = `
-                <button onclick="app.openAccount()" class="relative flex items-center gap-2 pl-1 pr-1 sm:pr-3 py-1 rounded-xl glass hover:ring-2 hover:ring-indigo-400 transition-all" aria-label="Account: ${esc(name)}" title="${esc(this._syncLabel())}">
-                    <span class="w-8 h-8 rounded-lg bg-gradient-to-br from-indigo-500 to-purple-500 flex items-center justify-center text-white font-black text-sm">${p.avatar_emoji ? esc(p.avatar_emoji) : esc(name[0].toUpperCase())}</span>
+                <button onclick="app.openAccount()" class="acct-btn relative flex items-center gap-2 glass hover:ring-2 hover:ring-indigo-400 transition-all" aria-label="Account: ${esc(name)}" title="${esc(this._syncLabel())}">
+                    <span class="acct-av w-8 h-8 rounded-full bg-gradient-to-br from-indigo-500 to-purple-500 flex items-center justify-center text-white font-black text-sm" aria-hidden="true">${p.avatar_emoji ? esc(p.avatar_emoji) : esc(name[0].toUpperCase())}</span>
                     <span class="hidden sm:inline text-xs font-bold max-w-[8rem] truncate">${esc(name)}</span>
-                    <span class="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full ring-2 ring-white dark:ring-slate-900 ${dot}"></span>
+                    <span class="absolute top-0 left-6 w-2.5 h-2.5 rounded-full ring-2 ring-white dark:ring-slate-900 ${dot}"></span>
                 </button>`;
         },
 
