@@ -1516,7 +1516,7 @@
             <div class="hidden sm:block wd-brand-slot">
                 <button type="button" onclick="app.switchTab('dashboard')" class="wd-logo wd-wm-swap" id="brand-mark" aria-label="WebDesks — go to Home"><img src="/logo-wordmark.png?v=45" alt="WebDesks" class="wd-wm wd-wm-k" width="146" height="24"><img src="/logo-wordmark-white.png?v=45" alt="WebDesks" class="wd-wm wd-wm-w" width="146" height="24"></button>
                 <span class="font-black text-base tracking-tight" id="brand-name" hidden>WebDesks</span>
-                <span class="text-[10px] font-bold text-indigo-500 uppercase tracking-widest ml-2">v0.50.0</span>
+                <span class="text-[10px] font-bold text-indigo-500 uppercase tracking-widest ml-2">v0.51.0</span>
             </div>
             <a href="/games/" class="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-lg hover:bg-indigo-500/10 transition-colors hover:text-indigo-600 dark:hover:text-indigo-400 text-sm font-medium ml-6">
                 <i data-lucide="party-popper" class="w-4 h-4"></i>
@@ -2037,21 +2037,42 @@
 
         <!-- CALENDAR — FullCalendar, rendered by life.js -->
         <div id="calendar" class="tab-content">
-            <div class="h-full flex flex-col gap-4 max-w-7xl mx-auto pb-20 md:pb-0">
+            <div class="cal-shell h-full flex flex-col gap-4 max-w-[1500px] mx-auto pb-20 md:pb-0">
                 <div class="flex flex-wrap items-center justify-between gap-3">
-                    <h2 class="text-2xl font-black">Calendar</h2>
+                    <div>
+                        <h2 class="text-2xl font-black">Calendar</h2>
+                        <p id="cal-sub" class="text-sm text-slate-500">Plan your days — type, click or drag to add.</p>
+                    </div>
                     <div class="flex flex-wrap items-center gap-2">
-                        <button onclick="app.toggleCalLayer('event')" data-cal-layer="event" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full glass text-xs font-bold transition-opacity"><span class="w-2.5 h-2.5 rounded-full" style="background:#6366f1"></span>Events</button>
-                        <button onclick="app.toggleCalLayer('task')" data-cal-layer="task" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full glass text-xs font-bold transition-opacity"><span class="w-2.5 h-2.5 rounded-full" style="background:#0ea5e9"></span>Tasks</button>
-                        <button onclick="app.toggleCalLayer('chore')" data-cal-layer="chore" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full glass text-xs font-bold transition-opacity"><span class="w-2.5 h-2.5 rounded-full" style="background:#10b981"></span>Chores</button>
-                        <button onclick="app.toggleCalLayer('bill')" data-cal-layer="bill" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full glass text-xs font-bold transition-opacity"><span class="w-2.5 h-2.5 rounded-full" style="background:#f59e0b"></span>Bills</button>
-                        <button onclick="app.toggleCalLayer('life')" data-cal-layer="life" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full glass text-xs font-bold transition-opacity" title="Subscription renewals, free trials, appointments, refills and dinners"><span class="w-2.5 h-2.5 rounded-full" style="background:#db2777"></span>Life</button>
+                        <button onclick="app.calShortcutsHelp && app.calShortcutsHelp()" class="p-2 rounded-xl glass hover:bg-indigo-500 hover:text-white transition-all hidden sm:flex" title="Calendar shortcuts" aria-label="Calendar keyboard shortcuts"><i data-lucide="keyboard" class="w-4 h-4"></i></button>
                         <button onclick="app.exportICS()" class="p-2 rounded-xl glass hover:bg-indigo-500 hover:text-white transition-all" title="Export events and bills as .ics (Google / Apple / Outlook)" aria-label="Export calendar"><i data-lucide="download" class="w-4 h-4"></i></button>
                         <button onclick="app.openEventModal()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-xl font-bold text-sm flex items-center gap-1.5"><i data-lucide="plus" class="w-4 h-4"></i> Add</button>
                     </div>
                 </div>
-                <div class="flex-1 min-h-[520px] glass rounded-[2rem] p-3 md:p-5 overflow-hidden">
-                    <div id="cal-root" class="h-full"></div>
+                <!-- Natural-language quick add (calendar-plus.js) -->
+                <div id="cal-quick" class="cal-quick glass rounded-2xl p-2 flex flex-wrap items-center gap-2">
+                    <div class="cal-kind flex p-1 rounded-xl bg-slate-100/80 dark:bg-slate-800/80" role="radiogroup" aria-label="Add an event or a task">
+                        <button type="button" data-qk="event" class="on" role="radio" aria-checked="true">📅 Event</button>
+                        <button type="button" data-qk="task" role="radio" aria-checked="false">☐ Task</button>
+                    </div>
+                    <input id="cal-quick-in" autocomplete="off" class="flex-1 min-w-[220px] bg-transparent px-2 py-2 text-base focus:outline-none" placeholder="Try “Lunch with Sam Fri 1pm for 1h #social” or “Gym every Mon 7am”">
+                    <div id="cal-quick-preview" class="cal-preview text-xs" aria-live="polite"></div>
+                    <button id="cal-quick-go" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-xl font-bold text-sm">Add</button>
+                </div>
+                <div class="cal-layout flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-[290px_minmax(0,1fr)] gap-4">
+                    <aside id="cal-side" class="cal-side order-2 lg:order-1 flex flex-col gap-4 min-h-0 lg:overflow-y-auto no-scrollbar"></aside>
+                    <div class="cal-main order-1 lg:order-2 glass rounded-[2rem] p-3 md:p-5 flex flex-col min-h-[600px] lg:min-h-0">
+                        <div class="cal-filters flex flex-wrap items-center gap-2 mb-3">
+                            <button onclick="app.toggleCalLayer('event')" data-cal-layer="event" class="cal-chip"><span class="dot" style="background:#6366f1"></span>Events</button>
+                            <button onclick="app.toggleCalLayer('task')" data-cal-layer="task" class="cal-chip"><span class="dot" style="background:#0ea5e9"></span>Tasks</button>
+                            <button onclick="app.toggleCalLayer('chore')" data-cal-layer="chore" class="cal-chip"><span class="dot" style="background:#10b981"></span>Chores</button>
+                            <button onclick="app.toggleCalLayer('bill')" data-cal-layer="bill" class="cal-chip"><span class="dot" style="background:#f59e0b"></span>Bills</button>
+                            <button onclick="app.toggleCalLayer('life')" data-cal-layer="life" class="cal-chip" title="Subscription renewals, free trials, appointments, refills and dinners"><span class="dot" style="background:#db2777"></span>Life</button>
+                            <span class="w-px h-5 bg-slate-300/70 dark:bg-slate-600/70 mx-1 hidden sm:block"></span>
+                            <div id="cal-cats" class="flex flex-wrap items-center gap-2"></div>
+                        </div>
+                        <div id="cal-root" class="flex-1 min-h-0"></div>
+                    </div>
                 </div>
             </div>
         </div>
@@ -7048,5 +7069,7 @@
     <script src="/lifeplus.js"></script>
     <!-- Bills inside Money, Fitness as a tab, deep links, go-to keys, search & calendar for the planner, setup guide -->
     <script src="/lifenav.js"></script>
+    <!-- Calendar: new look, type-to-add, click-to-create, day panel, drag-in tasks, categories, repeating events -->
+    <script src="/calendar-plus.js"></script>
 </body>
 </html>

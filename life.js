@@ -672,7 +672,11 @@
                 nowIndicator: true,
                 selectable: true,
                 editable: true,
+                droppable: true,
                 dayMaxEvents: true,
+                fixedWeekCount: false,
+                expandRows: true,
+                slotEventOverlap: false,
                 scrollTime: '07:00:00',
                 eventTimeFormat: { hour: 'numeric', minute: '2-digit', meridiem: 'short' },
                 events: (info, ok) => ok(this._calFeed(info.start, info.end)),
@@ -682,8 +686,18 @@
                     const grid = info.view.type.startsWith('timeGrid');
                     if (this._calGrid !== undefined && this._calGrid !== grid) this._calendar.refetchEvents();
                     this._calGrid = grid;
+                    this.calDatesSet?.(info);
                 },
+                // Hooks for calendar-plus.js (quick create, day panel, drag-in tasks, look).
+                dateClick: info => this.calDateClick?.(info),
+                drop: info => this.calDrop?.(info),
+                eventsSet: evs => this.calEventsSet?.(evs),
+                eventContent: arg => this.calEventContent?.(arg),
+                dayCellDidMount: arg => this.calDayCellDidMount?.(arg),
+                navLinks: true,
+                navLinkDayClick: (date, jsEvent) => this.calNavDay ? this.calNavDay(date, jsEvent) : this._calendar.changeView('timeGridDay', date),
                 select: info => {
+                    if (this.calSelect && this.calSelect(info) === true) return;
                     const s = info.start;
                     const e = info.end;
                     if (info.allDay) {
@@ -695,6 +709,7 @@
                 },
                 eventClick: info => {
                     info.jsEvent.preventDefault();
+                    if (this.calEventClick && this.calEventClick(info) === true) return;
                     const x = info.event.extendedProps;
                     if (x.kind === 'event') this.openEventModal(this.calEvents.find(e => e.id === x.ref));
                     if (x.kind === 'task') this.openTaskModal(x.ref);
@@ -708,6 +723,7 @@
                 eventDidMount: info => {
                     const x = info.event.extendedProps;
                     if (x.tip) info.el.title = x.tip;
+                    this.calEventDidMount?.(info);
                 }
             });
             this._calendar.render();
@@ -748,11 +764,12 @@
             const out = [];
             const L = this.calLayers;
             if (L.event) this.calEvents.forEach(e => {
+                if (e.repeat) return;
                 out.push({
                     id: 'e-' + e.id, title: e.title, allDay: !!e.allDay,
                     start: e.start, end: e.allDay ? (e.end ? addDays(e.end, 1) : undefined) : (e.end || undefined),
                     backgroundColor: e.color || '#6366f1', borderColor: e.color || '#6366f1',
-                    extendedProps: { kind: 'event', ref: e.id, tip: e.notes || '' }
+                    extendedProps: { kind: 'event', ref: e.id, tip: e.notes || '', cat: e.cat || '' }
                 });
             });
             if (L.task) this.tasks.forEach(t => {
@@ -850,14 +867,16 @@
                     <div id="ev-end-wrap">${this._field('End', `<input id="ev-end" type="time" class="${this._inputCls}" value="${endTime}">`)}</div>
                 </div>
                 <div id="ev-extra">
+                    ${this._calCatField ? this._calCatField(e) : ''}
+                    ${this._calRepeatField ? this._calRepeatField(e) : ''}
                     ${this._field('Colour', `<div class="flex gap-2">${colors.map(c => `<button type="button" data-color="${c}" class="ev-color w-8 h-8 rounded-full ring-offset-2 dark:ring-offset-slate-900 ${c === e.color ? 'ring-2 ring-indigo-500' : ''}" style="background:${c}" aria-label="Colour ${c}"></button>`).join('')}</div>`)}
                     ${this._field('Notes', `<textarea id="ev-notes" rows="2" class="${this._inputCls}">${esc(e.notes)}</textarea>`)}
                 </div>
                 <div class="flex justify-between gap-2 mt-4">
-                    ${isEdit ? `<button onclick="app.deleteEvent('${e.id}')" class="text-red-500 font-bold text-sm px-3">Delete</button>` : '<span></span>'}
+                    ${isEdit ? `<span class="flex flex-wrap gap-x-3 gap-y-1 items-center"><button onclick="app.deleteEvent('${e.id}')" class="text-red-500 font-bold text-sm px-3">Delete${e.repeat ? ' all' : ''}</button>${e.repeat && e._occ ? `<button onclick="app.skipOccurrence('${e.id}','${e._occ}')" class="text-slate-500 font-bold text-sm" title="Skip ${fmtDay(e._occ)} only">Skip this date</button>` : ''}<button onclick="app.duplicateEvent && app.duplicateEvent('${e.id}')" class="text-slate-500 font-bold text-sm">Duplicate</button></span>` : '<span></span>'}
                     <div class="flex gap-2"><button onclick="app.closeLifeModal()" class="${this._ghostBtnCls}">Cancel</button><button id="ev-save" class="${this._btnCls}">Save</button></div>
                 </div>`, wrap => {
-                let kind = 'event', color = e.color;
+                let kind = prefill.kind === 'task' ? 'task' : 'event', color = e.color;
                 const allDay = wrap.querySelector('#ev-allday');
                 const syncKind = () => {
                     wrap.querySelectorAll('.ev-kind').forEach(b => {
@@ -869,6 +888,7 @@
                     wrap.querySelector('#ev-end-wrap').classList.toggle('invisible', kind === 'task');
                 };
                 wrap.querySelectorAll('.ev-kind').forEach(b => b.onclick = () => { kind = b.dataset.kind; syncKind(); });
+                if (kind === 'task') syncKind();
                 allDay.onchange = () => wrap.querySelector('#ev-times').classList.toggle('hidden', allDay.checked);
                 wrap.querySelectorAll('.ev-color').forEach(b => b.onclick = () => {
                     color = b.dataset.color;
@@ -895,6 +915,7 @@
                     rec.allDay = ad;
                     rec.color = color;
                     rec.notes = wrap.querySelector('#ev-notes').value;
+                    if (this._calReadExtra) this._calReadExtra(wrap, rec);
                     if (ad) {
                         rec.start = d;
                         rec.end = ed && ed > d ? ed : '';
@@ -911,6 +932,7 @@
                     this.showToast(isEdit ? 'Event updated' : 'Event added');
                 };
                 wrap.querySelector('#ev-save').onclick = submit;
+                if (this._calModalMount) this._calModalMount(wrap, e, c => { color = c; });
                 wrap.querySelector('#ev-title').onkeydown = ev => { if (ev.key === 'Enter') submit(); };
             });
         },
@@ -968,6 +990,11 @@
                     lines.push(`DTSTART:${dt(e.start)}`, `DTEND:${dt(e.end || e.start)}`);
                 }
                 if (e.notes) lines.push(`DESCRIPTION:${escI(e.notes)}`);
+                if (e.repeat && e.repeat.freq) {
+                    const r = { daily: 'FREQ=DAILY', weekdays: 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR', weekly: 'FREQ=WEEKLY', biweekly: 'FREQ=WEEKLY;INTERVAL=2', monthly: 'FREQ=MONTHLY', yearly: 'FREQ=YEARLY' }[e.repeat.freq];
+                    if (r) lines.push(`RRULE:${r}${e.repeat.until ? ';UNTIL=' + dt(e.repeat.until) : ''}`);
+                    (e.repeat.skip || []).forEach(d => lines.push(e.allDay ? `EXDATE;VALUE=DATE:${dt(d)}` : `EXDATE:${dt(d + e.start.slice(10))}`));
+                }
                 lines.push('END:VEVENT');
             });
             this.bills.forEach(b => {
