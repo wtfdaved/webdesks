@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'webdesks-v50.0';
+const CACHE_VERSION = 'webdesks-v51.0';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -10,6 +10,7 @@ const STATIC_ASSETS = [
   '/moneyplus.js',
   '/lifeplus.js',
   '/lifenav.js',
+  '/calendar-plus.js',
   '/account.js',
   '/extras.js',
   '/town.js',

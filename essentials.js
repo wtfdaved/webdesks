@@ -12,7 +12,7 @@
 //  (5. Security & caching headers live in _headers.)
 // ═══════════════════════════════════════════════════════════════
 (() => {
-    const VERSION = '0.50';
+    const VERSION = '0.51';
     const $ = id => document.getElementById(id);
     const esc = s => app.escapeHtml(String(s ?? ''));
     const pad = n => String(n).padStart(2, '0');
@@ -21,6 +21,13 @@
 
     // Newest first. Keep each item short and in plain words.
     const CHANGELOG = [
+        { v: '0.51', title: 'A smoother calendar', items: [
+            '🗓️ <b>New look</b> — softer colours, a busy bar on every day and smooth transitions.',
+            '⌨️ <b>Type to add</b> — “Lunch with Sam Fri 1pm #social” or “Gym every Mon 7am”.',
+            '👆 <b>Click a day</b> (or drag across hours) to add right there; drag unscheduled tasks onto the calendar.',
+            '📋 <b>Day panel</b> — everything on a day, your free time, and one-tap “move unfinished to tomorrow”.',
+            '🏷️ <b>Categories</b> and <b>repeating events</b>, plus keys: ← → T M W D A E.'
+        ] },
         { v: '0.50', title: 'Money: cash flow, splits and statements', items: [
             '🧪 <b>Sample data</b> is easy to spot and remove — a banner on every Money page, with Undo.',
             '📈 <b>Cash flow</b> — add your paychecks and see your balance 45 days ahead, plus a spending calendar and no-spend streaks.',

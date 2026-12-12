@@ -169,6 +169,44 @@ environment variables `SUPABASE_URL` / `SUPABASE_ANON_KEY` override
 
 Test locally exactly as Cloudflare serves it: `npx wrangler pages dev .`
 
+## v0.51: a smoother, easier calendar (`calendar-plus.js`)
+
+The Calendar tab has a new layout: a type-to-add bar, a sidebar (mini month,
+day panel, unscheduled tasks, and the "What fits?" card), and the calendar with
+layer and category chips. `life.js` gained small hooks (`dateClick`, `drop`,
+`eventsSet`, `eventContent`, `eventDidMount`, `select`/`eventClick` overrides,
+category / repeat fields in the event form); everything else is in
+`calendar-plus.js`.
+
+1. **A fresh look** — soft tinted event chips with an accent edge and category
+   emoji, round "today" marker, tinted weekends, segmented view switcher, a
+   busy bar on each day (time planned), fade/slide transitions between views and
+   dates, a cleaner time grid, compact chips on phones.
+2. **Type to add** — plain-English quick add with a live preview: dates
+   (today, tomorrow, Fri, next Mon, Dec 20, 12/20, the 1st, in 3 days), times
+   (3pm, 15:30, noon, tonight), ranges (10-11am), durations (for 90m),
+   categories (#work) and repeats (every Mon, daily, every weekday, monthly).
+   Event or Task toggle, or start with "task:".
+3. **Click to create** — click a day or drag across hours for a small card
+   anchored where you clicked: title, Event/Task, category, Enter to save,
+   "More options" for the full form.
+4. **Day panel** — everything on the selected day (events, tick-off tasks,
+   chores, bills, life items), free time within your 9–6 day, add a task to that
+   day in one line, and move unfinished tasks to tomorrow (with Undo).
+5. **Drag to schedule & mini month** — undated tasks list in the sidebar and
+   drag onto any day or time (FullCalendar `Draggable`), or tap "→ day" to
+   schedule on the selected day. A mini month with busy dots jumps anywhere.
+6. **Categories** — Work, Personal, Health, Family, Social, Errands, Focus,
+   Travel (`e.cat`), each with a colour and emoji; filter chips hide/show them
+   (`wd_cal_prefs.hiddenCats`).
+7. **Repeating events** — daily, weekdays, weekly, every 2 weeks, monthly,
+   yearly, with an end date (`e.repeat = { freq, until, skip[] }`); skip one
+   date, duplicate, and they show on Today, in reminders and as `RRULE` /
+   `EXDATE` in the .ics export.
+
+Keyboard on the Calendar tab: ← → previous/next, T today, M/W/D/A views,
+E type to add (G-chords still go to other tools).
+
 ## v0.50: Money — easy sample data, cash flow, splits, bulk edit, currency, statements
 
 **Sample data** (`money.js`, `moneyplus.js`): while it's loaded, every Money
