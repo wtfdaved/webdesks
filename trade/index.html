@@ -2,52 +2,128 @@
 <html lang="en" class="dark">
 <head>
     <meta charset="UTF-8">
-    <meta name="description" content="WebDesks Trade — a private, invite-only Bitcoin 15-minute market terminal.">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <script src="/secure/slash.js"></script>
-    <title>WebDesks Trade — Private</title>
-    <meta name="robots" content="noindex, nofollow, noarchive">
-    <meta name="referrer" content="no-referrer">
+    <title>WebDesks Trade — Free Bitcoin 15-Minute Terminal (no sign-up)</title>
+    <meta name="description" content="A free, live terminal for Bitcoin’s 15-minute up-or-down windows: price, chart, window clock, the model’s odds, contracts, order book and signals. No sign-up needed — a free account unlocks journal, alerts, labs and more.">
+    <link rel="canonical" href="https://webdesks.app/trade/">
     <meta name="theme-color" content="#1d1916">
     <meta name="color-scheme" content="dark">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="WebDesks">
+    <meta property="og:title" content="WebDesks Trade — free Bitcoin 15-minute terminal">
+    <meta property="og:description" content="Live BTC price, window clock, the model’s odds, contracts and order book. Free, no sign-up.">
+    <meta property="og:url" content="https://webdesks.app/trade/">
+    <meta property="og:image" content="https://webdesks.app/og-image.png">
+    <meta name="twitter:card" content="summary_large_image">
     <link rel="icon" type="image/svg+xml" href="/trade/icon.svg">
     <link rel="manifest" href="/trade/manifest.webmanifest">
     <link rel="apple-touch-icon" href="/trade/icon-180.png">
-    <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="apple-mobile-web-app-title" content="Trade">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="/secure/secure.css">
     <link rel="stylesheet" href="/trade/trade.css">
+    <script type="application/ld+json">
+    {
+        "@context": "https://schema.org",
+        "@graph": [
+            {
+                "@type": "WebApplication",
+                "name": "WebDesks Trade",
+                "url": "https://webdesks.app/trade/",
+                "applicationCategory": "FinanceApplication",
+                "operatingSystem": "Any (web browser)",
+                "description": "A free live terminal for Bitcoin’s 15-minute up-or-down windows: price, chart, window clock, model odds, event contracts, order book and signals.",
+                "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+                "publisher": { "@type": "Organization", "name": "WebDesks", "url": "https://webdesks.app/" }
+            },
+            {
+                "@type": "FAQPage",
+                "mainEntity": [
+                    { "@type": "Question", "name": "Is WebDesks Trade free?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. The basic terminal works with no account at all. A free WebDesks account unlocks every other tool — still free." } },
+                    { "@type": "Question", "name": "Does WebDesks Trade place trades or hold money?", "acceptedAnswer": { "@type": "Answer", "text": "No. It is an information tool. You place trades yourself with your own broker or exchange. Nothing here is financial advice." } },
+                    { "@type": "Question", "name": "Where does the data come from?", "acceptedAnswer": { "@type": "Answer", "text": "Live prices and the order book come from the public Coinbase Exchange feed (Kraken as a backup). Event-contract quotes come from Kalshi’s public market data." } },
+                    { "@type": "Question", "name": "Do I need an access code?", "acceptedAnswer": { "@type": "Answer", "text": "No. Trade is open to everyone — no code and no invite. Sign in with a free account for the member tools." } }
+                ]
+            },
+            {
+                "@type": "BreadcrumbList",
+                "itemListElement": [
+                    { "@type": "ListItem", "position": 1, "name": "WebDesks", "item": "https://webdesks.app/" },
+                    { "@type": "ListItem", "position": 2, "name": "Trade", "item": "https://webdesks.app/trade/" }
+                ]
+            }
+        ]
+    }
+    </script>
 </head>
-<body>
+<body class="land-body">
     <div class="room" aria-hidden="true"></div>
     <div class="aurora" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
 
-    <section id="gate" class="gate" hidden>
-        <div class="gate-card glass">
-            <div class="brand big"><span class="logo trade-logo">₿</span><span class="brand-txt">Trade<small>by WebDesks · private</small></span></div>
-            <h1>Members only.</h1>
-            <p class="lead">This area is private. Sign in with your WebDesks account to continue.</p>
-            <div class="gate-actions"><a class="btn primary lg wide" href="/login?next=/trade/">Sign in</a></div>
-            <p data-gate-note class="small dim"><a href="/">Back to WebDesks</a></p>
-        </div>
-    </section>
+    <main class="land">
+        <header class="land-top">
+            <a class="brand" href="/" title="WebDesks home"><span class="logo trade-logo">₿</span><span class="brand-txt">Trade<small>by WebDesks</small></span></a>
+            <nav><a class="btn sm" href="/" >WebDesks</a><a class="btn sm" id="land-signin" href="/login?next=%2Ftrade%2Fapp%2F">Sign in</a></nav>
+        </header>
 
-    <div id="boot" class="boot"><span class="spinner"></span></div>
-    <section id="lock" class="gate" hidden></section>
-    <p class="lock-legal"><a href="/disclaimer">Risk disclaimer</a> · <a href="/trade-terms">Terms of use</a> · <a href="https://buymeacoffee.com/webdesks" target="_blank" rel="noopener">☕ Buy us a coffee</a> · Information only, not financial advice</p>
-    <div id="modal-root"></div>
-    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+        <section class="land-hero">
+            <span class="land-badge"><i></i> Now open to everyone</span>
+            <h1>The free Bitcoin<br>15-minute terminal.</h1>
+            <p class="lead">Live price, the window clock and the model’s odds for every 15-minute “Bitcoin up or down” window — plus contracts, the order book and signals. No sign-up, no access code.</p>
+            <div class="land-cta">
+                <a class="btn primary lg" href="/trade/app/" id="land-open">Open the terminal — free</a>
+                <a class="btn lg" href="/login?next=%2Ftrade%2Fapp%2F&amp;mode=signup" id="land-join">Create a free account</a>
+            </div>
+            <div class="land-live glass" aria-live="off">
+                <div><small>BTC · live</small><b class="num" id="ll-px">—</b></div>
+                <div><small>This window closes</small><b class="num" id="ll-end">—</b></div>
+                <div><small>Time left</small><b class="num" id="ll-left">--:--</b></div>
+            </div>
+        </section>
 
-    <script src="/trade/sdk.js"></script>
-    <script src="/supabase-config.js"></script>
-    <script src="/secure/icons.js" defer></script>
-    <script src="/secure/kit.js" defer></script>
-    <script src="/trade/core.js" defer></script>
-    <script src="/trade/lock.js" defer></script>
+        <section class="land-grid">
+            <article class="land-card glass">
+                <span class="tag">Free · no account</span>
+                <h2>The basics, live</h2>
+                <ul>
+                    <li>Live BTC price, bid / ask and 24 h stats</li>
+                    <li>Candle chart (1m – 1h) with EMA, VWAP and Bollinger</li>
+                    <li>Window clock and the model’s chance of UP</li>
+                    <li>Model forecast, probability ladder and key levels</li>
+                    <li>15-minute contracts with live quotes</li>
+                    <li>Order book, depth chart and time &amp; sales</li>
+                    <li>Signals, timeframe confluence and window history</li>
+                </ul>
+            </article>
+            <article class="land-card glass">
+                <span class="tag">Free account</span>
+                <h2>Every tool, saved to you</h2>
+                <ul>
+                    <li>Best position now, pre-trade checklist and trade ticket</li>
+                    <li>Self-settling journal, P&amp;L calendar and edge report</li>
+                    <li>Price, probability, flip and contract alerts</li>
+                    <li>Kalshi order book &amp; flow, hourly strikes, model vs market</li>
+                    <li>Paper autopilot, backtest, strategy and model labs</li>
+                    <li>Risk guard, position sizer, daily recap by email</li>
+                    <li>Your layout and settings on every device</li>
+                </ul>
+            </article>
+        </section>
+
+        <section class="land-faq glass">
+            <h2>Questions</h2>
+            <details open><summary>Is it really free?</summary><p>Yes. The basic terminal works without an account. A free WebDesks account unlocks the rest — still free. If it helps you, you can <a href="https://buymeacoffee.com/webdesks" target="_blank" rel="noopener">buy us a coffee</a>.</p></details>
+            <details><summary>Does it place trades or hold my money?</summary><p>No. Trade is an information tool. You decide and place trades yourself, with your own broker or exchange. Nothing here is financial advice.</p></details>
+            <details><summary>Where does the data come from?</summary><p>Prices and the order book stream from the public Coinbase Exchange feed, with Kraken as a backup. Contract quotes come from Kalshi’s public market data. Robinhood’s quotes track these closely but not exactly. We’re not affiliated with any of them.</p></details>
+            <details><summary>Do I still need an access code or an invite?</summary><p>No. Trade is open to everyone now — no code, no invite and no waitlist.</p></details>
+            <details><summary>How good is the model?</summary><p>It’s a statistical model of recent price behaviour. It can be wrong, and it shows you its own track record (hit rate and calibration) so you can judge. Event contracts and crypto can lose all of the money you put in.</p></details>
+        </section>
+
+        <p class="land-foot">Information only — not financial advice. You must be 18+ and allowed to trade event contracts and crypto where you live.<br>
+            <a href="/disclaimer">Risk disclaimer</a> · <a href="/trade-terms">Terms of use</a> · <a href="/privacy">Privacy</a> · <a href="https://buymeacoffee.com/webdesks" target="_blank" rel="noopener">☕ Buy us a coffee</a></p>
+    </main>
+
+    <script src="/trade/landing.js" defer></script>
 </body>
 </html>

@@ -1,8 +1,10 @@
 // ═══════════════════════════════════════════════════════════════
 // WebDesks Trade — the BTC 15-minute terminal.
-// Wires FEED (live data) → TA (analysis) → the panels. Member data
-// (settings, journal, alerts, model scorecard) is saved through the
-// code-gated database functions (trade_get_data / trade_put_data).
+// Wires FEED (live data) → TA (analysis) → the panels.
+// Open to everyone: guests get the basic panels (their preferences stay on
+// this device); signed-in accounts get every tool, and their settings,
+// journal, alerts and labs are saved to the account (trade_my_data /
+// trade_my_data_put). No access code.
 // ═══════════════════════════════════════════════════════════════
 (() => {
     const { $, $$, esc, I, h } = K;
@@ -14,9 +16,9 @@
     const mmss = min => { const s = Math.max(0, Math.round(min * 60)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
     const etTime = ms => new Date(ms).toLocaleTimeString('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit' });
 
-    const DEFAULTS = { bankroll: 1000, riskPct: 2, brokerFee: 0.01, minEdge: 0.04, kellyFrac: 0.25, autoLock: 15, sound: true, notify: false, blend: 0.25, endAlert: true, edgeAlert: true, dailyLossPct: 5, maxTrades: 12, coolLosses: 3, coolMin: 30, dailyGoal: 0, autoCal: true, seasonal: true, consensus: false, selfLearn: true, tabTitle: true, bookGroup: 1, ov: { ema9: true, ema21: true, vwap: false, bb: false, levels: true } };
+    const DEFAULTS = { breakMin: 60, bankroll: 1000, riskPct: 2, brokerFee: 0.01, minEdge: 0.04, kellyFrac: 0.25, autoLock: 15, sound: true, notify: false, blend: 0.25, endAlert: true, edgeAlert: true, dailyLossPct: 5, maxTrades: 12, coolLosses: 3, coolMin: 30, dailyGoal: 0, autoCal: true, seasonal: true, consensus: false, selfLearn: true, tabTitle: true, bookGroup: 1, ov: { ema9: true, ema21: true, vwap: false, bb: false, levels: true } };
     const S = {
-        role: 'member', data: { settings: { ...DEFAULTS, ov: { ...DEFAULTS.ov } }, journal: [], alerts: [], scorecard: [], paper: [] },
+        role: 'member', guest: true, data: { settings: { ...DEFAULTS, ov: { ...DEFAULTS.ov } }, journal: [], alerts: [], scorecard: [], paper: [] },
         gran: 900, series: {}, settledMk: [], settles: new Map(), avg: null, volProf: null, cal: null,
         markets: [], mkErr: '', trades: [], ptrack: [], win: null, model: null, rec: null, lastBestKey: '', sizeSide: 'long'
     };
@@ -24,10 +26,45 @@
     const ov = () => set().ov || (set().ov = { ...DEFAULTS.ov });
 
     // ── Persistence ────────────────────────────────────────────
+    // Accounts: saved to the account. Guests: preferences on this device only.
+    const GUEST_KEY = 'wdTradeGuest';
+    const readGuest = () => { try { const d = JSON.parse(localStorage.getItem(GUEST_KEY) || 'null'); return d && typeof d === 'object' && !Array.isArray(d) ? d : null; } catch (e) { return null; } };
     const save = K.debounce(async () => {
-        try { await TR.rpc('trade_put_data', { p_token: TR.token(), p_data: S.data }); }
-        catch (e) { if (e.code === '28000') TR.lock('expired'); else K.toast('Couldn’t save: ' + e.message, 4000); }
+        if (S.guest) { try { localStorage.setItem(GUEST_KEY, JSON.stringify({ settings: S.data.settings })); } catch (e) { } return; }
+        try { await TR.rpc('trade_my_data_put', { p_data: S.data }); }
+        catch (e) { K.toast(e.code === '28000' ? 'Signed out — sign in again to keep saving.' : 'Couldn’t save: ' + e.message, 4000); }
     }, 1200);
+
+    // ── Guests: member tools are one free account away ─────────
+    // Basic panels (no account): price, chart, window, forecast, contracts,
+    // order book, depth, tape, ladder, levels, signals, confluence, history,
+    // health. Everything else is a member tool.
+    const MEMBER_PANELS = new Set(['rec', 'position', 'checklist', 'kbook', 'kflow', 'hourly', 'heat', 'flips', 'kscore', 'whatif', 'timing', 'vol', 'outlook', 'backtest', 'journal', 'recap', 'lab', 'calendar', 'discipline', 'edge', 'paper', 'ticket', 'risk', 'sizer', 'alerts']);
+    const NEXT = encodeURIComponent('/trade/app/');
+    const joinUrl = () => `/login?next=${NEXT}&mode=signup`, signInUrl = () => `/login?next=${NEXT}`;
+    function joinPrompt(what) {
+        if (S.blocked) return K.toast('Trade’s member tools aren’t available on your account.', 5000);
+        K.modal({
+            title: what ? `${what} is a member tool` : 'Get every tool — free', wide: true,
+            body: `<p style="margin-top:0">You’re using the free basic terminal: live price, chart, window clock, the model’s odds, contracts, order book and signals. A <b>free WebDesks account</b> adds:</p>
+                <ul class="terms-list"><li><b>Best position now</b>, the pre-trade checklist and the trade ticket</li><li><b>Journal</b> that settles itself, P&amp;L calendar, edge report and daily recap by email</li><li><b>Alerts</b> — price, probability, flip and contract-price alerts</li><li><b>Kalshi order book &amp; flow</b>, hourly strikes and model vs market</li><li><b>Labs</b> — paper autopilot, backtest, strategy and self-learning model lab</li><li>Risk guard, position sizer, goals — all saved to your account on every device</li></ul>
+                <p class="small dim">No access code, no card. Your current layout and preferences come with you.</p>`,
+            actions: [{ label: 'Sign in', value: 'in' }, { label: 'Create free account', primary: true, value: 'up' }]
+        }).then(v => { if (v === 'up') location.href = joinUrl(); else if (v === 'in') location.href = signInUrl(); });
+    }
+    // Wrap an action that needs an account.
+    const member = (fn, what) => (...a) => (S.guest || S.blocked ? joinPrompt(what) : fn(...a));
+    function lockPanels() {
+        $$('[data-p]').forEach(el => {
+            if (!MEMBER_PANELS.has(el.dataset.p) || $('.pn-lock', el)) return;
+            el.classList.add('pn-locked');
+            const body = $('.pn-b', el) || el;
+            body.setAttribute('aria-hidden', 'true');
+            const blurb = (window.LEARN && LEARN.PANEL && LEARN.PANEL[el.dataset.p]) || '';
+            const ov = h(`<div class="pn-lock"><span class="pn-lock-ic">${I('lock', 'sm')}</span><b>${esc(el.dataset.title || '')}</b><p>${esc(blurb.split(/(?<=\.)\s/)[0] || 'A member tool.')}</p><div class="row gap"><a class="btn sm primary" href="${joinUrl()}">Create free account</a><a class="btn sm" href="${signInUrl()}">Sign in</a></div></div>`);
+            el.appendChild(ov);
+        });
+    }
 
     // ── Sound & notifications ──────────────────────────────────
     let actx = null;
@@ -381,7 +418,7 @@
         // Also every 5 minutes for the model-vs-market scoreboard.
         if (document.hidden || (!waiting && now - (S.settledAt || 0) < 300000)) return;
         S.settledAt = now;
-        try { S.settledMk = await FEED.markets('settled'); S.ts.st = Date.now(); settleAll(); } catch (e) { if (e.locked) TR.lock('expired'); }
+        try { S.settledMk = await FEED.markets('settled'); S.ts.st = Date.now(); settleAll(); } catch (e) { }
     }
     // Spot trades with a stop or target close themselves when price gets there.
     function spotExits(price) {
@@ -428,7 +465,6 @@
             S.markets = mk.filter(m => Date.parse(m.close_time) > Date.now()).sort((a, b) => Date.parse(a.close_time) - Date.parse(b.close_time)).slice(0, 12);
             S.mkErr = ''; S.ts.mk = Date.now();
         } catch (e) {
-            if (e.locked) return TR.lock('expired');
             S.mkErr = 'Contracts unavailable';
         }
     }
@@ -769,7 +805,7 @@
                 ${f('s-bank', 'Bankroll ($)', st.bankroll, 1, 1, 1e9)}${f('s-risk', 'Max risk per trade (% of bankroll)', st.riskPct, 0.1, 0.1, 100)}
                 ${f('s-kelly', 'Kelly fraction (0.25 = quarter Kelly)', st.kellyFrac, 0.05, 0.05, 1)}${f('s-edge', 'Minimum edge to trade ($, 0.04 = 4¢)', st.minEdge, 0.01, 0, 0.5)}
                 ${f('s-fee', 'Your fee per contract ($, on top of the exchange fee)', st.brokerFee, 0.005, 0, 0.5)}${f('s-blend', 'Weight of history vs model (0–0.6)', st.blend, 0.05, 0, 0.6)}
-                ${f('s-lock', 'Auto-lock after idle (minutes, max 30)', st.autoLock, 1, 1, 30)}
+                ${f('s-break', 'Take-a-break reminder after (minutes on screen, 0 = off)', st.breakMin, 5, 0, 600)}
                 ${f('s-dloss', 'Risk guard: daily loss limit (% of bankroll, 0 = off)', st.dailyLossPct, 0.5, 0, 100)}${f('s-maxt', 'Risk guard: max trades per day (0 = off)', st.maxTrades, 1, 0, 500)}
                 ${f('s-cooln', 'Risk guard: cool down after this many losses in a row (0 = off)', st.coolLosses, 1, 0, 20)}${f('s-coolm', 'Cool-down length (minutes)', st.coolMin, 5, 0, 1440)}
             </div>
@@ -783,10 +819,10 @@
             <label class="check"><input type="checkbox" id="s-dense" ${$('#app').classList.contains('dense') ? 'checked' : ''}> Compact layout — tighter tiles (on by itself for short screens)</label>
             <label class="check"><input type="checkbox" id="s-notify" ${st.notify ? 'checked' : ''}> Desktop notifications when this tab is in the background</label>
             <hr style="border:0;border-top:1px solid var(--line);margin:16px 0">
-            <div class="row gap" style="margin-bottom:8px"><button class="btn sm" id="s-exp">${I('download', 'sm')} Export backup</button><button class="btn sm" id="s-imp">${I('upload', 'sm')} Restore backup</button></div>
-            <div class="row gap"><button class="btn sm" id="s-code">${I('key-round', 'sm')} Change access code</button><button class="btn sm" id="s-2fa">${I('shield-check', 'sm')} Security center</button></div>`,
+            ${S.guest ? `<p class="small dim" style="margin:0">You’re using Trade without an account, so these settings stay on this device. <a href="${joinUrl()}">Create a free account</a> to save them everywhere and unlock every tool.</p>` : `<div class="row gap" style="margin-bottom:8px"><button class="btn sm" id="s-exp">${I('download', 'sm')} Export backup</button><button class="btn sm" id="s-imp">${I('upload', 'sm')} Restore backup</button></div>
+            <div class="row gap"><button class="btn sm" id="s-2fa">${I('shield-check', 'sm')} Security center</button></div>`}`,
             onOpen: b => {
-                $('#s-code', b).onclick = changeCode;
+                if (S.guest) return;
                 $('#s-exp', b).onclick = exportBackup; $('#s-imp', b).onclick = importBackup;
                 $('#s-2fa', b).onclick = () => window.open('/secure/', '_blank', 'noopener');
             },
@@ -796,7 +832,7 @@
                     return {
                         bankroll: n('#s-bank', 1, 1e9, st.bankroll), riskPct: n('#s-risk', 0.1, 100, st.riskPct), kellyFrac: n('#s-kelly', 0.05, 1, st.kellyFrac),
                         minEdge: n('#s-edge', 0, 0.5, st.minEdge), brokerFee: n('#s-fee', 0, 0.5, st.brokerFee), blend: n('#s-blend', 0, 0.6, st.blend),
-                        autoLock: Math.round(n('#s-lock', 1, 30, st.autoLock)), sound: $('#s-sound', b).checked, notify: $('#s-notify', b).checked,
+                        breakMin: Math.round(n('#s-break', 0, 600, st.breakMin)), sound: $('#s-sound', b).checked, notify: $('#s-notify', b).checked,
                         dailyLossPct: n('#s-dloss', 0, 100, st.dailyLossPct), maxTrades: Math.round(n('#s-maxt', 0, 500, st.maxTrades)), coolLosses: Math.round(n('#s-cooln', 0, 20, st.coolLosses)), coolMin: n('#s-coolm', 0, 1440, st.coolMin),
                         autoCal: $('#s-cal', b).checked, seasonal: $('#s-seas', b).checked, consensus: $('#s-cons', b).checked,
                         selfLearn: $('#s-learnm', b).checked, tabTitle: $('#s-title', b).checked, density: $('#s-dense', b).checked === $('#app').classList.contains('dense') ? st.density : $('#s-dense', b).checked ? 'compact' : 'comfortable', learn: $('#s-learn', b).checked
@@ -809,31 +845,9 @@
         Object.assign(st, v);
         setDensity(st.density); resetRatchet();
         if (st.notify && 'Notification' in window && Notification.permission === 'default') Notification.requestPermission();
-        TR.autoLock(st.autoLock);
         save(); $('#sizer').dataset.ready = ''; renderSizer(); renderAlerts(); renderRisk();
         K.toast('Settings saved');
     }
-    async function changeCode() {
-        const v = await K.modal({
-            title: 'Change access code', body: `<label class="lbl">Current code</label><input class="inp" id="cc-old" type="password" autocomplete="current-password" maxlength="128">
-                <label class="lbl">New code (8+ characters)</label><input class="inp" id="cc-new" type="password" autocomplete="new-password" maxlength="128">
-                <label class="lbl">New code again</label><input class="inp" id="cc-new2" type="password" autocomplete="new-password" maxlength="128"><p class="err" id="cc-err" hidden></p>
-                <p class="note">Other unlocked sessions will be locked.</p>`,
-            actions: [{ label: 'Cancel' }, {
-                label: 'Change code', primary: true, value: async b => {
-                    const err = $('#cc-err', b), a = $('#cc-new', b).value;
-                    if (a !== $('#cc-new2', b).value) { err.textContent = 'The new codes don’t match.'; err.hidden = false; return false; }
-                    try {
-                        const r = await TR.rpc('trade_change_code', { p_token: TR.token(), p_current: $('#cc-old', b).value, p_new: a });
-                        if (!r.ok) { err.textContent = r.error; err.hidden = false; return false; }
-                        return true;
-                    } catch (e) { err.textContent = e.message; err.hidden = false; return false; }
-                }
-            }]
-        });
-        if (v) K.toast('Access code changed ✓');
-    }
-
     // ── Keyboard ───────────────────────────────────────────────
     function keys(e) {
         if (e.key === 'Escape' && S.focus && !$('.modal')) return setFocus(false);
@@ -845,13 +859,12 @@
         if (k === 'f') return setFocus(!S.focus);
         const g = { 1: 60, 2: 300, 3: 900, 4: 3600 }[k];
         if (g) return setGran(g);
-        if (k === 'l') return TR.lock('locked');
         if (k === 's') return settings();
-        if (k === 'j') return addJournal();
-        if (k === 'a') return addAlert();
+        if (k === 'j') return member(addJournal, 'The journal')();
+        if (k === 'a') return member(addAlert, 'Alerts')();
         if (k === 'e') return setEditing(!S.editing);
         if (k === 'g') return LEARN.glossary();
-        if (k === '?') return K.modal({ title: 'Keyboard shortcuts', body: `<table class="tbl"><tbody>${[['1 – 4', 'Chart: 1m / 5m / 15m / 1h'], ['L', 'Lock now'], ['S', 'Settings'], ['J', 'Log a trade'], ['A', 'Add a price alert'], ['Shift + 1 – 5', 'Tabs: Trade / Market / Analysis / Journal / Plan'], ['[ ]', 'Previous / next tab'], ['F', 'Focus view'], ['E', 'Customize layout'], ['Ctrl / ⌘ + K', 'Command palette: jump to any panel or action'], ['G', 'Glossary'], ['Wheel / drag', 'Zoom / pan the chart · double-click to reset']].map(r => `<tr><td><kbd>${r[0]}</kbd></td><td>${r[1]}</td></tr>`).join('')}</tbody></table>` });
+        if (k === '?') return K.modal({ title: 'Keyboard shortcuts', body: `<table class="tbl"><tbody>${[['1 – 4', 'Chart: 1m / 5m / 15m / 1h'], ['S', 'Settings'], ['J', 'Log a trade'], ['A', 'Add a price alert'], ['Shift + 1 – 5', 'Tabs: Trade / Market / Analysis / Journal / Plan'], ['[ ]', 'Previous / next tab'], ['F', 'Focus view'], ['E', 'Customize layout'], ['Ctrl / ⌘ + K', 'Command palette: jump to any panel or action'], ['G', 'Glossary'], ['Wheel / drag', 'Zoom / pan the chart · double-click to reset']].map(r => `<tr><td><kbd>${r[0]}</kbd></td><td>${r[1]}</td></tr>`).join('')}</tbody></table>` });
     }
     // Keep candles readable on narrow screens (~9 px per bar minimum).
     const fitBars = n => Math.max(30, Math.min(n, Math.round(($('#cv-candles').clientWidth || 900) / 9)));
@@ -1608,9 +1621,11 @@
         $('#fo-sub').innerHTML = `<span class="${d >= 0 ? 'up' : 'down'}">${signed(d, v => usd(v, 0))}</span> vs strike ${fmt(open, 2)}`;
         $('#fo-pu').style.width = `${(p * 100).toFixed(1)}%`;
         $('#fo-pu').textContent = `▲ ${pct(p, 0)}`; $('#fo-pd').textContent = `${pct(1 - p, 0)} ▼`;
-        const r = S.rec, ck = S.ck, act = $('#fo-act');
+        const r = S.guest ? null : S.rec, ck = S.ck, act = $('#fo-act');
+        if (S.guest) { act.className = 'fo-act'; act.innerHTML = `<span class="dim">Sign in (free) for the best position</span>`; }
+        else
         act.className = 'fo-act ' + (r && r.kind === 'contract' ? (r.side === 'yes' ? 'long' : 'short') : '');
-        act.innerHTML = r ? `<b>${r.kind === 'contract' ? `Buy ${r.side === 'yes' ? 'UP' : 'DOWN'} @ ${cents(r.price)}${r.qty ? ` · ${r.qty}×` : ''}` : esc(r.label.replace(/\s*\(.*\)$/, ''))}</b><span class="small dim">${ck ? `Checklist ${{ go: 'green light', caution: 'caution', skip: 'skip' }[ck.verdict]} · ${ck.score}/${ck.items.length}` : ''}${r.kind === 'contract' ? ` · model ${pct(r.q, 0)}` : ''}</span>` : '<span class="dim">Analysing…</span>';
+        if (!S.guest) act.innerHTML = r ? `<b>${r.kind === 'contract' ? `Buy ${r.side === 'yes' ? 'UP' : 'DOWN'} @ ${cents(r.price)}${r.qty ? ` · ${r.qty}×` : ''}` : esc(r.label.replace(/\s*\(.*\)$/, ''))}</b><span class="small dim">${ck ? `Checklist ${{ go: 'green light', caution: 'caution', skip: 'skip' }[ck.verdict]} · ${ck.score}/${ck.items.length}` : ''}${r.kind === 'contract' ? ` · model ${pct(r.q, 0)}` : ''}</span>` : '<span class="dim">Analysing…</span>';
         const fc = TA.forecast(m.price, open, w.left, m.sigma, m.drift, m.cal), mk = curMarket(w), mid = mk && mk.yes_bid > 0 && mk.yes_ask > 0 ? (mk.yes_bid + mk.yes_ask) / 2 : NaN;
         $('#fo-chips').innerHTML = `<span>80% range <b>${fmt(fc.p80[0], 0)}–${fmt(fc.p80[1], 0)}</b></span>${isFinite(mid) ? `<span>Market <b>${pct(mid, 0)}</b> UP</span><span>Consensus <b>${pct(m.pCons, 0)}</b></span>` : ''}<span>Flip <b>${signed(fc.flip, v => usd(v, 0))}</b></span>${m.flip && m.w.left <= 5 ? `<span>Late flips <b>${m.flip.x3}</b></span>` : S.lf && S.lf.n ? `<span>Late flips avg <b>${fmt(S.lf.avgFlips, 1)}</b></span>` : ''}${$('#pos-sum').textContent !== 'None' ? `<span>Open <b>${esc($('#pos-sum').textContent)}</b></span>` : ''}`;
     }
@@ -1625,7 +1640,7 @@
         try {
             const [b, t] = await Promise.all([FEED.kalshi('book', mk.ticker), FEED.kalshi('trades', mk.ticker)]);
             S.kTicker = mk.ticker; S.kb = b; S.kt = t.trades || []; S.kErr = ''; S.ts.kb = Date.now();
-        } catch (e) { if (e.locked) return TR.lock('expired'); S.kErr = 'Kalshi unavailable'; }
+        } catch (e) { S.kErr = e.locked ? 'Sign in to see the Kalshi book' : 'Kalshi unavailable'; }
     }
     const kbookFor = mk => (mk && S.kb && S.kTicker === mk.ticker ? S.kb : null);
 
@@ -1674,7 +1689,7 @@
             const now = Date.now(), live = mk.filter(m => Date.parse(m.close_time) > now + 120000 && (m.floor_strike > 0 || m.cap_strike > 0));
             const next = Math.min(...live.map(m => Date.parse(m.close_time)));
             S.hourly = live.filter(m => Math.abs(Date.parse(m.close_time) - next) < 60000); S.hrErr = '';
-        } catch (e) { if (e.locked) return TR.lock('expired'); S.hrErr = 'Hourly contracts unavailable'; }
+        } catch (e) { S.hrErr = 'Hourly contracts unavailable'; }
     }
     function renderHourly(m) {
         const box = $('#hourly');
@@ -1705,7 +1720,7 @@
             for (const x of todo) {
                 const close = Date.parse(x.close_time) / 1000;
                 try { const r = await FEED.kalshi('candles', x.ticker, `&open=${close - 900}&close=${close}`); S.kc.set(x.ticker, r.candles || []); }
-                catch (e) { if (e.locked) return TR.lock('expired'); S.kc.set(x.ticker, []); }
+                catch (e) { if (e.locked) return; S.kc.set(x.ticker, []); }
             }
         } finally { kcBusy = false; }
         renderKscore();
@@ -1945,7 +1960,7 @@
                 BACKUP_KEYS.forEach(k => { S.data[k] = d[k]; });
                 S.data.lab = d.lab;
                 S.data.settings = { ...DEFAULTS, ...d.settings, ov: { ...DEFAULTS.ov, ...((d.settings && d.settings.ov) || {}) }, termsV: set().termsV, termsAt: set().termsAt };
-                await TR.rpc('trade_put_data', { p_token: TR.token(), p_data: S.data });
+                await TR.rpc('trade_my_data_put', { p_data: S.data });
                 K.toast('Backup restored ✓'); setTimeout(() => location.reload(), 600);
             } catch (e) { K.toast('Couldn’t restore: ' + e.message, 5000); }
         };
@@ -1956,16 +1971,18 @@
     function commands() {
         const panels = $$('[data-p]').filter(e => !e.hidden).map(e => ({ label: e.dataset.title || e.dataset.p, hint: PAGE_NAME[e.parentElement.dataset.page] || '', icon: 'square-stack', run: () => { setPage(e.parentElement.dataset.page); setTimeout(() => { e.scrollIntoView({ block: 'center', behavior: 'smooth' }); e.classList.remove('flash'); void e.offsetWidth; e.classList.add('flash'); }, 60); } }));
         const acts = [
-            ['Focus view', 'F', 'maximize', () => setFocus(true)], ['Settings', 'S', 'settings', settings], ['Log a trade', 'J', 'notebook-pen', () => addJournal()],
-            ['Add a price alert', 'A', 'bell', addAlert], ['Open the trade ticket with the pick', '', 'target', () => { if (S.rec) ticketFrom(S.rec); setPage('plan'); }],
-            ['Customize layout', 'E', 'layout-grid', () => setEditing(true)], ['Copy today’s recap', '', 'copy', copyRecap], ['Email me today’s recap', '', 'mail', mailRecap], ['Export a backup', '', 'download', exportBackup],
-            ['Restore from a backup', '', 'upload', importBackup], ['Glossary — every term and panel explained', 'G', 'book-open', LEARN.glossary],
+            ['Focus view', 'F', 'maximize', () => setFocus(true)], ['Settings', 'S', 'settings', settings], ['Log a trade', 'J', 'notebook-pen', member(() => addJournal(), 'The journal')],
+            ['Add a price alert', 'A', 'bell', member(addAlert, 'Alerts')], ['Open the trade ticket with the pick', '', 'target', member(() => { if (S.rec) ticketFrom(S.rec); setPage('plan'); }, 'The trade ticket')],
+            ['Share this window’s call', '', 'share-2', shareCall],
+            ['Customize layout', 'E', 'layout-grid', () => setEditing(true)], ['Copy today’s recap', '', 'copy', member(copyRecap, 'Today’s recap')], ['Email me today’s recap', '', 'mail', member(mailRecap, 'Today’s recap')], ['Export a backup', '', 'download', member(exportBackup, 'Backup')],
+            ['Restore from a backup', '', 'upload', member(importBackup, 'Backup')], ['Glossary — every term and panel explained', 'G', 'book-open', LEARN.glossary],
             ['Install as an app', '', 'smartphone', install], [`${S.awake ? 'Let the screen sleep' : 'Keep the screen on'}`, '', 'sun', () => setAwake(!S.awake)],
             ['Take the tour', '', 'sparkles', () => { setPage('trade'); setTimeout(() => LEARN.tour(), 350); }],
             [`Explain on hover: turn ${LEARN.on ? 'off' : 'on'}`, '', 'info', () => { LEARN.setOn(!LEARN.on); K.toast(LEARN.on ? 'Hover explanations on' : 'Hover explanations off'); }],
             [`${$('#app').classList.contains('dense') ? 'Comfortable' : 'Compact'} layout`, '', 'layout-grid', () => { set().density = $('#app').classList.contains('dense') ? 'comfortable' : 'compact'; setDensity(set().density); resetRatchet(); save(); }], ['Risk disclaimer', '', 'shield-alert', () => window.open('/disclaimer', '_blank', 'noopener')],
             ['Buy us a coffee — support WebDesks', '', 'coffee', () => window.open('https://buymeacoffee.com/webdesks', '_blank', 'noopener')],
-            ['Terms of use', '', 'info', () => window.open('/trade-terms', '_blank', 'noopener')], ['Lock now', 'L', 'lock', () => TR.lock('locked')]
+            ['Terms of use', '', 'info', () => window.open('/trade-terms', '_blank', 'noopener')],
+            ...(S.guest ? [['Sign in or create a free account', '', 'log-in', () => joinPrompt()]] : [['Sign out', '', 'log-out', () => K.signOut()]])
         ].map(([label, hint, icon, run]) => ({ label, hint, icon, run }));
         const tabs = PAGES.map((p, i) => ({ label: 'Go to ' + PAGE_NAME[p], hint: 'Shift+' + (i + 1), icon: 'arrow-right', run: () => setPage(p) }));
         return [...acts, ...tabs, ...panels];
@@ -2007,12 +2024,12 @@
         const v = await K.modal({
             title: 'Before you continue', locked: true, wide: true,
             body: `<p style="margin-top:0">WebDesks Trade is an <b>information tool</b>. It does not place trades, hold money or give financial advice. Its probabilities come from a statistical model and <b>can be wrong</b>; event contracts and crypto can lose all of the money you put in.</p>
-                <ul class="terms-list"><li>You make your own trading decisions and are responsible for them and for any taxes.</li><li>You are 18 or older and allowed to trade event contracts and crypto where you live.</li><li>WebDesks is not affiliated with Robinhood, Kalshi, Coinbase or Kraken. Their data can be late or wrong.</li><li>Keep your access private: don’t share your code, account or the data shown here.</li></ul>
+                <ul class="terms-list"><li>You make your own trading decisions and are responsible for them and for any taxes.</li><li>You are 18 or older and allowed to trade event contracts and crypto where you live.</li><li>WebDesks is not affiliated with Robinhood, Kalshi, Coinbase or Kraken. Their data can be late or wrong.</li><li>Free to use; information only. The member tools need a free WebDesks account.</li></ul>
                 <p>Read the <a href="/disclaimer" target="_blank" rel="noopener">Risk disclaimer</a> and <a href="/trade-terms" target="_blank" rel="noopener">Terms of use</a>.</p>
                 <label class="check"><input type="checkbox" id="terms-ok"> I have read and agree to the Terms of use and the Risk disclaimer.</label>`,
-            actions: [{ label: 'Lock' , value: 'no' }, { label: 'Agree and continue', primary: true, value: b => { if (!$('#terms-ok', b).checked) { K.toast('Tick the box to agree'); return false; } return 'yes'; } }]
+            actions: [{ label: 'Leave', value: 'no' }, { label: 'Agree and continue', primary: true, value: b => { if (!$('#terms-ok', b).checked) { K.toast('Tick the box to agree'); return false; } return 'yes'; } }]
         });
-        if (v !== 'yes') { TR.lock('locked'); return new Promise(() => { }); }
+        if (v !== 'yes') { location.href = '/trade/'; return new Promise(() => { }); }
         set().termsV = TERMS_V; set().termsAt = new Date().toISOString();
         save.flush();   // record the acceptance at once, not after the usual delay
     }
@@ -2155,10 +2172,11 @@
             ['install', 'smartphone', 'Install as an app', 'Full-screen from your home screen'],
             ['layout', 'layout-grid', 'Customize layout', 'Move, resize and hide panels'],
             ['tour', 'sparkles', 'Take the tour', 'A quick walk-through'],
+            ['share', 'share-2', 'Share the call', 'Send this window’s odds to a friend'],
             ...(S.role === 'owner' ? [['admin', 'users', 'Admin', 'Users, access and the waitlist']] : []),
             ['settings', 'settings', 'Settings', 'Bankroll, risk, alerts, backup'],
             ['coffee', 'coffee', 'Buy us a coffee', 'Helps pay for data and hosting'],
-            ['lock', 'lock', 'Lock now', 'Locks the terminal on this device']
+            S.guest ? ['account', 'log-in', 'Sign in', 'Free account — unlocks every tool'] : ['account', 'log-out', 'Sign out', 'Sign out of WebDesks on this device']
         ];
         const el = h(`<div class="sheet" role="dialog" aria-modal="true" aria-label="Menu"><div class="sheet-bg"></div><div class="sheet-card"><div class="sheet-grab"></div><div class="sheet-grid">${items.map(([k, ic, t, d]) => `<button data-m="${k}" title="${esc(d)}">${I(ic, 'sm')}<b>${esc(t)}</b></button>`).join('')}</div></div></div>`);
         document.body.appendChild(el);
@@ -2170,7 +2188,7 @@
             const b = e.target.closest('[data-m]'); if (!b) return;
             close();
             const k = b.dataset.m;
-            ({ glossary: LEARN.glossary, focus: () => setFocus(true), awake: () => { setAwake(!S.awake); K.toast(S.awake ? 'Screen stays on' : 'Screen can sleep'); }, install, layout: () => setEditing(true), tour: () => { setPage('trade'); setTimeout(() => LEARN.tour(), 300); }, admin: () => { location.href = '/trade/admin/'; }, coffee: () => window.open('https://buymeacoffee.com/webdesks', '_blank', 'noopener'), settings, lock: () => TR.lock('locked') })[k]();
+            ({ glossary: LEARN.glossary, focus: () => setFocus(true), awake: () => { setAwake(!S.awake); K.toast(S.awake ? 'Screen stays on' : 'Screen can sleep'); }, install, layout: () => setEditing(true), tour: () => { setPage('trade'); setTimeout(() => LEARN.tour(), 300); }, admin: () => { location.href = '/trade/admin/'; }, coffee: () => window.open('https://buymeacoffee.com/webdesks', '_blank', 'noopener'), settings, share: shareCall, account: () => (S.guest ? joinPrompt() : K.signOut()) })[k]();
         };
         $('button', el).focus();
     }
@@ -2198,22 +2216,82 @@
         }, { passive: true });
     }
 
-    // ── Boot ───────────────────────────────────────────────────
-    async function boot() {
-        const g = await TR.guard();
-        S.role = g.role;
+    // ══ Feature: share the call ═══════════════════════════════
+    // This window's odds as a short message with a link — native share sheet
+    // on phones, clipboard elsewhere. Free for everyone.
+    async function shareCall() {
+        const m = S.model;
+        if (!m || !S.win || !isFinite(m.pUp)) return K.toast('Still loading — try again in a moment');
+        const p = m.pUp, up = p >= 0.5;
+        const text = `Bitcoin 15-min window closing ${etTime(S.win.end)} ET: the WebDesks Trade model says ${Math.round(Math.max(p, 1 - p) * 100)}% ${up ? 'UP ▲' : 'DOWN ▼'} (BTC ${usd(m.price, 0)} vs strike ${usd(S.win.open, 0)}, ${mmss(m.w.left)} left). Information only, not financial advice.`;
+        const url = location.origin + '/trade/?ref=share';
         try {
-            const d = await TR.rpc('trade_get_data', { p_token: TR.token() });
-            if (d && typeof d === 'object') {
-                S.data.settings = { ...DEFAULTS, ...(d.settings || {}) };
-                S.data.settings.ov = { ...DEFAULTS.ov, ...((d.settings && d.settings.ov) || {}) };
-                ['journal', 'alerts', 'scorecard', 'paper'].forEach(k => { if (Array.isArray(d[k])) S.data[k] = d[k]; });
-                if (d.lab && typeof d.lab === 'object' && !Array.isArray(d.lab)) S.data.lab = d.lab;
-            }
-        } catch (e) { K.toast('Couldn’t load your saved data: ' + e.message, 4000); }
-        TR.autoLock(set().autoLock);
+            if (navigator.share && matchMedia('(pointer: coarse)').matches) { await navigator.share({ title: 'WebDesks Trade', text, url }); return; }
+            await navigator.clipboard.writeText(text + ' ' + url);
+            K.toast('Copied — paste it anywhere ✓');
+        } catch (e) {
+            if (e && e.name === 'AbortError') return;
+            K.modal({ title: 'Share this call', body: `<pre class="recap-pre">${esc(text + '\n' + url)}</pre>`, actions: [{ label: 'Close' }] });
+        }
+    }
+
+    // ══ Feature: take-a-break reminder ════════════════════════
+    // After N minutes with the terminal on screen (default 60; Settings), a
+    // gentle nudge to step away. Counts only while the tab is visible.
+    function breakReminder() {
+        let seen = 0, last = Date.now();
+        setInterval(() => {
+            const now = Date.now(), step = Math.min(now - last, 60000); last = now;
+            if (document.hidden) return;
+            seen += step;
+            const lim = (+set().breakMin || 0) * 60000;
+            if (!lim || seen < lim || $('.modal')) return;
+            seen = 0;
+            K.modal({
+                title: 'Time for a break?',
+                body: `<p style="margin-top:0">You’ve had the terminal open for ${Math.round(lim / 60000)} minutes. Short breaks help you trade with a clear head — the next window will still be here.</p><p class="small dim">Change or switch off this reminder in Settings.</p>`,
+                actions: [{ label: 'Keep going' }, { label: 'Take a break', primary: true, value: 'brk' }]
+            }).then(v => { if (v === 'brk') setFocus(false); });
+        }, 15000);
+    }
+
+    // ── Boot ───────────────────────────────────────────────────
+    const applyData = d => {
+        if (!d || typeof d !== 'object' || Array.isArray(d)) return;
+        S.data.settings = { ...DEFAULTS, ...(d.settings && typeof d.settings === 'object' ? d.settings : {}) };
+        S.data.settings.ov = { ...DEFAULTS.ov, ...((d.settings && d.settings.ov) || {}) };
+        ['journal', 'alerts', 'scorecard', 'paper'].forEach(k => { if (Array.isArray(d[k])) S.data[k] = d[k]; });
+        if (d.lab && typeof d.lab === 'object' && !Array.isArray(d.lab)) S.data.lab = d.lab;
+    };
+    // The owner can pause Trade for everyone (Admin → Safety → Trade: Off).
+    function pausedScreen() {
+        $('#boot').hidden = true;
+        document.body.appendChild(h(`<section class="gate"><div class="gate-card glass">
+            <div class="brand big"><span class="logo trade-logo">₿</span><span class="brand-txt">Trade<small>by WebDesks</small></span></div>
+            <h1>Back soon.</h1>
+            <p class="lead">WebDesks Trade is paused for a little while. Your account and saved data are safe — please check back later.</p>
+            <div class="gate-actions"><a class="btn primary lg wide" href="/">Back to WebDesks</a></div></div></section>`));
+    }
+    async function boot() {
+        const acc = await TR.open();
+        S.user = acc.user; S.role = acc.owner ? 'owner' : 'member';
+        S.blocked = !!acc.user && !acc.memberTools;
+        S.guest = !acc.memberTools;
+        if (acc.paused) return pausedScreen();
+        FEED.auth = () => (S.guest ? Promise.resolve('') : TR.jwt());
+        const local = readGuest();
+        if (S.guest) applyData(local);
+        else {
+            try {
+                const d = await TR.rpc('trade_my_data');
+                // First visit with an account: bring the guest layout and preferences along.
+                if ((!d || !d.settings) && local && local.settings) { applyData(local); S.carried = true; }
+                else applyData(d);
+            } catch (e) { K.toast('Couldn’t load your saved data: ' + e.message, 4000); }
+        }
 
         await termsGate();
+        if (S.carried) { save(); try { localStorage.removeItem(GUEST_KEY); } catch (e) { } setTimeout(() => K.toast('Welcome! Your layout and preferences came with you ✓', 5000), 1200); }
         $('#boot').hidden = true; $('#app').hidden = false;
         // Each panel = fixed header + a body that scrolls inside the tile.
         $$('[data-p]').forEach(el => { const b = h('<div class="pn-b"></div>'); [...el.children].filter(c => !c.classList.contains('pn-h')).forEach(c => b.appendChild(c)); el.appendChild(b); el.dataset.size = DEF_SIZE[el.dataset.p] || 'n'; });
@@ -2243,7 +2321,17 @@
         $('#cal-prev').innerHTML = I('chevron-left', 'sm'); $('#cal-next').innerHTML = I('chevron-right', 'sm');
         $('#cal-prev').onclick = () => { S.calOff = (S.calOff || 0) - 1; renderCalendar(); };
         $('#cal-next').onclick = () => { S.calOff = Math.min(0, (S.calOff || 0) + 1); renderCalendar(); };
-        $('#btn-lock').innerHTML = I('lock'); $('#btn-lock').onclick = () => TR.lock('locked');
+        const acct = $('#btn-lock');
+        if (S.guest) {
+            acct.innerHTML = I('log-in'); acct.title = S.blocked ? 'Member tools aren’t available on your account' : 'Sign in — a free account unlocks every tool'; acct.setAttribute('aria-label', 'Sign in'); acct.onclick = () => joinPrompt();
+            const j = $('#btn-join'); if (j && !S.blocked) { j.hidden = false; j.onclick = () => joinPrompt(); }
+            lockPanels();
+        } else {
+            acct.innerHTML = I('log-out'); acct.title = 'Sign out (' + (S.user && S.user.email || '') + ')'; acct.setAttribute('aria-label', 'Sign out');
+            acct.onclick = async () => { if (await K.confirm('Sign out?', 'You can keep using the basic terminal without an account.', 'Sign out', false)) K.signOut(); };
+        }
+        $('#btn-share').innerHTML = I('share-2'); $('#btn-share').onclick = shareCall;
+        breakReminder();
         $('#btn-settings').innerHTML = I('settings'); $('#btn-settings').onclick = settings;
         if (S.role === 'owner') { const a = $('#admin-link'); a.hidden = false; a.innerHTML = I('users'); }
         $('#legend').innerHTML = OV.map(o => `<button data-ov="${o.key}" class="${ov()[o.key] ? 'on' : ''}"><i style="background:${o.color}"></i>${o.label}</button>`).join('');
@@ -2316,8 +2404,8 @@
         const tests = () => { renderBacktest(); renderTiming(); flipHistory(); learnTick(); };
         tests(); setInterval(tests, 60000);
         setInterval(loadMarkets, 5000);
-        loadKalshi(); setInterval(loadKalshi, 3000);
-        loadHourly(); setInterval(loadHourly, 15000);
+        // Kalshi book/flow and hourly strikes feed member panels only.
+        if (!S.guest) { loadKalshi(); setInterval(loadKalshi, 3000); loadHourly(); setInterval(loadHourly, 15000); }
         loadSettled().then(loadScoreHistory); setInterval(loadScoreHistory, 30000);
         setInterval(loadSettled, 60000);
         setInterval(() => { if (S.series[900]) profile(); }, 600000);

@@ -112,25 +112,31 @@
   Cache-Control: no-cache
   Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net; worker-src 'self' blob:; connect-src 'self' data: blob: https://aggqjzjmiyrbrnuenhvu.supabase.co wss://aggqjzjmiyrbrnuenhvu.supabase.co https://cdn.jsdelivr.net https://fonts.googleapis.com https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' data: blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
 
-# WebDesks Trade (private BTC terminal). The terminal and admin files are
-# only served behind functions/trade/_middleware.js; these headers add a
-# strict policy: scripts from this site only (supabase-js is self-hosted in
-# /trade/vendor/), data only from Supabase and the public Coinbase / Kraken
-# market feeds, nothing cached, indexed or framed.
+# WebDesks Trade (public BTC 15-minute terminal). functions/trade/_middleware.js
+# sets these same headers on every /trade response (Function responses skip
+# this file); only /trade/admin/ is gated (owner session). Strict policy:
+# scripts from this site only (supabase-js is self-hosted in /trade/vendor/),
+# data only from Supabase and the public Coinbase / Kraken market feeds, never
+# framed. The landing page and terminal may be indexed; admin and the owner
+# unlock screen may not.
 /trade
   X-Frame-Options: DENY
-  Cache-Control: no-store
-  X-Robots-Tag: noindex, nofollow, noarchive
-  Referrer-Policy: no-referrer
+  Cache-Control: no-cache
+  Referrer-Policy: strict-origin-when-cross-origin
   Cross-Origin-Opener-Policy: same-origin
   Content-Security-Policy: default-src 'self'; script-src 'self'; connect-src 'self' https://aggqjzjmiyrbrnuenhvu.supabase.co wss://aggqjzjmiyrbrnuenhvu.supabase.co https://api.exchange.coinbase.com wss://ws-feed.exchange.coinbase.com https://api.kraken.com wss://ws.kraken.com; img-src 'self' data:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; worker-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
 /trade/*
   X-Frame-Options: DENY
-  Cache-Control: no-store
-  X-Robots-Tag: noindex, nofollow, noarchive
-  Referrer-Policy: no-referrer
+  Cache-Control: no-cache
+  Referrer-Policy: strict-origin-when-cross-origin
   Cross-Origin-Opener-Policy: same-origin
   Content-Security-Policy: default-src 'self'; script-src 'self'; connect-src 'self' https://aggqjzjmiyrbrnuenhvu.supabase.co wss://aggqjzjmiyrbrnuenhvu.supabase.co https://api.exchange.coinbase.com wss://ws-feed.exchange.coinbase.com https://api.kraken.com wss://ws.kraken.com; img-src 'self' data:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; worker-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+/trade/admin/*
+  Cache-Control: no-store
+  X-Robots-Tag: noindex, nofollow, noarchive
+/trade/unlock/*
+  Cache-Control: no-store
+  X-Robots-Tag: noindex, nofollow, noarchive
 /api/trade/*
   Cache-Control: no-store
   X-Robots-Tag: noindex, nofollow

@@ -1,9 +1,8 @@
 // ═══════════════════════════════════════════════════════════════
-// Home page: a sneak peek of WebDesks Trade + "Request access".
+// Home page: WebDesks Trade is open to everyone — a preview + "Open Trade".
 // The preview uses the live public BTC price and the real 15-minute window
-// clock; the model's numbers are sample values, blurred behind a lock.
-// Signed-in people go to /trade/ (the waitlist there); everyone else can
-// leave an email, which /api/inbox stores and sends to hello@webdesks.app.
+// clock; the model's numbers are sample values. Anyone can open the terminal
+// (/trade/app/) without an account; a free account unlocks every tool.
 // ═══════════════════════════════════════════════════════════════
 (function () {
     'use strict';
@@ -63,16 +62,12 @@
         + '<path d="M0 ' + (75 - path[0] * .8) + path.map(function (v, i) { return ' L' + (i * 200 / (path.length - 1)).toFixed(1) + ' ' + (75 - v * .8).toFixed(1); }).join('') + ' L200 75 L0 75 Z" fill="url(#htg)"/>'
         + '<polyline fill="none" stroke="#34d27b" stroke-width="1.6" vector-effect="non-scaling-stroke" points="' + path.map(function (v, i) { return (i * 200 / (path.length - 1)).toFixed(1) + ',' + (75 - v * .8).toFixed(1); }).join(' ') + '"/></svg>';
 
-    var cta = signedIn
-        ? '<div class="ht-form"><a class="ht-btn" href="/trade/">Request access →</a><a class="ht-ghost" href="/trade/">Already a member? Open Trade</a><p class="ht-note">You’ll join the waitlist from your account; the owner reviews every request.</p></div>'
-        : '<form class="ht-form" id="ht-form" novalidate><label class="ht-hp" aria-hidden="true">Website <input name="website" tabindex="-1" autocomplete="off"></label>'
-        + '<input type="email" id="ht-email" name="email" required autocomplete="email" placeholder="you@example.com" aria-label="Your email address" maxlength="254">'
-        + '<button class="ht-btn" type="submit" id="ht-send">Request access</button>'
-        + '<p class="ht-note">Invite-only. We’ll only use your email to reply about access. See the <a href="/trade-terms">Trade terms</a> and <a href="/disclaimer">risk disclaimer</a>. Have an account? <a href="/login">Sign in</a> to request from it.</p>'
-        + '<p class="ht-msg" id="ht-msg" role="status" aria-live="polite"></p></form>';
+    var cta = '<div class="ht-form"><a class="ht-btn" href="/trade/app/">Open Trade — free →</a><a class="ht-ghost" href="/trade/">What’s included</a>'
+        + '<p class="ht-note">' + (signedIn ? 'You’re signed in, so every tool is unlocked.' : 'No sign-up or access code needed for the basics. A <a href="/login?mode=signup&amp;next=%2Ftrade%2Fapp%2F">free account</a> unlocks every tool.')
+        + ' Information only — see the <a href="/trade-terms">Trade terms</a> and <a href="/disclaimer">risk disclaimer</a>.</p></div>';
 
     sec.innerHTML = '<div class="ht-grid"><div>'
-        + '<span class="ht-badge"><i></i>WebDesks Trade · private beta</span>'
+        + '<span class="ht-badge"><i></i>WebDesks Trade · now open to everyone</span>'
         + '<h2 id="ht-title">A pro terminal for Bitcoin’s 15-minute markets</h2>'
         + '<p class="ht-lead">Live odds for every 15-minute window, the Kalshi order book and flow, and a model that tests and improves itself — all in one calm, glassy dashboard.</p>'
         + '<ul class="ht-list"><li>📈<span><b>Model odds every second</b> and the best position right now</span></li><li>🧠<span><b>Self-learning model</b> plus a strategy lab that paper-trades 27 rules</span></li><li>🛡️<span><b>Risk guard</b>, pre-trade checklist and an auto-settling journal</span></li></ul>'
@@ -81,8 +76,8 @@
         + '<div class="ht-top"><span class="ht-logo">₿</span><div class="ht-px"><small>BTC · live</small><span id="ht-px">—</span></div>'
         + '<div class="ht-clock" title="Time left in this 15-minute window"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15" fill="none" stroke="rgba(255,255,255,.12)" stroke-width="4"/><circle id="ht-ring" cx="18" cy="18" r="15" fill="none" stroke="#5b7bff" stroke-width="4" stroke-linecap="round" stroke-dasharray="94.25"/></svg><b id="ht-left">--:--</b></div></div>'
         + chart
-        + '<div class="ht-row"><div class="ht-card"><small>Best position now</small><div class="ht-blur"><b style="font-size:1.05rem">Buy UP @ 42¢</b><div style="font-size:.75rem;opacity:.7">Edge +9¢ · EV $0.07</div></div><div class="ht-lock"><span>🔒 Members only</span></div></div>'
-        + '<div class="ht-card"><small>Model odds</small><div class="ht-blur"><div class="ht-bar"><span style="width:62%;background:rgba(52,210,123,.55)">▲ 62%</span><span style="flex:1;justify-content:flex-end;background:rgba(255,91,91,.45)">38% ▼</span></div></div><div class="ht-lock"><span>🔒 Request access</span></div></div></div>'
+        + '<div class="ht-row"><div class="ht-card"><small>Best position now</small><div class="ht-blur"><b style="font-size:1.05rem">Buy UP @ 42¢</b><div style="font-size:.75rem;opacity:.7">Edge +9¢ · EV $0.07</div></div><div class="ht-lock"><span>🔓 Free account</span></div></div>'
+        + '<div class="ht-card"><small>Model odds · free, no sign-up</small><div class="ht-bar"><span style="width:62%;background:rgba(52,210,123,.55)">▲ 62%</span><span style="flex:1;justify-content:flex-end;background:rgba(255,91,91,.45)">38% ▼</span></div></div></div>'
         + '<p class="ht-cap">Preview · live BTC price and window clock, sample analysis</p></div></div>';
 
     // Live price (public Coinbase ticker) and the real window clock, only while visible.
@@ -106,37 +101,4 @@
     else visible = true;
     setInterval(tick, 1000);
 
-    // Request access (guests)
-    var form = document.getElementById('ht-form');
-    if (!form) return;
-    // Already asked from this device: say so instead of showing the form again.
-    var asked = ''; try { asked = localStorage.getItem('wdTradeAsked') || ''; } catch (e) { }
-    if (asked) {
-        var note = document.createElement('div');
-        note.innerHTML = '<p class="ht-msg ok" role="status">✓ Request received' + (asked.indexOf('@') > 0 ? ' for <b>' + esc(asked) + '</b>' : '') + ' — we’ll email you about access.</p><p class="ht-note"><button type="button" class="ht-link" id="ht-again">Use a different email</button> · <a href="/login?mode=signup">Create a free account</a> to request from Trade.</p>';
-        form.hidden = true; form.parentNode.insertBefore(note, form);
-        document.getElementById('ht-again').onclick = function () { note.remove(); form.hidden = false; try { localStorage.removeItem('wdTradeAsked'); } catch (e) { } document.getElementById('ht-email').focus(); };
-    }
-    form.addEventListener('submit', function (e) {
-        e.preventDefault();
-        var email = document.getElementById('ht-email'), btn = document.getElementById('ht-send'), msg = document.getElementById('ht-msg');
-        var v = email.value.trim();
-        if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v)) { msg.className = 'ht-msg bad'; msg.textContent = 'Please enter a valid email address.'; email.focus(); return; }
-        btn.disabled = true; btn.textContent = 'Sending…'; msg.textContent = '';
-        fetch('/api/inbox', {
-            method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ kind: 'trade_access', email: v, website: form.website.value, t: Date.now() - openedAt })
-        }).then(function (r) { return r.json().catch(function () { return { ok: false }; }); }).then(function (j) {
-            if (j && j.ok) {
-                form.innerHTML = '<p class="ht-msg ok" role="status">✓ Thanks! We’ll email <b>' + esc(v) + '</b> about access.</p><p class="ht-note">Want it sooner? <a href="/login?mode=signup">Create a free account</a> and request from Trade.</p>';
-                try { localStorage.setItem('wdTradeAsked', v); } catch (x) { }
-            } else {
-                btn.disabled = false; btn.textContent = 'Request access';
-                msg.className = 'ht-msg bad'; msg.textContent = (j && j.error) || 'Something went wrong — please email hello@webdesks.app.';
-            }
-        }).catch(function () {
-            btn.disabled = false; btn.textContent = 'Request access';
-            msg.className = 'ht-msg bad'; msg.textContent = 'Couldn’t send — check your connection or email hello@webdesks.app.';
-        });
-    });
 })();

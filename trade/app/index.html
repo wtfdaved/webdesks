@@ -3,9 +3,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <title>WebDesks Trade — BTC 15m Terminal</title>
-    <meta name="robots" content="noindex, nofollow, noarchive">
-    <meta name="referrer" content="no-referrer">
+    <title>WebDesks Trade — Free BTC 15-minute Terminal</title>
+    <meta name="description" content="Free live Bitcoin 15-minute terminal: price, chart, window clock, the model’s odds, contracts, order book and signals. No sign-up needed; a free account unlocks every tool.">
+    <link rel="canonical" href="https://webdesks.app/trade/app/">
     <meta name="theme-color" content="#1d1916">
     <meta name="color-scheme" content="dark">
     <link rel="icon" type="image/svg+xml" href="/trade/icon.svg">
@@ -29,7 +29,7 @@
     <div id="app" class="t-app" hidden>
         <div class="t-head" id="head">
         <header class="t-top" id="top">
-            <a class="brand sm t-brand" href="/trade/app/" title="WebDesks Trade"><span class="logo trade-logo">₿</span><span class="brand-txt">Trade<small>BTC · 15 min</small></span></a>
+            <a class="brand sm t-brand" href="/trade/" title="WebDesks Trade"><span class="logo trade-logo">₿</span><span class="brand-txt">Trade<small>BTC · 15 min</small></span></a>
             <div class="t-price"><b id="px" class="num">—</b><span id="chg" class="chg num"></span></div>
             <div class="t-stats" id="t-stats">
                 <div class="t-stat"><small>Bid</small><span id="bid" class="num up">—</span></div>
@@ -47,6 +47,7 @@
             </div>
             <div class="t-icons">
                 <span id="clock" class="small dim num" title="New York time"></span>
+                <button class="btn sm primary" id="btn-join" hidden title="A free account unlocks every tool">Free account</button>
                 <a class="btn sm rh-link" href="https://robinhood.com/crypto/BTC" target="_blank" rel="noopener noreferrer" title="Open Bitcoin on Robinhood">Robinhood ↗</a>
                 <button class="icon-btn" id="btn-more" title="Menu" aria-label="Menu"></button>
                 <button class="icon-btn" id="btn-learn" title="Glossary & tour (G)"></button>
@@ -55,7 +56,8 @@
                 <button class="icon-btn" id="btn-layout" title="Customize layout (E)"></button>
                 <a class="icon-btn" id="admin-link" href="/trade/admin/" title="Admin — who has access" hidden></a>
                 <button class="icon-btn" id="btn-settings" title="Settings (S)"></button>
-                <button class="icon-btn" id="btn-lock" title="Lock now (L)"></button>
+                <button class="icon-btn" id="btn-share" title="Share this window’s call" aria-label="Share this window’s call"></button>
+                <button class="icon-btn" id="btn-lock" title="Account"></button>
             </div>
         </header>
         </div>

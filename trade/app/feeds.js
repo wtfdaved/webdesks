@@ -7,7 +7,8 @@
 //     (top 50 levels, polled) and REST candles. Primary.
 //   • Kraken — WebSocket v2 ticker, trades, book and candles. Automatic
 //     fail-over when Coinbase is unreachable or silent.
-// The 15-minute event contracts come from /api/trade/markets (members only).
+// The 15-minute event contracts come from /api/trade/markets (public); the
+// Kalshi book/flow/history from /api/trade/kalshi (signed-in accounts).
 // Events: FEED.on('tick'|'trade'|'book'|'status'|'candles', fn)
 // ═══════════════════════════════════════════════════════════════
 (() => {
@@ -169,7 +170,7 @@
         }, 300000);
     };
 
-    // ── Event contracts (members-only edge endpoint) ───────────
+    // ── Event contracts (public edge endpoint) ─────────────────
     F.markets = async (status = 'open', series = 'btc15') => {
         const r = await fetch(`/api/trade/markets?series=${series}&status=${status}`, { credentials: 'same-origin', cache: 'no-store' });
         if (r.status === 401) { const e = new Error('locked'); e.locked = true; throw e; }
@@ -182,9 +183,13 @@
         return j.markets;
     };
 
-    // ── Kalshi data for one Bitcoin contract (members-only edge endpoint) ──
+    // ── Kalshi data for one Bitcoin contract (signed-in accounts) ──
+    // F.auth: set by the terminal → the account's access token, or '' for guests.
+    F.auth = async () => '';
     F.kalshi = async (kind, ticker, extra = '') => {
-        const r = await fetch(`/api/trade/kalshi?kind=${kind}&ticker=${encodeURIComponent(ticker)}${extra}`, { credentials: 'same-origin', cache: 'no-store' });
+        const jwt = await F.auth();
+        if (!jwt) { const e = new Error('sign in'); e.locked = true; throw e; }
+        const r = await fetch(`/api/trade/kalshi?kind=${kind}&ticker=${encodeURIComponent(ticker)}${extra}`, { credentials: 'same-origin', cache: 'no-store', headers: { Authorization: 'Bearer ' + jwt } });
         if (r.status === 401) { const e = new Error('locked'); e.locked = true; throw e; }
         const j = await r.json();
         if (!j.ok) throw new Error(j.error || 'kalshi unavailable');

@@ -1,7 +1,10 @@
 // ═══════════════════════════════════════════════════════════════
-// WebDesks Trade — the unlocked session in the browser (window.TR).
+// WebDesks Trade — sessions in the browser (window.TR).
 //
-// After the access code is accepted the database returns a 256-bit session
+// The terminal (/trade/app/) is public: TR.open() tells it who is looking
+// (a guest or a signed-in account, and whether Trade is paused) — no code.
+//
+// The owner's admin area keeps the access code. After the code is accepted the database returns a 256-bit session
 // token. It lives in two places only:
 //   • sessionStorage of this tab (gone when the tab closes), sent with the
 //     data RPCs, which also require the member's own Supabase session at
@@ -40,7 +43,10 @@
             body: JSON.stringify({ action, ...payload })
         });
         const j = await res.json().catch(() => ({}));
-        if (res.status === 401 || j.error === 'locked') { TR.lock('expired'); throw new Error('Locked'); }
+        if (res.status === 401 || j.error === 'locked') {
+            if (TR.token()) { TR.lock('expired'); throw new Error('Locked'); }
+            throw new Error('Sign in again to send email.');
+        }
         if (!j.ok) throw new Error(j.error || 'Couldn’t send.');
         return j;
     };
@@ -66,14 +72,14 @@
             fetch('/api/trade/session', { method: 'DELETE', credentials: 'same-origin', cache: 'no-store' }),
             t ? TR.rpc('trade_lock', { p_token: t }) : null
         ]);
-        location.replace('/trade/?locked=' + encodeURIComponent(reason));
+        location.replace('/trade/unlock/?locked=' + encodeURIComponent(reason));
     };
     if (chan) chan.onmessage = e => { if (e.data === 'lock') TR.lock('other-tab', false); };
 
     // Pages behind the lock (terminal, admin): verify everything again in the
     // browser, then keep checking. → { role, user }
     TR.guard = async ({ owner = false } = {}) => {
-        const bounce = r => { TR.forget(); location.replace('/trade/?next=' + (owner ? 'admin' : 'app') + (r ? '&locked=' + r : '')); return new Promise(() => { }); };
+        const bounce = r => { TR.forget(); location.replace('/trade/unlock/?next=admin' + (r ? '&locked=' + r : '')); return new Promise(() => { }); };
         const t = TR.token();
         if (!t) return bounce('relock');
         let s;
@@ -93,6 +99,30 @@
         const sb = await K.client();
         sb.auth.onAuthStateChange(ev => { if (ev === 'SIGNED_OUT') TR.lock('signed-out'); });
         return { role: chk.role, user: s.user, expires: chk.expires_at };
+    };
+
+    // ── Public terminal ────────────────────────────────────────
+    // → { user|null, guest, owner, blocked, paused, memberTools, mode }.
+    // Works without an account; never throws (falls back to guest/open).
+    TR.open = async () => {
+        let user = null;
+        if (K.enabled && K.hasStoredSession()) {
+            try { const s = await K.init(); if (s && s.user) user = s.user; } catch (e) { const u = K.storedUser && K.storedUser(); if (u) user = u; }
+        }
+        let st = null;
+        if (K.enabled) { try { st = await TR.rpc('trade_open_status'); } catch (e) { } }
+        st = st || {};
+        const signedIn = !!user && st.signed_in !== false;
+        return {
+            user: signedIn ? user : null, guest: !signedIn, owner: !!st.owner, blocked: !!st.blocked,
+            paused: !!st.paused, mode: st.mode || 'everyone',
+            // Member tools: signed in and not blocked (an unreachable database still lets the account try).
+            memberTools: signedIn && (st.member_tools !== undefined ? !!st.member_tools : true)
+        };
+    };
+    // The account's current Supabase access token (for /api/trade/kalshi), or ''.
+    TR.jwt = async () => {
+        try { const sb = await K.client(); const { data } = await sb.auth.getSession(); return (data && data.session && data.session.access_token) || ''; } catch (e) { return ''; }
     };
 
     // Idle auto-lock. minutes: 1–30 (the database also ends idle sessions after 30).

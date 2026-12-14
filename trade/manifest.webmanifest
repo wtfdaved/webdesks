@@ -1,7 +1,7 @@
 {
   "name": "WebDesks Trade",
   "short_name": "Trade",
-  "description": "Private BTC 15-minute terminal",
+  "description": "Free live Bitcoin 15-minute terminal",
   "start_url": "/trade/app/",
   "scope": "/trade/",
   "display": "standalone",

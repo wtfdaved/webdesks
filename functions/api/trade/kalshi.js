@@ -3,10 +3,13 @@
 //   ?kind=trades&ticker=…   its latest trades
 //   ?kind=candles&ticker=…  1-minute history of its quotes (bid/ask/last)
 //
-// Only for unlocked members (cookie checked with the database). Tickers are
-// limited to the Bitcoin series and only these fixed public endpoints are
-// called — it is not a general proxy. Responses are trimmed and cached.
-import { checkToken, json } from '../../../lib/trade-guard.js';
+// For signed-in WebDesks accounts (the panels that use it are member tools):
+// the browser sends its Supabase session in Authorization and the edge checks
+// it with Supabase Auth. Tickers are limited to the Bitcoin series and only
+// these fixed public endpoints are called — it is not a general proxy.
+// Responses are trimmed and cached (shared edge cache), 120 requests a minute
+// per connection.
+import { publicJson as json, verifyUser, throttle, sharedCache } from '../../../lib/trade-guard.js';
 
 const BASE = 'https://api.elections.kalshi.com/trade-api/v2';
 const TICKER = /^(KXBTC15M|KXBTCD|KXBTC)-[A-Z0-9.]{1,40}(-[A-Z0-9.]{1,20}){0,2}$/;
@@ -30,8 +33,9 @@ async function upstream(path) {
 
 export async function onRequest({ request, env }) {
     if (request.method !== 'GET') return json({ ok: false }, 405);
-    const s = await checkToken(request, env);
-    if (!s.ok) return json({ ok: false, error: 'locked' }, 401);
+    const wait = throttle(request, 'kalshi', 120);
+    if (wait) return json({ ok: false, error: 'Too many requests — slow down a little.' }, 429, { 'Retry-After': String(wait) });
+    if (!await verifyUser(request, env)) return json({ ok: false, error: 'sign in' }, 401);
 
     const q = new URL(request.url).searchParams;
     const kind = q.get('kind'), ticker = String(q.get('ticker') || '').toUpperCase();
@@ -42,8 +46,12 @@ export async function onRequest({ request, env }) {
     const hit = cache.get(key);
     if (hit && Date.now() < hit.until) return json(hit.body);
 
+    // How long an answer stays good: a finished market's history never changes.
+    const nowS = Math.floor(Date.now() / 1000), closeQ = num(q.get('close'));
+    const ttl = kind === 'book' ? 2500 : kind === 'trades' ? 3000 : closeQ && closeQ < nowS - 120 ? 6 * 3600e3 : 20000;
+    const body = await sharedCache(request, 'kalshi:' + key, ttl / 1000, async () => {
     try {
-        let body, ttl = 2500;
+        let body;
         if (kind === 'book') {
             const d = await upstream(`/markets/${encodeURIComponent(ticker)}/orderbook?depth=40`);
             const ob = d.orderbook_fp || d.orderbook || {};
@@ -57,7 +65,6 @@ export async function onRequest({ request, env }) {
                 side: t.taker_side === 'no' ? 'no' : 'yes'
             })).filter(t => t.t && t.yes > 0 && t.count > 0);
             body = { ok: true, ticker, at: Date.now(), trades };
-            ttl = 3000;
         } else {
             // History of the contract's own window (15-minute contracts) or the last 3 hours.
             const end = Math.floor(Date.now() / 1000);
@@ -72,13 +79,14 @@ export async function onRequest({ request, env }) {
                 vol: num(c.volume_fp != null ? c.volume_fp : c.volume), oi: num(c.open_interest_fp != null ? c.open_interest_fp : c.open_interest)
             })).filter(c => c.t);
             body = { ok: true, ticker, at: Date.now(), candles };
-            // A finished market never changes: keep it for hours.
-            ttl = close && close < end - 120 ? 6 * 3600e3 : 20000;
         }
-        if (cache.size > 300) cache.clear();
-        cache.set(key, { until: Date.now() + ttl, body });
-        return json(body);
+        return body;
     } catch (e) {
-        return json({ ok: false, error: 'kalshi unavailable' }, e.status === 404 ? 404 : 502);
+        return { ok: false, error: 'kalshi unavailable', status: e.status === 404 ? 404 : 502 };
     }
+    });
+    if (!body.ok) return json({ ok: false, error: body.error }, body.status || 502);
+    if (cache.size > 300) cache.clear();
+    cache.set(key, { until: Date.now() + ttl, body });
+    return json(body);
 }
