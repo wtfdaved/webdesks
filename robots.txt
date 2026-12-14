@@ -5,5 +5,8 @@ Allow: /
 Disallow: /survey
 Disallow: /login
 Disallow: /secure/
+# Trade is public; only the owner's admin area and unlock screen are private.
+Disallow: /trade/admin/
+Disallow: /trade/unlock/
 
 Sitemap: https://webdesks.app/sitemap.xml

@@ -460,6 +460,61 @@ Circle and Trade keep their own product marks.
 5. **Skip to content + clean jumps** — a keyboard "Skip to content" link, and
    every `#anchor` lands below the sticky header instead of under it.
 
+## v0.53: WebDesks Trade is open to the public
+
+Trade no longer needs an invite, two-step step-up or access code.
+
+- **`/trade/`** is a public landing page (live BTC price + window clock, what’s
+  free vs with an account, FAQ, `WebApplication` / `FAQPage` JSON-LD; in the
+  sitemap). **`/trade/app/`** is the terminal, open to anyone.
+- **Without an account** (basic): live price and header stats, chart, window
+  clock and P(UP), model forecast, 15-min contracts, order book, depth, time &
+  sales, probability ladder, key levels, signals, timeframe confluence, window
+  history, system health, glossary/tour, focus view, layout. Preferences stay
+  on the device (`localStorage` `wdTradeGuest`).
+- **With a free account** (everything else): best position, checklist,
+  ticket, open positions, journal, recap (+ email), P&L calendar, discipline,
+  edge report, alerts, Kalshi book/flow, hourly strikes, model vs market,
+  probability map, late flips, what-if, timing, volatility, outlook, backtest,
+  paper autopilot, labs, risk guard, sizer, backup. Saved to the account via
+  `trade_my_data()` / `trade_my_data_put()`.
+- **Enforced on the server:** account data and recap email go through
+  `SECURITY DEFINER` functions that require `auth.uid()` and respect
+  per-person blocks/bans; `/api/trade/kalshi` checks the Supabase session with
+  Supabase Auth; `/api/trade/markets` is public. Per-person blocks still work.
+- **Admin is unchanged and still private:** `/trade/admin/` needs the owner’s
+  unlocked session (two-step + access code). The owner unlock screen moved to
+  **`/trade/unlock/`** (old `/trade/?next=admin` links redirect there).
+- **Homepage:** “Trade · Open” in the header, a Trade item in the sidebar’s
+  Apps group, a Trade app tile, and the sneak peek now says “Open Trade — free”
+  (the request-access form is gone).
+- **Database:** `supabase/migrations/20261214120000_trade_public.sql` — opens
+  Trade (removes any invite-only/off mode for `trade`), adds
+  `trade_user_data` (existing members’ data is copied over), `trade_open_status`,
+  `trade_my_data(_put)`, `trade_open_mail_prepare/_done`.
+
+**Seven launch features**
+1. **Free-account previews** — member tiles show what they do with “Create
+   free account / Sign in” instead of disappearing; J / A / ticket / recap /
+   backup actions open a “what a free account adds” sheet.
+2. **Bring your setup along** — the first time a guest signs in, their guest
+   layout and preferences move into the account (and leave the device).
+3. **Public launch switch** — Admin → Safety → Trade: *Everyone* (public),
+   *Invite-only* (guests keep the basics, member tools only for invited
+   accounts) or *Off* (a “Back soon” screen for everyone but the owner).
+4. **Fair use + shared edge cache** — `/api/trade/markets` and
+   `/api/trade/kalshi` allow 120 requests a minute per connection and share
+   answers through Cloudflare’s cache, so a crowd makes one upstream call.
+5. **Share the call** — header button, menu and Ctrl/⌘ K: this window’s odds,
+   price vs strike and time left with a link (share sheet on phones,
+   clipboard elsewhere).
+6. **Take-a-break reminder** — after 60 minutes on screen (Settings; 0 = off)
+   a gentle nudge to step away; plus the one-time 18+ / information-only
+   acknowledgement for everyone, guests included.
+7. **Public landing page + SEO** — `/trade/` with live price and clock,
+   free-vs-account comparison, FAQ and structured data; indexable, in the
+   sitemap; admin and unlock are `noindex` and disallowed in `robots.txt`.
+
 ## v0.44: WebDesks Trade (`/trade/`) — private BTC 15-minute terminal
 
 A private, members-only trading terminal for Bitcoin's 15-minute windows (the

@@ -2,14 +2,16 @@
 // "Bitcoin up or down in 15 minutes" markets Robinhood offers through its
 // prediction-markets hub, listed on Kalshi as series KXBTC15M).
 //
-// Only for unlocked members (cookie checked with the database). It fetches
-// one fixed public endpoint — it is not a general proxy — and returns a
-// trimmed copy with prices in dollars.
-import { checkToken, json } from '../../../lib/trade-guard.js';
+// Public since Trade opened to everyone (the contracts list is one of the
+// basic panels guests see). It fetches one fixed public endpoint — it is not
+// a general proxy — and returns a trimmed copy with prices in dollars.
+// Fair use: answers are shared through the edge cache, and each connection
+// gets at most 120 requests a minute.
+import { publicJson as json, throttle, sharedCache } from '../../../lib/trade-guard.js';
 
 const API = 'https://api.elections.kalshi.com/trade-api/v2/markets';
 const SERIES = { btc15: 'KXBTC15M', btch: 'KXBTCD' };
-let cache = new Map();
+const cache = new Map();
 
 const dollars = (m, k) => {
     const d = m[k + '_dollars'];
@@ -41,10 +43,10 @@ function trim(m) {
     };
 }
 
-export async function onRequest({ request, env }) {
+export async function onRequest({ request }) {
     if (request.method !== 'GET') return json({ ok: false }, 405);
-    const s = await checkToken(request, env);
-    if (!s.ok) return json({ ok: false, error: 'locked' }, 401);
+    const wait = throttle(request, 'markets', 120);
+    if (wait) return json({ ok: false, error: 'Too many requests — slow down a little.' }, 429, { 'Retry-After': String(wait) });
 
     const q = new URL(request.url).searchParams;
     const series = SERIES[q.get('series')] || SERIES.btc15;
@@ -54,19 +56,22 @@ export async function onRequest({ request, env }) {
     const ttl = status === 'open' ? 3000 : 60000;
     if (hit && Date.now() - hit.t < ttl) return json(hit.body);
 
-    try {
-        const u = new URL(API);
-        u.searchParams.set('series_ticker', series);
-        u.searchParams.set('status', status);
-        u.searchParams.set('limit', status === 'open' ? (series === SERIES.btch ? '200' : '60') : '40');
-        const res = await fetch(u, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(6000) });
-        if (!res.ok) return json({ ok: false, error: 'markets ' + res.status }, 502);
-        const data = await res.json();
-        const markets = (Array.isArray(data.markets) ? data.markets : []).map(trim);
-        const body = { ok: true, series, status, at: Date.now(), markets };
-        cache.set(key, { t: Date.now(), body });
-        return json(body);
-    } catch (e) {
-        return json({ ok: false, error: 'markets unavailable' }, 502);
-    }
+    const body = await sharedCache(request, 'markets:' + key, ttl / 1000, async () => {
+        try {
+            const u = new URL(API);
+            u.searchParams.set('series_ticker', series);
+            u.searchParams.set('status', status);
+            u.searchParams.set('limit', status === 'open' ? (series === SERIES.btch ? '200' : '60') : '40');
+            const res = await fetch(u, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(6000) });
+            if (!res.ok) return { ok: false, error: 'markets ' + res.status };
+            const data = await res.json();
+            const markets = (Array.isArray(data.markets) ? data.markets : []).map(trim);
+            return { ok: true, series, status, at: Date.now(), markets };
+        } catch (e) {
+            return { ok: false, error: 'markets unavailable' };
+        }
+    });
+    if (!body.ok) return json(body, 502);
+    cache.set(key, { t: Date.now(), body });
+    return json(body);
 }
