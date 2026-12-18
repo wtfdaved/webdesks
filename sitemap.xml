@@ -65,6 +65,12 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://webdesks.app/blog/free-pomodoro-timer-no-signup</loc>
+    <lastmod>2026-12-18</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://webdesks.app/blog/survey-game-microsoft-teams-meeting</loc>
     <lastmod>2026-10-29</lastmod>
     <changefreq>monthly</changefreq>
@@ -131,7 +137,7 @@
   <!-- Blog Index -->
   <url>
     <loc>https://webdesks.app/blog/</loc>
-    <lastmod>2026-12-11</lastmod>
+    <lastmod>2026-12-18</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>

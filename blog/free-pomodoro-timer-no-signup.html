@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Free Pomodoro Timer in Your Browser, No Signup (Laptop &amp; Phone) | WebDesks</title>
+    <meta name="description" content="Start a free Pomodoro timer right in your browser with no account, app or download. How to run 25-minute focus sessions on a laptop or phone, with breaks, stats and screen-awake mode.">
+    <meta name="keywords" content="free pomodoro timer, pomodoro timer no signup, pomodoro timer online free, browser pomodoro timer, pomodoro timer no account, pomodoro timer for phone, 25 minute timer, focus timer online, study timer free, tomato timer online">
+    <meta name="author" content="WebDesks">
+    <meta name="robots" content="index, follow">
+    <link rel="canonical" href="https://webdesks.app/blog/free-pomodoro-timer-no-signup">
+
+    <meta property="og:type" content="article">
+    <meta property="og:url" content="https://webdesks.app/blog/free-pomodoro-timer-no-signup">
+    <meta property="og:site_name" content="WebDesks">
+    <meta property="og:title" content="Free Pomodoro Timer in Your Browser, No Signup">
+    <meta property="og:description" content="Run 25-minute focus sessions in any browser tab. No account, no app, no download. Works on a laptop or a phone.">
+    <meta property="og:image" content="https://webdesks.app/og-image.png">
+    <meta property="article:published_time" content="2026-12-18">
+
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Free Pomodoro Timer in Your Browser, No Signup | WebDesks">
+    <meta name="twitter:description" content="A free Pomodoro timer that runs in your browser. Start a 25-minute focus session in one click, no account needed.">
+    <meta name="twitter:image" content="https://webdesks.app/og-image.png">
+
+    <link rel="manifest" href="/manifest.json">
+    <link rel="icon" href="/favicon.ico?v=45" sizes="48x48">
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png?v=45">
+    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png?v=45">
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=45">
+
+    <meta name="google-adsense-account" content="ca-pub-8626644983261966">
+    <script src="/ads.js"></script>
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;900&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: { extend: { fontFamily: { sans: ['Inter', 'sans-serif'] } } }
+        }
+    </script>
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        .article-body h2 { font-size: 1.6rem; font-weight: 800; margin-top: 2.5rem; margin-bottom: 0.75rem; color: #1e293b; }
+        .article-body h3 { font-size: 1.15rem; font-weight: 700; margin-top: 1.75rem; margin-bottom: 0.5rem; color: #334155; }
+        .article-body p { margin-bottom: 1.1rem; line-height: 1.8; color: #475569; font-size: 1.05rem; }
+        .article-body ul, .article-body ol { margin-bottom: 1.1rem; padding-left: 1.5rem; }
+        .article-body li { margin-bottom: 0.5rem; color: #475569; line-height: 1.75; font-size: 1.05rem; list-style-type: disc; }
+        .article-body ol li { list-style-type: decimal; }
+        .article-body strong { color: #1e293b; }
+        .callout { background: #eef2ff; border-left: 4px solid #6366f1; padding: 1rem 1.25rem; border-radius: 0 0.75rem 0.75rem 0; margin: 1.5rem 0; }
+        .callout p { margin-bottom: 0; color: #4338ca; }
+        .use-case-card { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 1rem; padding: 1.25rem; margin-bottom: 0.75rem; }
+        .mode-card { background: linear-gradient(135deg, #eef2ff, #e0e7ff); border: 1px solid #a5b4fc; border-radius: 1rem; padding: 1.25rem; margin-bottom: 0.75rem; }
+    </style>
+
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "Article",
+      "headline": "Free Pomodoro Timer in Your Browser, No Signup",
+      "description": "How to run free Pomodoro focus sessions in any browser tab on a laptop or phone, with no account, app or download.",
+      "author": { "@type": "Organization", "name": "WebDesks" },
+      "publisher": { "@type": "Organization", "name": "WebDesks", "url": "https://webdesks.app" },
+      "url": "https://webdesks.app/blog/free-pomodoro-timer-no-signup",
+      "image": "https://webdesks.app/og-image.png",
+      "datePublished": "2026-12-18",
+      "dateModified": "2026-12-18",
+      "mainEntityOfPage": "https://webdesks.app/blog/free-pomodoro-timer-no-signup"
+    }
+    </script>
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "FAQPage",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "Is the WebDesks Pomodoro timer really free?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Yes. The timer is free to use with no account, trial or download. An optional free account only syncs your WebDesk between devices." }
+        },
+        {
+          "@type": "Question",
+          "name": "Do I need to sign up to use it?",
+          "acceptedAnswer": { "@type": "Answer", "text": "No. Open the page and press Start. Your session count and focus minutes are saved in your own browser." }
+        },
+        {
+          "@type": "Question",
+          "name": "Does the Pomodoro timer work on my phone?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Yes. It runs in your phone's browser. While a session runs on a phone, Focus Lock shows a full-screen countdown, and on browsers that support it the screen stays awake." }
+        },
+        {
+          "@type": "Question",
+          "name": "Will the timer keep running if I switch tabs?",
+          "acceptedAnswer": { "@type": "Answer", "text": "It keeps running, but some browsers slow down timers in hidden tabs. For exact timing, keep WebDesks visible or in its own window." }
+        },
+        {
+          "@type": "Question",
+          "name": "Can I set my own session length?",
+          "acceptedAnswer": { "@type": "Answer", "text": "The full timer has 5, 25, 45 and 60 minute sessions, and offers a 5-minute break when a session ends. Custom lengths are not available yet." }
+        }
+      ]
+    }
+    </script>
+    <link rel="stylesheet" href="/brand.css?v=46">
+</head>
+<body class="bg-white text-slate-800">
+
+    <!-- Nav -->
+    <header class="sticky top-0 z-50 bg-white/90 backdrop-blur border-b border-slate-100 shadow-sm">
+        <nav class="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between">
+            <a href="/" class="wd-logo" aria-label="WebDesks home"><img src="/logo-wordmark.png?v=45" alt="WebDesks" class="wd-wm wd-wm-k" width="159" height="26"></a>
+            <div class="hidden md:flex items-center gap-6 text-sm font-medium text-slate-600">
+                <a href="/blog/" class="hover:text-indigo-600 transition-colors">← Blog</a>
+                <a href="/" class="hover:text-indigo-600 transition-colors">All Tools</a>
+                <a href="/tools/pomodoro-timer" class="hover:text-indigo-600 transition-colors">Pomodoro Timer</a>
+            </div>
+            <a href="/tools/pomodoro-timer" class="bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold px-4 py-2 rounded-lg transition-colors">
+                Open Timer →
+            </a>
+        </nav>
+    </header>
+
+    <!-- Hero -->
+    <div class="bg-gradient-to-br from-indigo-600 to-purple-700 text-white py-16 px-4">
+        <div class="max-w-3xl mx-auto">
+            <div class="flex items-center gap-2 mb-4 text-indigo-200 text-sm font-medium">
+                <a href="/blog/" class="hover:text-white transition-colors">Blog</a>
+                <span>/</span>
+                <span>Focus</span>
+            </div>
+            <h1 class="text-3xl md:text-5xl font-black mb-5 leading-tight">
+                Free Pomodoro Timer in Your Browser, No Signup
+            </h1>
+            <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-indigo-200 text-sm">
+                <span>By WebDesks Team</span>
+                <span>·</span>
+                <time datetime="2026-12-18">December 18, 2026</time>
+                <span>·</span>
+                <span>5 min read</span>
+                <span>·</span>
+                <span>Focus</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- AdSense -->
+    <div class="max-w-3xl mx-auto px-4 py-6">
+        <ins class="adsbygoogle" style="display:block" data-ad-client="ca-pub-8626644983261966" data-ad-slot="auto" data-ad-format="auto" data-full-width-responsive="true"></ins>
+        <script>(adsbygoogle = window.adsbygoogle || []).push({});</script>
+        <div style="width: 100%;margin: auto;position: relative; z-index: 99998;">
+          <iframe data-aa='2430800' data-src='//acceptable.a-ads.com/2430800/?size=Adaptive'
+                    style='border:0; padding:0; width:70%; height:auto; overflow:hidden;display: block;margin: auto'></iframe>
+        </div>
+    </div>
+
+    <!-- Article -->
+    <article class="max-w-3xl mx-auto px-4 py-8 article-body">
+
+        <!-- Live mini tool: try it here, then "Save to My WebDesk" (embed/mini-tools.js) -->
+        <div class="wd-mini" data-tool="pomodoro"></div>
+
+        <p>Most Pomodoro apps ask for something before you can focus: an install, an email address, a trial that turns into a subscription. That's a lot of friction for what is really just a countdown from 25 minutes.</p>
+
+        <p>The <strong>WebDesks Pomodoro Timer</strong> runs in any browser tab. There's no account to make and nothing to download. You press Start, you work, and it tells you when to stop. The timer above is a working copy, so you can start a session right now without leaving this page.</p>
+
+        <div class="callout">
+            <p><strong>Want the full timer?</strong> <a href="/tools/pomodoro-timer" class="underline font-semibold">Open the WebDesks Pomodoro Timer</a>. It adds 60-minute sessions, a 5-minute quick start, break prompts, daily stats and Focus Town.</p>
+        </div>
+
+        <h2>How to Start a Pomodoro in Under a Minute</h2>
+
+        <ol>
+            <li><strong>Open the timer.</strong> Go to <a href="/tools/pomodoro-timer" class="text-indigo-700 hover:underline">webdesks.app/tools/pomodoro-timer</a> or use the timer at the top of this page.</li>
+            <li><strong>Pick a length.</strong> 25 minutes is the classic Pomodoro. Choose 45 or 60 minutes for longer deep work.</li>
+            <li><strong>Write down one task.</strong> Decide what this session is for before you start. One task per Pomodoro keeps you from drifting.</li>
+            <li><strong>Press Start.</strong> Work until the timer ends. If a stray thought comes up, jot it on a <a href="/tools/notepad" class="text-indigo-700 hover:underline">notepad</a> and get back to work.</li>
+            <li><strong>Take the break.</strong> When a session ends, WebDesks offers a 5-minute break. Stand up, stretch or grab some water.</li>
+            <li><strong>Repeat.</strong> After four Pomodoros, take a longer break of 15 to 30 minutes.</li>
+        </ol>
+
+        <h2>What You Get Without an Account</h2>
+
+        <p>Everything below works the moment the page loads. Your progress is saved in your own browser, not on a server.</p>
+
+        <div class="mode-card">
+            <h3 style="margin-top:0; margin-bottom:0.4rem; color:#3730a3;">Four session lengths</h3>
+            <p style="margin-bottom:0; color:#3730a3;">25, 45 and 60 minute focus sessions, plus a 5-minute quick start for days when getting going is the hard part.</p>
+        </div>
+
+        <div class="mode-card">
+            <h3 style="margin-top:0; margin-bottom:0.4rem; color:#3730a3;">Break prompts</h3>
+            <p style="margin-bottom:0; color:#3730a3;">When a session ends, WebDesks offers a 5-minute break timer, so you rest on purpose instead of drifting into your inbox.</p>
+        </div>
+
+        <div class="mode-card">
+            <h3 style="margin-top:0; margin-bottom:0.4rem; color:#3730a3;">Session stats and streaks</h3>
+            <p style="margin-bottom:0; color:#3730a3;">The timer counts your completed sessions and total focus minutes, and keeps a daily focus streak.</p>
+        </div>
+
+        <div class="mode-card">
+            <h3 style="margin-top:0; margin-bottom:0.4rem; color:#3730a3;">Alerts when time is up</h3>
+            <p style="margin-bottom:0; color:#3730a3;">After your first session, your browser can ask whether to allow notifications, so you hear about the end of a session even from another tab. Phones also vibrate where the browser supports it.</p>
+        </div>
+
+        <div class="mode-card">
+            <h3 style="margin-top:0; margin-bottom:0.4rem; color:#3730a3;">A town that grows while you focus</h3>
+            <p style="margin-bottom:0; color:#3730a3;">Every focused minute earns coins in <a href="/blog/focus-town-gamified-productivity" class="underline">Focus Town</a>, and you earn four times as many while a session runs.</p>
+        </div>
+
+        <h2>Using the Timer on Your Phone</h2>
+
+        <p>A phone is often the biggest distraction in the room, so it helps to make it part of the session instead. Open the timer in your phone's browser and start a session.</p>
+
+        <ul>
+            <li><strong>Focus Lock:</strong> on a phone, a running session can fill the screen with a big countdown, so there's nothing else to tap.</li>
+            <li><strong>Screen stays awake:</strong> on browsers that support it, the screen won't dim or lock while a session runs.</li>
+            <li><strong>Add it to your home screen:</strong> WebDesks installs like an app from your browser's share or menu button, so the timer is one tap away.</li>
+        </ul>
+
+        <h2>Which Session Length Should You Use?</h2>
+
+        <div class="use-case-card">
+            <h3 style="margin-top:0; margin-bottom:0.4rem;">25 minutes: the classic Pomodoro</h3>
+            <p style="margin-bottom:0;">Good for email, admin, studying and any task you've been putting off. Short enough that starting feels easy.</p>
+        </div>
+
+        <div class="use-case-card">
+            <h3 style="margin-top:0; margin-bottom:0.4rem;">45 or 60 minutes: deep work</h3>
+            <p style="margin-bottom:0;">Good for writing, coding and design, where it takes a while to get into the problem. Take a longer break afterwards.</p>
+        </div>
+
+        <div class="use-case-card">
+            <h3 style="margin-top:0; margin-bottom:0.4rem;">5 minutes: the quick start</h3>
+            <p style="margin-bottom:0;">Good for days when nothing feels doable. Commit to five minutes. If you're rolling when it ends, keep going.</p>
+        </div>
+
+        <p>Want to go further than 25/5? Our guide to the <a href="/blog/pomodoro-techniques-deep-work" class="text-indigo-700 hover:underline">10 best Pomodoro techniques for deep work</a> covers Flowmodoro, 52/17 and other variations.</p>
+
+        <h2>Make Each Session Count</h2>
+
+        <ul>
+            <li><strong>Close what you don't need.</strong> Keep only the tabs this task needs open next to the timer.</li>
+            <li><strong>Add background sound.</strong> The <a href="/tools/ambient-sounds" class="text-indigo-700 hover:underline">ambient sound mixer</a> has rain, café noise, pink noise and lo-fi to block out distractions.</li>
+            <li><strong>Plan the next session during the break.</strong> Pick the next task from your <a href="/tools/todo-list" class="text-indigo-700 hover:underline">to-do list</a> before the break ends, so you start the next Pomodoro straight away.</li>
+            <li><strong>Count Pomodoros, not hours.</strong> Six real Pomodoros is a solid day of focused work for most people.</li>
+        </ul>
+
+        <h2>Frequently Asked Questions</h2>
+
+        <h3>Is the WebDesks Pomodoro timer really free?</h3>
+        <p>Yes. There's no account, trial or download. An optional free account only syncs your WebDesk between your devices.</p>
+
+        <h3>Do I need to sign up to use it?</h3>
+        <p>No. Open the page and press Start. Your session count and focus minutes are saved in your own browser.</p>
+
+        <h3>Does it work on my phone?</h3>
+        <p>Yes. It runs in your phone's browser. While a session runs on a phone, Focus Lock shows a full-screen countdown, and on browsers that support it the screen stays awake.</p>
+
+        <h3>Will the timer keep running if I switch tabs?</h3>
+        <p>It keeps running, but some browsers slow down timers in hidden tabs. For exact timing, keep WebDesks visible or in its own window.</p>
+
+        <h3>Can I set my own session length?</h3>
+        <p>The full timer has 5, 25, 45 and 60 minute sessions, and offers a 5-minute break when a session ends. Custom lengths aren't available yet.</p>
+
+    </article>
+
+    <!-- AdSense mid -->
+    <div class="max-w-3xl mx-auto px-4 py-4">
+        <ins class="adsbygoogle" style="display:block" data-ad-client="ca-pub-8626644983261966" data-ad-slot="auto" data-ad-format="auto" data-full-width-responsive="true"></ins>
+        <script>(adsbygoogle = window.adsbygoogle || []).push({});</script>
+    </div>
+
+    <!-- Related Articles -->
+    <section class="max-w-5xl mx-auto px-4 py-12">
+        <h2 class="text-2xl font-bold text-slate-800 mb-8">Related Articles</h2>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <a href="/blog/pomodoro-techniques-deep-work" class="group flex gap-4 p-5 border border-slate-200 rounded-xl hover:border-indigo-300 hover:shadow-md transition-all">
+                <span class="text-4xl">⏱️</span>
+                <div>
+                    <h3 class="font-bold text-slate-800 group-hover:text-indigo-600 transition-colors mb-1">10 Best Pomodoro Techniques for Deep Work</h3>
+                    <p class="text-sm text-slate-500">From classic 25/5 to Flowmodoro — find the focus interval that fits your brain.</p>
+                </div>
+            </a>
+            <a href="/blog/focus-town-gamified-productivity" class="group flex gap-4 p-5 border border-slate-200 rounded-xl hover:border-indigo-300 hover:shadow-md transition-all">
+                <span class="text-4xl">🏘️</span>
+                <div>
+                    <h3 class="font-bold text-slate-800 group-hover:text-indigo-600 transition-colors mb-1">Focus Town: Gamified Productivity</h3>
+                    <p class="text-sm text-slate-500">Earn coins while you focus and build a town that grows with your streak.</p>
+                </div>
+            </a>
+        </div>
+    </section>
+
+    <!-- CTA -->
+    <section class="bg-indigo-50 border-y border-indigo-100 py-14 px-4 mt-8">
+        <div class="max-w-3xl mx-auto text-center">
+            <h2 class="text-2xl font-bold text-slate-800 mb-3">Start a Pomodoro Right Now</h2>
+            <p class="text-slate-500 mb-8">Free, in your browser, no account. Press Start and go.</p>
+            <div class="flex flex-wrap justify-center gap-4">
+                <a href="/tools/pomodoro-timer" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-8 py-4 rounded-xl text-lg transition-all hover:shadow-lg">⏱️ Open Pomodoro Timer</a>
+                <a href="/blog/" class="bg-white border border-slate-200 hover:border-indigo-300 text-slate-700 font-semibold px-6 py-4 rounded-xl transition-all">More Articles →</a>
+            </div>
+            <div class="flex flex-wrap justify-center gap-3 mt-8">
+                <a href="/tools/ambient-sounds" class="bg-white border border-slate-200 hover:border-indigo-300 text-slate-700 font-semibold px-4 py-2 rounded-xl text-sm transition-all">🎧 Focus Sounds</a>
+                <a href="/tools/focus-town" class="bg-white border border-slate-200 hover:border-indigo-300 text-slate-700 font-semibold px-4 py-2 rounded-xl text-sm transition-all">🏘️ Focus Town</a>
+                <a href="/tools/todo-list" class="bg-white border border-slate-200 hover:border-indigo-300 text-slate-700 font-semibold px-4 py-2 rounded-xl text-sm transition-all">✅ To-Do List</a>
+            </div>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="bg-slate-900 text-slate-400 py-10 px-4">
+        <div class="max-w-5xl mx-auto">
+            <div class="flex flex-col md:flex-row items-center justify-between gap-6 text-sm mb-6">
+                <a href="/" class="wd-logo" aria-label="WebDesks home"><img src="/logo-wordmark-white.png?v=45" alt="WebDesks" class="wd-wm" width="159" height="26"></a>
+                <div class="flex flex-wrap justify-center gap-5">
+                    <a href="/" class="hover:text-white transition-colors">Home</a>
+                    <a href="/" class="hover:text-white transition-colors">All Tools</a>
+                    <a href="/blog/" class="hover:text-white transition-colors">Blog</a>
+                    <a href="/about" class="hover:text-white transition-colors">About</a>
+                    <a href="/contact" class="hover:text-white transition-colors">Contact</a>
+                </div>
+            </div>
+            <div class="border-t border-slate-700 pt-6 flex flex-col md:flex-row items-center justify-between gap-4 text-xs text-slate-500">
+                <p>&copy; 2026 WebDesks. Free browser-based productivity tools.</p>
+                <div class="flex gap-4">
+                    <a href="/privacy" class="hover:text-white transition-colors">Privacy Policy</a>
+                    <a href="/terms" class="hover:text-white transition-colors">Terms of Service</a>
+                </div>
+            </div>
+        </div>
+    </footer>
+
+    <script src="/embed/mini-tools.js" defer></script>
+    <script src="/coffee.js" defer></script>
+    <script src="/ux.js?v=47" defer></script>
+    <script src="/share.js" defer></script>
+</body>
+</html>
