@@ -65,6 +65,12 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://webdesks.app/blog/new-years-countdown-on-tv-free</loc>
+    <lastmod>2026-12-19</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://webdesks.app/blog/free-pomodoro-timer-no-signup</loc>
     <lastmod>2026-12-18</lastmod>
     <changefreq>monthly</changefreq>
@@ -137,7 +143,7 @@
   <!-- Blog Index -->
   <url>
     <loc>https://webdesks.app/blog/</loc>
-    <lastmod>2026-12-18</lastmod>
+    <lastmod>2026-12-19</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
