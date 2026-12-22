@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Free Budget Planner With No Bank Login (Private, In Your Browser) | WebDesks</title>
+    <meta name="description" content="Make a monthly budget for free without linking your bank: import a CSV or add spending by hand, get suggested category budgets, see safe-to-spend, track bills and subscriptions, and plan savings and debt payoff. Saved in your browser.">
+    <meta name="keywords" content="free budget planner, budget planner no bank login, budget app without linking bank, private budget planner, monthly budget planner online, budget from bank csv, safe to spend calculator">
+    <meta name="author" content="WebDesks">
+    <meta name="robots" content="index, follow">
+    <link rel="canonical" href="https://webdesks.app/blog/free-budget-planner-no-bank-login">
+
+    <meta property="og:type" content="article">
+    <meta property="og:url" content="https://webdesks.app/blog/free-budget-planner-no-bank-login">
+    <meta property="og:site_name" content="WebDesks">
+    <meta property="og:title" content="A Free Budget Planner With No Bank Login">
+    <meta property="og:description" content="Budgets, safe-to-spend, bills, subscriptions, savings goals and debt payoff, without handing over your bank password. Free, in your browser.">
+    <meta property="og:image" content="https://webdesks.app/og-image.png">
+    <meta property="article:published_time" content="2026-12-21">
+
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="A Free Budget Planner With No Bank Login | WebDesks">
+    <meta name="twitter:description" content="Import a bank CSV or add spending by hand. Budgets, bills and goals, saved in your browser. Free, no sign-up.">
+    <meta name="twitter:image" content="https://webdesks.app/og-image.png">
+
+    <link rel="manifest" href="/manifest.json">
+    <link rel="icon" href="/favicon.ico?v=45" sizes="48x48">
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png?v=45">
+    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png?v=45">
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=45">
+
+    <meta name="google-adsense-account" content="ca-pub-8626644983261966">
+    <script src="/ads.js"></script>
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;900&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: { extend: { fontFamily: { sans: ['Inter', 'sans-serif'] } } }
+        }
+    </script>
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        .article-body h2 { font-size: 1.6rem; font-weight: 800; margin-top: 2.5rem; margin-bottom: 0.75rem; color: #1e293b; }
+        .article-body h3 { font-size: 1.15rem; font-weight: 700; margin-top: 1.75rem; margin-bottom: 0.5rem; color: #334155; }
+        .article-body p { margin-bottom: 1.1rem; line-height: 1.8; color: #475569; font-size: 1.05rem; }
+        .article-body ul, .article-body ol { margin-bottom: 1.1rem; padding-left: 1.5rem; }
+        .article-body li { margin-bottom: 0.5rem; color: #475569; line-height: 1.75; font-size: 1.05rem; list-style-type: disc; }
+        .article-body ol li { list-style-type: decimal; }
+        .article-body strong { color: #1e293b; }
+        .callout { background: #eef2ff; border-left: 4px solid #6366f1; padding: 1rem 1.25rem; border-radius: 0 0.75rem 0.75rem 0; margin: 1.5rem 0; }
+        .callout p { margin-bottom: 0; color: #4338ca; }
+        .use-case-card { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 1rem; padding: 1.25rem; margin-bottom: 0.75rem; }
+        .mode-card { background: linear-gradient(135deg, #eef2ff, #e0e7ff); border: 1px solid #a5b4fc; border-radius: 1rem; padding: 1.25rem; margin-bottom: 0.75rem; }
+    </style>
+
+    <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "Article",
+  "headline": "A Free Budget Planner With No Bank Login",
+  "description": "How to set up a free monthly budget in WebDesks Money & Bills without linking a bank: CSV import or manual entries, suggested budgets, safe-to-spend, bills and subscriptions, savings goals and debt payoff.",
+  "author": {
+    "@type": "Organization",
+    "name": "WebDesks"
+  },
+  "publisher": {
+    "@type": "Organization",
+    "name": "WebDesks",
+    "url": "https://webdesks.app"
+  },
+  "url": "https://webdesks.app/blog/free-budget-planner-no-bank-login",
+  "image": "https://webdesks.app/og-image.png",
+  "datePublished": "2026-12-21",
+  "dateModified": "2026-12-21",
+  "mainEntityOfPage": "https://webdesks.app/blog/free-budget-planner-no-bank-login"
+}
+    </script>
+    <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "Is the budget planner free?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Yes. Money & Bills is free in your browser, with no account required."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Do I have to link my bank account?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "No. You can import a CSV file downloaded from your bank's website or add spending by hand. The CSV is read in your browser and never uploaded."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Where is my budget saved?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "In your browser on your device. You don't need an account to use it."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "How does safe-to-spend work?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "It takes this month's income, or the expected take-home pay you enter, and subtracts what you've spent, the bills and subscriptions still due this month, and what your savings goals need. What's left is shown as a total and a daily amount for the rest of the month."
+      }
+    }
+  ]
+}
+    </script>
+    <link rel="stylesheet" href="/brand.css?v=46">
+    <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+    {
+      "@type": "ListItem",
+      "position": 1,
+      "name": "WebDesks",
+      "item": "https://webdesks.app/"
+    },
+    {
+      "@type": "ListItem",
+      "position": 2,
+      "name": "Blog",
+      "item": "https://webdesks.app/blog/"
+    },
+    {
+      "@type": "ListItem",
+      "position": 3,
+      "name": "A Free Budget Planner With No Bank Login",
+      "item": "https://webdesks.app/blog/free-budget-planner-no-bank-login"
+    }
+  ]
+}
+    </script>
+</head>
+<body class="bg-white text-slate-800">
+
+    <!-- Nav -->
+    <header class="sticky top-0 z-50 bg-white/90 backdrop-blur border-b border-slate-100 shadow-sm">
+        <nav class="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between">
+            <a href="/" class="wd-logo" aria-label="WebDesks home"><img src="/logo-wordmark.png?v=45" alt="WebDesks" class="wd-wm wd-wm-k" width="159" height="26"></a>
+            <div class="hidden md:flex items-center gap-6 text-sm font-medium text-slate-600">
+                <a href="/blog/" class="hover:text-indigo-600 transition-colors">← Blog</a>
+                <a href="/" class="hover:text-indigo-600 transition-colors">All Tools</a>
+                <a href="/tools/bill-tracker" class="hover:text-indigo-600 transition-colors">Bill Tracker</a>
+            </div>
+            <a href="/tools/budget-planner" class="bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold px-4 py-2 rounded-lg transition-colors">
+                Open the Budget Planner →
+            </a>
+        </nav>
+    </header>
+
+    <!-- Hero -->
+    <div class="bg-gradient-to-br from-indigo-600 to-purple-700 text-white py-16 px-4">
+        <div class="max-w-3xl mx-auto">
+            <div class="flex items-center gap-2 mb-4 text-indigo-200 text-sm font-medium">
+                <a href="/blog/" class="hover:text-white transition-colors">Blog</a>
+                <span>/</span>
+                <span>Tutorial</span>
+            </div>
+            <h1 class="text-3xl md:text-5xl font-black mb-5 leading-tight">
+                A Free Budget Planner With No Bank Login
+            </h1>
+            <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-indigo-200 text-sm">
+                <span>By WebDesks Team</span>
+                <span>·</span>
+                <time datetime="2026-12-21">December 21, 2026</time>
+                <span>·</span>
+                <span>5 min read</span>
+                <span>·</span>
+                <span>Tutorial</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- AdSense -->
+    <div class="max-w-3xl mx-auto px-4 py-6">
+        <ins class="adsbygoogle" style="display:block" data-ad-client="ca-pub-8626644983261966" data-ad-slot="auto" data-ad-format="auto" data-full-width-responsive="true"></ins>
+        <script>(adsbygoogle = window.adsbygoogle || []).push({});</script>
+        <div style="width: 100%;margin: auto;position: relative; z-index: 99998;">
+          <iframe data-aa='2430800' data-src='//acceptable.a-ads.com/2430800/?size=Adaptive'
+                    style='border:0; padding:0; width:70%; height:auto; overflow:hidden;display: block;margin: auto'></iframe>
+        </div>
+    </div>
+
+    <!-- Article -->
+    <article class="max-w-3xl mx-auto px-4 py-8 article-body">
+
+        <p>A lot of people want a budget for the new year and stop at the same step: the app asks for their bank password. If you'd rather not hand that over, you don't have to. A budget only needs to know what came in, what went out and what's still coming.</p>
+
+        <p>WebDesks has a free budget planner called <a href="/tools/budget-planner" class="text-indigo-700 hover:underline">Money &amp; Bills</a> that works without linking a bank. It runs in your browser, saves to your device, and needs no account. Here's how to set up a monthly budget with it.</p>
+
+        <div class="callout">
+            <p><strong>Short on time?</strong> Open <a href="/tools/budget-planner" class="underline font-semibold">Money &amp; Bills</a>, choose <strong>Import a bank CSV</strong>, then go to <strong>Budgets</strong> and press <strong>Suggest from my spending</strong>.</p>
+        </div>
+
+        <h2>Step 1: Get Your Spending In</h2>
+
+        <p>You have two ways in, and neither needs your bank login.</p>
+
+        <ul>
+            <li><strong>Import a bank CSV.</strong> On your bank or card's website, find <strong>Download</strong> or <strong>Export</strong> on the transactions page and pick <strong>CSV</strong>. Drop the file into Money. It's read in your browser and never uploaded, and each purchase is sorted into a category like Groceries or Dining for you.</li>
+            <li><strong>Add it by hand.</strong> Log purchases as you go. Money remembers the category you used last time for each payee, so it gets faster.</li>
+        </ul>
+
+        <p>You can set rules to auto-categorise a payee, add tags and notes, and leave out anything that isn't real spending, like a transfer between your own accounts.</p>
+
+        <h2>Step 2: Set a Budget for Each Category</h2>
+
+        <p>Open <strong>Budgets</strong>. If you've imported a few weeks of spending, press <strong>Suggest from my spending</strong>. It looks at up to your last three months and sets a starting limit for each category a little above your average, rounded up. Adjust any of them.</p>
+
+        <p>Each category gets a bar that fills as you spend, with a small tick showing where you'd be if you spent evenly through the month. If the bar is past the tick, you're spending faster than your plan. Turn on <strong>Roll leftovers into next month</strong> if you want unspent money in a category to carry over.</p>
+
+        <h2>Step 3: Check "Safe to Spend"</h2>
+
+        <p>Open <strong>Money settings</strong> and enter your expected monthly take-home pay. The <strong>Overview</strong> then shows a <strong>Safe to spend</strong> number: your income, minus what you've spent this month, minus bills and subscriptions still due before the month ends, minus what your savings goals need. It also splits it into a daily amount for the days left.</p>
+
+        <p>That one number answers the question most budgets are for: can I afford this today?</p>
+
+        <h2>Step 4: Put Bills and Subscriptions on the List</h2>
+
+        <p>Add your rent, phone, insurance and other regular bills in the <a href="/tools/bill-tracker" class="text-indigo-700 hover:underline">Bill Tracker</a>, which handles anything from weekly to yearly and flags what's overdue. In <strong>Recurring</strong>, Money also looks through your transactions for repeating charges you aren't tracking yet, warns you about price hikes, and shows what your subscriptions cost in a year. It includes a cancel helper and a negotiate helper for the ones you want to drop or lower.</p>
+
+        <h2>Step 5: Add a Savings Goal or a Debt Plan</h2>
+
+        <div class="use-case-card">
+            <h3 style="margin-top:0; margin-bottom:0.4rem;">🐖 Save for something</h3>
+            <p style="margin-bottom:0;">In <strong>Goals</strong>, give a goal a target and a date, and Money works out how much a month it needs. That amount comes out of your safe-to-spend, so the goal is part of the budget, not an afterthought.</p>
+        </div>
+
+        <div class="use-case-card">
+            <h3 style="margin-top:0; margin-bottom:0.4rem;">💳 Pay down debt</h3>
+            <p style="margin-bottom:0;"><strong>Debt payoff</strong> compares the snowball method (smallest balance first) with the avalanche method (highest interest first) using the extra amount you can put toward it each month.</p>
+        </div>
+
+        <div class="use-case-card">
+            <h3 style="margin-top:0; margin-bottom:0.4rem;">📊 See where it went</h3>
+            <p style="margin-bottom:0;"><strong>Reports</strong> show income against spending, cash flow, category trends, your top merchants, which days of the week you spend most, and your savings rate. <strong>Net worth</strong> adds up your accounts, cards and loans over time.</p>
+        </div>
+
+        <div class="mode-card">
+            <h3 style="margin-top:0; margin-bottom:0.4rem; color:#3730a3;">Why no bank login matters</h3>
+            <p style="margin-bottom:0; color:#3730a3;">Your budget is saved in your browser on your device, and bank files you import are read there too. There's no account to create and no bank password to share. You can export your transactions as a CSV any time.</p>
+        </div>
+
+        <h2>Tips for a Budget You'll Keep</h2>
+
+        <ul>
+            <li><strong>Start with last month.</strong> Import one month first and let Suggest set your limits. A budget built on real spending is easier to keep than one built on wishes.</li>
+            <li><strong>Pick a weekly money check.</strong> Ten minutes on Sunday to import new transactions and look at the bars beats a long monthly session.</li>
+            <li><strong>Watch the tick, not just the total.</strong> Being over pace on the 10th is easy to fix. Being over budget on the 28th isn't.</li>
+            <li><strong>Pair it with a resolution.</strong> If saving is one of your goals this year, our <a href="/blog/free-new-years-resolution-tracker" class="text-indigo-700 hover:underline">resolution tracker guide</a> shows how to turn it into a daily step.</li>
+        </ul>
+
+        <h2>Frequently Asked Questions</h2>
+
+        <h3>Is the budget planner free?</h3>
+        <p>Yes. Money &amp; Bills is free in your browser, with no account required.</p>
+
+        <h3>Do I have to link my bank account?</h3>
+        <p>No. You can import a CSV file downloaded from your bank's website or add spending by hand. The CSV is read in your browser and never uploaded.</p>
+
+        <h3>Where is my budget saved?</h3>
+        <p>In your browser on your device. You don't need an account to use it.</p>
+
+        <h3>How does safe-to-spend work?</h3>
+        <p>It takes this month's income, or the expected take-home pay you enter, and subtracts what you've spent, the bills and subscriptions still due this month, and what your savings goals need. What's left is shown as a total and a daily amount for the rest of the month.</p>
+
+    </article>
+
+    <!-- AdSense mid -->
+    <div class="max-w-3xl mx-auto px-4 py-4">
+        <ins class="adsbygoogle" style="display:block" data-ad-client="ca-pub-8626644983261966" data-ad-slot="auto" data-ad-format="auto" data-full-width-responsive="true"></ins>
+        <script>(adsbygoogle = window.adsbygoogle || []).push({});</script>
+    </div>
+
+    <!-- Related Articles -->
+    <section class="max-w-5xl mx-auto px-4 py-12">
+        <h2 class="text-2xl font-bold text-slate-800 mb-8">Related Articles</h2>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <a href="/blog/free-new-years-resolution-tracker" class="group flex gap-4 p-5 border border-slate-200 rounded-xl hover:border-indigo-300 hover:shadow-md transition-all">
+                <span class="text-4xl">🌱</span>
+                <div>
+                    <h3 class="font-bold text-slate-800 group-hover:text-indigo-600 transition-colors mb-1">A Free New Year's Resolution Tracker in Your Browser</h3>
+                    <p class="text-sm text-slate-500">Goals, a daily top 3 and streaks for savings, fitness and more.</p>
+                </div>
+            </a>
+            <a href="/blog/free-online-calculator" class="group flex gap-4 p-5 border border-slate-200 rounded-xl hover:border-indigo-300 hover:shadow-md transition-all">
+                <span class="text-4xl">🧮</span>
+                <div>
+                    <h3 class="font-bold text-slate-800 group-hover:text-indigo-600 transition-colors mb-1">A Free Online Calculator</h3>
+                    <p class="text-sm text-slate-500">Quick math for splitting bills and checking totals.</p>
+                </div>
+            </a>
+        </div>
+    </section>
+
+    <!-- CTA -->
+    <section class="bg-indigo-50 border-y border-indigo-100 py-14 px-4 mt-8">
+        <div class="max-w-3xl mx-auto text-center">
+            <h2 class="text-2xl font-bold text-slate-800 mb-3">Start Your Budget Today</h2>
+            <p class="text-slate-500 mb-8">Free, in your browser, no account required.</p>
+            <div class="flex flex-wrap justify-center gap-4">
+                <a href="/tools/budget-planner" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-8 py-4 rounded-xl text-lg transition-all hover:shadow-lg">💰 Open Money &amp; Bills</a>
+                <a href="/tools/bill-tracker" class="bg-white border border-slate-200 hover:border-indigo-300 text-slate-700 font-semibold px-6 py-4 rounded-xl transition-all">🧾 Open the Bill Tracker</a>
+            </div>
+            <div class="flex flex-wrap justify-center gap-3 mt-8">
+                <a href="/tools/daily-planner" class="bg-white border border-slate-200 hover:border-indigo-300 text-slate-700 font-semibold px-4 py-2 rounded-xl text-sm transition-all">☀️ Daily Planner</a>
+                <a href="/tools/fitness-tracker" class="bg-white border border-slate-200 hover:border-indigo-300 text-slate-700 font-semibold px-4 py-2 rounded-xl text-sm transition-all">💪 Fitness Tracker</a>
+                <a href="/blog/" class="bg-white border border-slate-200 hover:border-indigo-300 text-slate-700 font-semibold px-4 py-2 rounded-xl text-sm transition-all">More Articles →</a>
+            </div>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="bg-slate-900 text-slate-400 py-10 px-4">
+        <div class="max-w-5xl mx-auto">
+            <div class="flex flex-col md:flex-row items-center justify-between gap-6 text-sm mb-6">
+                <a href="/" class="wd-logo" aria-label="WebDesks home"><img src="/logo-wordmark-white.png?v=45" alt="WebDesks" class="wd-wm" width="159" height="26"></a>
+                <div class="flex flex-wrap justify-center gap-5">
+                    <a href="/" class="hover:text-white transition-colors">Home</a>
+                    <a href="/" class="hover:text-white transition-colors">All Tools</a>
+                    <a href="/blog/" class="hover:text-white transition-colors">Blog</a>
+                    <a href="/about" class="hover:text-white transition-colors">About</a>
+                    <a href="/contact" class="hover:text-white transition-colors">Contact</a>
+                </div>
+            </div>
+            <div class="border-t border-slate-700 pt-6 flex flex-col md:flex-row items-center justify-between gap-4 text-xs text-slate-500">
+                <p>&copy; 2026 WebDesks. Free browser-based productivity tools.</p>
+                <div class="flex gap-4">
+                    <a href="/privacy" class="hover:text-white transition-colors">Privacy Policy</a>
+                    <a href="/terms" class="hover:text-white transition-colors">Terms of Service</a>
+                </div>
+            </div>
+        </div>
+    </footer>
+
+    <script src="/coffee.js" defer></script>
+    <script src="/ux.js?v=47" defer></script>
+    <script src="/share.js" defer></script>
+</body>
+</html>
