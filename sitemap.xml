@@ -130,6 +130,12 @@
 
   <!-- Compliance & Info Pages -->
   <url>
+    <loc>https://webdesks.app/gear</loc>
+    <lastmod>2026-12-22</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.6</priority>
+  </url>
+  <url>
     <loc>https://webdesks.app/about</loc>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
