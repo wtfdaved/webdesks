@@ -1,7 +1,56 @@
 {
-  "_readme": "Desk Sponsor slot on the dashboard (growth.js). One curated card replaces the programmatic banners. Add a sponsor booked through hello@webdesks.app / the contact form's Advertising topic, then deploy. Fields: id (a-z, 0-9, dashes; used in stats), name, tagline, url (https), cta, logo (an image path such as /sponsors/acme.png, or an emoji), label ('Sponsor' for paid placements, 'Affiliate' for affiliate links — always disclosed on the card), category, desks (which Desk presets see it: all, dev, student, remote), start / end (YYYY-MM-DD, inclusive), weight (rotation share). With no live sponsor the card invites brands to book the slot. Views and clicks are counted per day in Supabase sponsor_stats.",
+  "_readme": "Desk Sponsor slot on the dashboard (growth.js). One curated card replaces the programmatic banners. Add a sponsor booked through hello@webdesks.app / the contact form's Advertising topic, then deploy. Fields: id (a-z, 0-9, dashes; used in stats), name, tagline, url (https), cta, logo (an image path such as /sponsors/acme.png, or an emoji), label ('Sponsor' for paid placements, 'Affiliate' for affiliate links — always disclosed on the card), category, desks (which Desk presets see it: all, dev, student, remote), start / end (YYYY-MM-DD, inclusive), weight (rotation share), disclosure (optional line shown under the card; Amazon Associates links must carry 'As an Amazon Associate I earn from qualifying purchases.'). Amazon links get no UTM tags, only the Associates tag, and never show prices. With no live sponsor the card invites brands to book the slot. Views and clicks are counted per day in Supabase sponsor_stats.",
   "contact": "/contact?topic=advertising#sponsor",
-  "sponsors": [],
+  "sponsors": [
+    {
+      "id": "amazon-benq-screenbar",
+      "name": "BenQ ScreenBar monitor light",
+      "tagline": "A clip-on light bar that lights your desk without glare on the screen, with auto-dimming and adjustable color temperature.",
+      "url": "https://www.amazon.com/dp/B076VNFZJG?tag=webdesks-20",
+      "cta": "View on Amazon",
+      "logo": "💡",
+      "label": "Affiliate",
+      "category": "Ergonomic desk gear",
+      "desks": [
+        "all"
+      ],
+      "start": "2026-12-22",
+      "weight": 1,
+      "disclosure": "As an Amazon Associate I earn from qualifying purchases."
+    },
+    {
+      "id": "amazon-logitech-mx-master-3s",
+      "name": "Logitech MX Master 3S",
+      "tagline": "A quiet, ergonomic wireless mouse with fast scrolling, made for long days of work across several apps.",
+      "url": "https://www.amazon.com/dp/B0BS96LG8J?tag=webdesks-20",
+      "cta": "View on Amazon",
+      "logo": "🖱️",
+      "label": "Affiliate",
+      "category": "Desk gear",
+      "desks": [
+        "all"
+      ],
+      "start": "2026-12-22",
+      "weight": 1,
+      "disclosure": "As an Amazon Associate I earn from qualifying purchases."
+    },
+    {
+      "id": "amazon-logitech-mx-keys-s",
+      "name": "Logitech MX Keys S",
+      "tagline": "A low-profile wireless keyboard with backlit keys that pairs with up to three devices.",
+      "url": "https://www.amazon.com/dp/B0BKW3LB2B?tag=webdesks-20",
+      "cta": "View on Amazon",
+      "logo": "⌨️",
+      "label": "Affiliate",
+      "category": "Desk gear",
+      "desks": [
+        "all"
+      ],
+      "start": "2026-12-22",
+      "weight": 1,
+      "disclosure": "As an Amazon Associate I earn from qualifying purchases."
+    }
+  ],
   "_example": {
     "id": "acme-standing-desk",
     "name": "Acme Standing Desk",
@@ -11,7 +60,9 @@
     "logo": "🪑",
     "label": "Affiliate",
     "category": "Ergonomic desk gear",
-    "desks": ["all"],
+    "desks": [
+      "all"
+    ],
     "start": "2026-11-01",
     "end": "2026-11-30",
     "weight": 1
