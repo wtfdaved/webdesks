@@ -75,7 +75,9 @@
             const logo = /^\/[\w\-./]+\.(png|jpe?g|svg|webp)$/i.test(s.logo || '')
                 ? `<img src="${esc(s.logo)}" alt="" class="sponsor-img" width="48" height="48" loading="lazy">`
                 : `<span class="sponsor-logo" aria-hidden="true">${esc(s.logo || '⭐')}</span>`;
-            const href = s.url + (s.url.includes('utm_') ? '' : (s.url.includes('?') ? '&' : '?') + 'utm_source=webdesks&utm_medium=desk_sponsor&utm_campaign=' + encodeURIComponent(s.id));
+            // Amazon Associates links go out exactly as built (tag only, no UTM tags).
+            const isAmazon = /^https:\/\/(www\.)?amazon\.com\//.test(s.url);
+            const href = (isAmazon || s.url.includes('utm_')) ? s.url : s.url + (s.url.includes('?') ? '&' : '?') + 'utm_source=webdesks&utm_medium=desk_sponsor&utm_campaign=' + encodeURIComponent(s.id);
             el.innerHTML = `
                 <a class="sponsor-card" href="${esc(href)}" target="_blank" rel="sponsored noopener" data-sponsor="${esc(s.id)}">
                     ${logo}
@@ -86,7 +88,7 @@
                     </span>
                     <span class="sponsor-cta">${esc(s.cta || 'Learn more')}</span>
                 </a>
-                <p class="sponsor-foot">${s.label === 'Affiliate' ? 'We may earn a commission at no cost to you. ' : ''}Curated by WebDesks · <a href="${esc(contact)}">Sponsor the Desk</a> · <a href="/login?mode=signup">Go ad-free</a></p>`;
+                <p class="sponsor-foot">${s.disclosure ? esc(s.disclosure) + ' ' : (s.label === 'Affiliate' ? 'We may earn a commission at no cost to you. ' : '')}Curated by WebDesks · <a href="${esc(contact)}">Sponsor the Desk</a> · <a href="/login?mode=signup">Go ad-free</a></p>`;
             el.querySelector('[data-sponsor]').addEventListener('click', () => this._sponsorEvent(s.id, 'click'));
             // One view per sponsor per browser session.
             const seenKey = 'wd_sponsor_seen_' + s.id;
