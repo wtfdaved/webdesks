@@ -59,7 +59,7 @@
                 <h1 class="tool-about-title">${esc(r.name)} — free, in your browser</h1>
                 <p>${esc(r.desc)}</p>
                 <ul>${r.features.map(f => `<li>${esc(f)}</li>`).join('')}</ul>
-                <div class="tool-about-links">${r.blog ? `<a href="/blog/${r.blog}">Read the guide →</a>` : ''}${related}</div>
+                <div class="tool-about-links">${r.blog ? `<a href="/blog/${r.blog}">Read the guide →</a>` : ''}${related}</div>${R.gearHtml ? R.gearHtml(r.slug) : ''}
             </section>`;
         html = replaceOnce(html, /(<main id="main-content"[^>]*>)/, `$1${about}`, '<main>');
 

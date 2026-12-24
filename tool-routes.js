@@ -61,6 +61,43 @@
         { slug: 'image-to-text', tab: 'ocr', name: 'Image to Text (OCR)', title: 'Image to Text Converter — Free Online OCR, No Upload', desc: 'Extract text from screenshots and photos with OCR that runs in your browser (tesseract.js). Your images are never uploaded.', features: ['Screenshots, photos and scans', 'Runs in your browser — no upload', 'Copy the text in one click'], related: ['pdf-merger', 'notepad', 'dev-toolkit'], blog: 'image-to-text-ocr-free-online' }
     ];
 
+
+    // Affiliate gear shown in a small "Gear for this tool" box under a tool
+    // (only where the product is a real fit). Amazon Associates links: the
+    // tag only, no UTM tags, never a price, disclosure shown with the links.
+    // ASINs are the ones already on /gear and the blog, or ones confirmed on
+    // amazon.com product addresses.
+    const GEAR = {
+        'benq-screenbar': { name: 'BenQ ScreenBar monitor light', asin: 'B076VNFZJG', why: 'Lights your desk without glare on the screen, for long evening sessions.' },
+        'mx-master-3s': { name: 'Logitech MX Master 3S', asin: 'B0BS96LG8J', why: 'A quiet, ergonomic mouse for dragging cards and drawing all day.' },
+        'mx-keys-s': { name: 'Logitech MX Keys S', asin: 'B0BKW3LB2B', why: 'A low-profile keyboard for anything you type a lot.' },
+        'sony-wh-1000xm5': { name: 'Sony WH-1000XM5 headphones', asin: 'B09XS7JWHH', why: 'Noise-canceling headphones that cut down room noise while you focus.' },
+        'soundcore-q20': { name: 'Soundcore Life Q20 headphones', asin: 'B0DLKB5V35', why: 'Hybrid noise-canceling over-ear headphones with a long battery life.' },
+        'logitech-c920': { name: 'Logitech C920 HD Pro webcam', asin: 'B006JH8T3S', why: 'A 1080p widescreen webcam for video calls and recordings.' },
+        'blue-yeti': { name: 'Blue Yeti USB microphone', asin: 'B00N1YPXW2', why: 'A plug-and-play USB microphone for recordings and calls.' }
+    };
+    const GEAR_FOR = {
+        'pomodoro-timer': ['sony-wh-1000xm5', 'benq-screenbar'],
+        'ambient-sounds': ['sony-wh-1000xm5', 'soundcore-q20'],
+        'focus-town': ['soundcore-q20', 'benq-screenbar'],
+        'screen-recorder': ['blue-yeti', 'logitech-c920'],
+        'on-air-sign': ['logitech-c920', 'blue-yeti'],
+        'notepad': ['mx-keys-s', 'benq-screenbar'],
+        'todo-list': ['mx-keys-s'],
+        'kanban-board': ['mx-master-3s'],
+        'whiteboard': ['mx-master-3s']
+    };
+    const gearEsc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    // The box's HTML for a tool slug, or '' when the tool has no gear.
+    function gearHtml(slug) {
+        const items = (GEAR_FOR[slug] || []).map(id => GEAR[id]).filter(Boolean);
+        if (!items.length) return '';
+        return `<aside class="tool-gear" aria-label="Gear for this tool"><div class="tool-gear-head"><span class="tool-gear-label">Affiliate</span><b>Gear for this tool</b></div>`
+            + `<p class="tool-gear-note">As an Amazon Associate I earn from qualifying purchases. Links go to Amazon, where you'll see the current price. The tool stays free either way.</p>`
+            + `<ul>${items.map(g => `<li><a href="https://www.amazon.com/dp/${g.asin}?tag=webdesks-20" target="_blank" rel="sponsored nofollow noopener">${gearEsc(g.name)}</a><span>${gearEsc(g.why)}</span></li>`).join('')}</ul>`
+            + `<a class="tool-gear-more" href="/gear">More desk gear →</a></aside>`;
+    }
+
     const bySlug = {}, byTab = {};
     ROUTES.forEach(r => {
         bySlug[r.slug] = r;
@@ -68,7 +105,7 @@
         if (!r.dt && !byTab[r.tab]) byTab[r.tab] = r;
     });
     const api = {
-        ROUTES, bySlug, byTab,
+        ROUTES, bySlug, byTab, GEAR, GEAR_FOR, gearHtml,
         // Path for an app tab (and optional Dev Toolkit tool).
         pathFor(tab, dt) {
             if (!tab || tab === 'dashboard') return '/';
