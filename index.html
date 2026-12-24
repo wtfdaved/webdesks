@@ -1222,6 +1222,15 @@
         .tool-about-links { display: flex; flex-wrap: wrap; gap: .4rem; }
         .tool-about-links a { padding: .3rem .7rem; border-radius: 999px; background: var(--bg, #f8fafc); border: 1px solid var(--border, #e5e7eb); font-weight: 700; font-size: .78rem; color: var(--accent, #4f46e5); }
         .tool-about-links a:hover { border-color: var(--accent, #4f46e5); }
+        .tool-gear { margin-top: 1rem; padding: .85rem 1rem; border-radius: 1rem; border: 1px dashed var(--border, #e5e7eb); background: var(--bg, #f8fafc); font-size: .85rem; }
+        .tool-gear-head { display: flex; align-items: center; gap: .5rem; margin-bottom: .3rem; }
+        .tool-gear-label { font-size: .65rem; font-weight: 800; text-transform: uppercase; letter-spacing: .08em; padding: .1rem .45rem; border-radius: 999px; background: #fef3c7; color: #92400e; }
+        .tool-gear-note { font-size: .75rem; opacity: .75; margin: 0 0 .4rem; }
+        .tool-gear ul { list-style: none; padding: 0; margin: 0 0 .4rem; }
+        .tool-gear li { margin: .3rem 0; }
+        .tool-gear li a { font-weight: 700; color: var(--accent, #4f46e5); margin-right: .4rem; }
+        .tool-gear li span { opacity: .8; }
+        .tool-gear-more { font-weight: 700; font-size: .78rem; color: var(--accent, #4f46e5); }
         a.nav-btn, a.app-tile { text-decoration: none; color: inherit; }
         /* Accessibility: a skip link and a clear focus ring for keyboard users only. */
         .skip-link { position: fixed; left: 1rem; top: -4rem; z-index: 1000; padding: .7rem 1rem; border-radius: .8rem; background: #4f46e5; color: #fff; font-weight: 800; transition: top .15s; }
@@ -3719,7 +3728,7 @@
                     <div class="tool-about-links">
                         ${route.blog ? `<a href="/blog/${route.blog}">Read the guide →</a>` : ''}
                         ${route.related.map(slug => R.bySlug[slug]).filter(Boolean).map(r => `<a href="/tools/${r.slug}" onclick="return app.toolLink(event, '${r.slug}')">${esc(r.name)}</a>`).join('')}
-                    </div>`;
+                    </div>${R.gearHtml ? R.gearHtml(route.slug) : ''}`;
                 panel.appendChild(el);
                 panel.classList.add('has-about');
             },
