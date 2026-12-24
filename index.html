@@ -6347,7 +6347,7 @@
                 },
                 {
                     id: 'password', label: 'Password', icon: 'key-round', title: 'Password Generator',
-                    desc: 'Random passwords drawn from crypto.getRandomValues, with a rough strength estimate.',
+                    desc: 'Random passwords drawn evenly from crypto.getRandomValues, with a strength estimate based on the characters it uses.',
                     placeholder: 'No input needed — press Run.', noInput: true,
                     opts: [
                         { key: 'length', label: 'Length', type: 'number', def: 20, min: 6, max: 128 },
@@ -6359,10 +6359,9 @@
                         const len = Math.min(Math.max(parseInt(o.length, 10) || 20, 6), 128);
                         const count = Math.min(Math.max(parseInt(o.count, 10) || 1, 1), 100);
                         const list = Array.from({ length: count }, () => app.dtPassword(len, o.digits, o.symbols));
-                        let pool = 52;
-                        if (o.digits) pool += 10;
-                        if (o.symbols) pool += 24;
-                        const bits = Math.round(len * Math.log2(pool));
+                        // Strength comes from the exact character set dtPassword draws from.
+                        const pool = app.dtPasswordAlphabet(o.digits, o.symbols).length;
+                        const bits = Math.floor(len * Math.log2(pool));
                         const verdict = bits >= 128 ? 'excellent' : bits >= 80 ? 'strong' : bits >= 60 ? 'reasonable' : 'weak';
                         return list.join('\n') + `\n\n≈ ${bits} bits of entropy each (${verdict}).`;
                     }
@@ -6474,12 +6473,26 @@
                 return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
             },
 
-            dtPassword(length, digits, symbols) {
+            // Look-alike characters (l, I, O, 0, 1) are left out on purpose.
+            dtPasswordAlphabet(digits, symbols) {
                 let alphabet = 'abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ';
                 if (digits) alphabet += '23456789';
                 if (symbols) alphabet += '!@#$%^&*()-_=+[]{};:,.?';
-                const picks = crypto.getRandomValues(new Uint32Array(length));
-                return Array.from(picks, n => alphabet[n % alphabet.length]).join('');
+                return alphabet;
+            },
+
+            // Every character is equally likely: values that would favour the
+            // first characters of the set (modulo bias) are thrown away and redrawn.
+            dtPassword(length, digits, symbols) {
+                const alphabet = this.dtPasswordAlphabet(digits, symbols);
+                const size = alphabet.length;
+                const limit = Math.floor(0x100000000 / size) * size;
+                const out = [];
+                while (out.length < length) {
+                    const picks = crypto.getRandomValues(new Uint32Array(length - out.length));
+                    for (const n of picks) if (n < limit) out.push(alphabet[n % size]);
+                }
+                return out.join('');
             },
 
             dtLorem(paragraphs, classic) {
