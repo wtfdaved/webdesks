@@ -6238,10 +6238,54 @@
                     placeholder: '{"hello":"world","items":[1,2,3]}', live: true,
                     opts: [{ key: 'indent', label: 'Style', type: 'select', values: [['2', '2 spaces'], ['4', '4 spaces'], ['tab', 'Tabs'], ['min', 'Minified']], def: '2' }],
                     run(input, _b, o) {
-                        const parsed = JSON.parse(input);
-                        if (o.indent === 'min') return JSON.stringify(parsed);
-                        const indent = o.indent === 'tab' ? '\t' : parseInt(o.indent, 10);
-                        return JSON.stringify(parsed, null, indent);
+                        // Validate first, so invalid JSON shows the same error as before.
+                        JSON.parse(input);
+                        // Then change only the spacing: re-printing the parsed value would
+                        // round long IDs and precise decimals and drop a repeated key.
+                        function respaceJson(src, indent) {
+                            const out = [];
+                            const nl = indent === '' ? '' : '\n';
+                            const colon = indent === '' ? ':' : ': ';
+                            let depth = 0;
+                            const pad = () => nl + indent.repeat(depth);
+                            const n = src.length;
+                            let i = 0;
+                            while (i < n) {
+                                const c = src[i];
+                                if (c === ' ' || c === '\t' || c === '\n' || c === '\r') { i++; continue; }
+                                if (c === '"') {
+                                    let j = i + 1;
+                                    while (src[j] !== '"') j += src[j] === '\\' ? 2 : 1;
+                                    out.push(src.slice(i, j + 1));
+                                    i = j + 1;
+                                } else if (c === '{' || c === '[') {
+                                    let j = i + 1;
+                                    while (j < n && ' \t\n\r'.includes(src[j])) j++;
+                                    if (src[j] === (c === '{' ? '}' : ']')) { out.push(c === '{' ? '{}' : '[]'); i = j + 1; continue; }
+                                    depth++;
+                                    out.push(c + pad());
+                                    i++;
+                                } else if (c === '}' || c === ']') {
+                                    depth--;
+                                    out.push(pad() + c);
+                                    i++;
+                                } else if (c === ',') {
+                                    out.push(',' + pad());
+                                    i++;
+                                } else if (c === ':') {
+                                    out.push(colon);
+                                    i++;
+                                } else {
+                                    let j = i + 1;
+                                    while (j < n && !' \t\n\r,:]}'.includes(src[j])) j++;
+                                    out.push(src.slice(i, j));
+                                    i = j;
+                                }
+                            }
+                            return out.join('');
+                        }
+                        if (o.indent === 'min') return respaceJson(input, '');
+                        return respaceJson(input, o.indent === 'tab' ? '\t' : ' '.repeat(parseInt(o.indent, 10)));
                     }
                 },
                 {
