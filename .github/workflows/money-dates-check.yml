@@ -1,0 +1,20 @@
+name: Money dates check
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  money-dates:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Check bill and subscription dates at month end
+        run: node .github/scripts/check-money-dates.cjs
