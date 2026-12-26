@@ -6586,13 +6586,17 @@
 
             async dtQR(text, o) {
                 if (!text.trim()) return '';
+                const runId = this._dtRunId;
                 await this._loadScript('https://cdn.jsdelivr.net/npm/qrcode@1.4.4/build/qrcode.min.js');
                 const size = parseInt(o.size, 10) || 512;
                 const canvas = document.createElement('canvas');
                 await window.QRCode.toCanvas(canvas, text, {
-                    width: size, margin: 2, errorCorrectionLevel: o.ec || 'M',
+                    // margin 4 is the standard blank border (quiet zone) phones need to scan.
+                    width: size, margin: 4, errorCorrectionLevel: o.ec || 'M',
                     color: { dark: '#0f172a', light: '#ffffff' }
                 });
+                // A newer run, a cleared box or another tool has taken over: show nothing.
+                if (runId !== this._dtRunId) return '';
                 const host = document.getElementById('dt-visual');
                 host.innerHTML = '';
                 canvas.className = 'rounded-2xl shadow-lg max-w-full h-auto';
@@ -6629,6 +6633,14 @@
                 let debounce;
                 const onEdit = () => {
                     const tool = this.dtTools.find(t => t.id === this.dtCurrent);
+                    if (tool && tool.visual) {
+                        // The text changed, so the QR code on screen no longer matches it.
+                        this._dtRunId = (this._dtRunId || 0) + 1;
+                        document.getElementById('dt-visual').innerHTML = '';
+                        document.getElementById('dt-output').textContent = '';
+                        document.getElementById('dt-status').textContent = '';
+                        this.dtLastOutput = '';
+                    }
                     if (!tool || !tool.live) return;
                     clearTimeout(debounce);
                     debounce = setTimeout(() => this.dtRun(true), 220);
@@ -6654,6 +6666,7 @@
                     }
                 }
                 this.dtLastOutput = '';
+                this._dtRunId = (this._dtRunId || 0) + 1;
 
                 document.querySelectorAll('.dt-chip').forEach(chip => {
                     const on = chip.dataset.dt === id;
@@ -6711,6 +6724,8 @@
                 const values = this.dtOptValues[this.dtCurrent];
                 values[key] = el.type === 'checkbox' ? el.checked : el.value;
                 const tool = this.dtTools.find(t => t.id === this.dtCurrent);
+                // New settings mean a new QR code: take the old one (and Save PNG) down first.
+                if (tool && tool.visual) document.getElementById('dt-visual').innerHTML = '';
                 if (tool && (tool.live || tool.noInput)) this.dtRun(true);
             },
 
@@ -6721,6 +6736,8 @@
                 const status = document.getElementById('dt-status');
                 const a = document.getElementById('dt-input').value;
                 const b = document.getElementById('dt-input-b').value;
+                const runId = this._dtRunId = (this._dtRunId || 0) + 1;
+                const visual = tool.visual ? document.getElementById('dt-visual') : null;
 
                 if (!tool.noInput && !a.trim()) {
                     out.textContent = '';
@@ -6732,13 +6749,17 @@
 
                 try {
                     const result = await tool.run.call(tool, a, b, this.dtOptValues[tool.id] || {});
+                    if (runId !== this._dtRunId) return; // a newer run or a tool switch replaced this one
                     this.dtLastOutput = result || '';
                     out.textContent = this.dtLastOutput;
                     status.textContent = 'Done';
                     status.className = 'text-xs font-bold ml-auto text-emerald-500';
                 } catch (err) {
+                    if (runId !== this._dtRunId) return;
                     this.dtLastOutput = '';
                     out.textContent = '';
+                    // Don't leave an old QR code (and its Save PNG button) next to the error.
+                    if (visual) visual.innerHTML = '';
                     status.textContent = err && err.message ? err.message : 'Something went wrong';
                     status.className = 'text-xs font-bold ml-auto text-red-500 text-right max-w-xs';
                     if (!quiet) this.vibrate([40]);
@@ -6752,6 +6773,7 @@
                 document.getElementById('dt-status').textContent = '';
                 document.getElementById('dt-visual').innerHTML = '';
                 this.dtLastOutput = '';
+                this._dtRunId = (this._dtRunId || 0) + 1;
             },
 
             dtCopyOutput() {
@@ -6809,6 +6831,10 @@
                     return;
                 }
                 this._ocrFile = file;
+                // A new image starts fresh: drop the last image's text and any run still going.
+                this._ocrRunId = (this._ocrRunId || 0) + 1;
+                document.getElementById('ocr-output').value = '';
+                document.getElementById('ocr-progress-wrap').classList.add('hidden');
                 const img = document.getElementById('ocr-preview');
                 if (img.src && img.src.startsWith('blob:')) URL.revokeObjectURL(img.src);
                 img.src = URL.createObjectURL(file);
@@ -6825,6 +6851,10 @@
                 const pct = document.getElementById('ocr-pct');
                 const phase = document.getElementById('ocr-phase');
 
+                const runId = this._ocrRunId = (this._ocrRunId || 0) + 1;
+                const file = this._ocrFile;
+                const current = () => runId === this._ocrRunId;
+                document.getElementById('ocr-output').value = '';
                 this._ocrBusy = true;
                 btn.disabled = true;
                 wrap.classList.remove('hidden');
@@ -6835,15 +6865,16 @@
                 try {
                     await this._loadScript('https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js');
                     const lang = document.getElementById('ocr-lang').value;
-                    const result = await window.Tesseract.recognize(this._ocrFile, lang, {
+                    const result = await window.Tesseract.recognize(file, lang, {
                         logger: m => {
-                            if (typeof m.progress !== 'number') return;
+                            if (!current() || typeof m.progress !== 'number') return;
                             const value = Math.round(m.progress * 100);
                             bar.style.width = value + '%';
                             pct.textContent = value + '%';
                             phase.textContent = (m.status || 'Working').replace(/^\w/, c => c.toUpperCase());
                         }
                     });
+                    if (!current()) return; // a new image or Reset came in while this ran
                     const text = (result && result.data && result.data.text ? result.data.text : '').trim();
                     document.getElementById('ocr-output').value = text;
                     bar.style.width = '100%';
@@ -6851,11 +6882,13 @@
                     phase.textContent = 'Done';
                     this.showToast(text ? `Read ${text.split(/\s+/).length} words` : 'No readable text found in that image');
                 } catch (err) {
+                    if (!current()) return;
+                    document.getElementById('ocr-output').value = '';
                     phase.textContent = 'Recognition failed';
                     this.showToast('OCR failed — check your connection, the language pack loads once from a CDN');
                 } finally {
                     this._ocrBusy = false;
-                    btn.disabled = false;
+                    btn.disabled = !this._ocrFile;
                 }
             },
 
@@ -6864,6 +6897,7 @@
                 if (img.src && img.src.startsWith('blob:')) URL.revokeObjectURL(img.src);
                 img.removeAttribute('src');
                 this._ocrFile = null;
+                this._ocrRunId = (this._ocrRunId || 0) + 1;
                 document.getElementById('ocr-file').value = '';
                 document.getElementById('ocr-preview-wrap').classList.add('hidden');
                 document.getElementById('ocr-progress-wrap').classList.add('hidden');
