@@ -89,11 +89,36 @@
         loan: { label: 'Loan / mortgage', icon: '🧾', asset: false }, other: { label: 'Other', icon: '📦', asset: true }
     };
     const FREQ = { weekly: ['Weekly', 7, 52 / 12], biweekly: ['Every 2 weeks', 14, 26 / 12], monthly: ['Monthly', 0, 1], quarterly: ['Every 3 months', 0, 1 / 3], yearly: ['Yearly', 0, 1 / 12] };
-    const nextOn = (date, freq) => {
-        const d = parse(date);
-        if (FREQ[freq] && FREQ[freq][1]) d.setDate(d.getDate() + FREQ[freq][1]);
-        else d.setMonth(d.getMonth() + (freq === 'quarterly' ? 3 : freq === 'yearly' ? 12 : 1));
-        return ymd(d);
+    // The k-th renewal after an anchor date. Monthly, quarterly and yearly
+    // steps keep the anchor's day of the month and use the last day of a
+    // shorter month: a bill on the 31st lands on Feb 28 and Apr 30, and a
+    // Feb 29 yearly bill on Feb 28 in other years, without drifting later.
+    const monthStepOf = freq => freq === 'quarterly' ? 3 : freq === 'yearly' ? 12 : 1;
+    const nthOn = (anchor, freq, k) => {
+        const a = parse(anchor);
+        const days = FREQ[freq] && FREQ[freq][1];
+        if (days) { a.setDate(a.getDate() + days * k); return ymd(a); }
+        const y = a.getFullYear(), mo = a.getMonth() + monthStepOf(freq) * k;
+        return ymd(new Date(y, mo, Math.min(a.getDate(), new Date(y, mo + 1, 0).getDate())));
+    };
+    const nextOn = (date, freq) => nthOn(date, freq, 1);
+    // Renewal dates from `anchor` on that fall between from and to, both
+    // included, however long ago the anchor date is.
+    const renewalsBetween = (anchor, freq, from, to) => {
+        const out = [];
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(String(anchor)) || !from || !to || from > to) return out;
+        let k = 0;
+        if (anchor < from) {
+            // Start just before the range: a month is at most 31 days, so this never skips one.
+            const days = FREQ[freq] && FREQ[freq][1];
+            k = Math.max(0, Math.floor(diffDays(anchor, from) / (days || monthStepOf(freq) * 31)));
+        }
+        for (let guard = 0; guard < 5000; k++, guard++) {
+            const d = nthOn(anchor, freq, k);
+            if (d > to) break;
+            if (d >= from) out.push(d);
+        }
+        return out;
     };
     const VIEWS = [
         ['overview', 'Overview', 'layout-dashboard'], ['bills', 'Bills', 'receipt'], ['cashflow', 'Cash flow', 'calendar-range'], ['transactions', 'Transactions', 'list'], ['budgets', 'Budgets', 'pie-chart'],
@@ -122,6 +147,7 @@
             (which.length ? which : ['txns', 'accounts', 'budgets', 'rules', 'goals', 'subs', 'credit', 'nw', 'prefs']).forEach(k => save('wd_money_' + k, m[k]));
         },
         moneyCats: () => CATS,
+        _renewalsBetween: renewalsBetween,
         moneyFmt: { $m: n => $m(n), $0: n => $0(n), cur: () => cur(), CURRENCIES },
 
         // ── Derived numbers ─────────────────────────────────────────
@@ -162,9 +188,7 @@
         _recurringBetween(from, to) {
             const out = [];
             this.money.subs.filter(s => s.status !== 'cancelled' && s.next).forEach(s => {
-                let d = s.next, guard = 0;
-                while (d < from && guard++ < 400) d = nextOn(d, s.freq);
-                while (d <= to && guard++ < 800) { out.push({ date: d, name: s.name, amount: Number(s.amount) || 0, kind: 'sub', ref: s }); d = nextOn(d, s.freq); }
+                renewalsBetween(s.next, s.freq, from, to).forEach(d => out.push({ date: d, name: s.name, amount: Number(s.amount) || 0, kind: 'sub', ref: s }));
             });
             if (this._billsBetween) this._billsBetween(from, to).forEach(o => out.push({ date: o.date, name: o.bill.name, amount: Number(o.bill.amount) || 0, kind: 'bill', ref: o.bill, paid: o.paid }));
             return out.sort((a, b) => a.date.localeCompare(b.date));

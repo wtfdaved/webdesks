@@ -191,12 +191,10 @@
             try {
                 const from = ymd(start), to = addDays(ymd(end), -1);
                 const push = (date, title, color, go, tip) => { if (date >= from && date <= to) out.push({ title, start: date, allDay: true, editable: false, backgroundColor: color, borderColor: color, extendedProps: { kind: 'life', go, tip } }); };
-                if (this.money) this.money.subs.filter(s => s.status !== 'cancelled' && s.next).forEach(s => {
-                    const FREQ_DAYS = { weekly: 7, biweekly: 14 };
-                    let d = s.next, guard = 0;
-                    const step = x => { const dt = parse(x); if (FREQ_DAYS[s.freq]) dt.setDate(dt.getDate() + FREQ_DAYS[s.freq]); else dt.setMonth(dt.getMonth() + (s.freq === 'quarterly' ? 3 : s.freq === 'yearly' ? 12 : 1)); return ymd(dt); };
-                    while (d < from && guard++ < 400) d = step(d);
-                    while (d <= to && guard++ < 800) { push(d, `${s.trial ? '🆓 Trial ends' : s.status === 'cancel' ? '✂️ Cancel' : '🔁'} ${s.name} ${$m(s.amount)}`, s.trial || s.status === 'cancel' ? '#e11d48' : '#7c3aed', { money: 'recurring', sub: s.id }, `${s.freq} · ${$m(s.amount)}`); if (s.trial) break; d = step(d); }
+                if (this.money && this._renewalsBetween) this.money.subs.filter(s => s.status !== 'cancelled' && s.next).forEach(s => {
+                    // Same dates as the Money forecast: month-end days stay on the last day of shorter months.
+                    const dates = this._renewalsBetween(s.next, s.freq, from, to);
+                    (s.trial ? dates.slice(0, 1) : dates).forEach(d => push(d, `${s.trial ? '🆓 Trial ends' : s.status === 'cancel' ? '✂️ Cancel' : '🔁'} ${s.name} ${$m(s.amount)}`, s.trial || s.status === 'cancel' ? '#e11d48' : '#7c3aed', { money: 'recurring', sub: s.id }, `${s.freq} · ${$m(s.amount)}`));
                 });
                 if (this.care) {
                     this.care.appts.forEach(a => { const n = this._apptNext(a); if (n) push(n, `🩺 ${a.name}${a.next ? '' : ' (due)'}`, '#db2777', { care: 'appts', appt: a.id }, a.who || ''); });
