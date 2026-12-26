@@ -34,6 +34,12 @@
     (document.head || root).appendChild(css);
 
     window.adsbygoogle = window.adsbygoogle || [];
+    // Global Privacy Control: a visitor whose browser sends it has opted out
+    // of targeted advertising (Texas, California and other state laws), so
+    // ask AdSense for non-personalised ads only. Visitors in the EEA, UK and
+    // Switzerland get Google's own certified consent message instead, which
+    // AdSense shows by itself once it is turned on in Privacy & messaging.
+    try { if (navigator.globalPrivacyControl === true) window.adsbygoogle.requestNonPersonalizedAds = 1; } catch (e) {}
 
     function startAAds() {
         var frames = document.querySelectorAll('iframe[data-aa][data-src]');

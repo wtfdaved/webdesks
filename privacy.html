@@ -73,6 +73,8 @@
         </nav>
     </header>
 
+    <main id="wd-main">
+
     <!-- Hero -->
     <section class="bg-gradient-to-br from-indigo-600 to-violet-700 text-white py-14 px-4">
         <div class="max-w-4xl mx-auto">
@@ -80,12 +82,12 @@
                 🔒 Legal
             </div>
             <h1 class="text-4xl md:text-5xl font-black mb-3">Privacy Policy</h1>
-            <p class="text-white/80 text-lg">Last updated: December 22, 2026</p>
+            <p class="text-white/80 text-lg">Last updated: December 26, 2026</p>
         </div>
     </section>
 
     <!-- Content -->
-    <main class="max-w-4xl mx-auto px-4 py-12 prose-content">
+    <div id="main" class="max-w-4xl mx-auto px-4 py-12 prose-content">
 
         <div class="update-badge">
             ✅ Updated November 1, 2026 — added optional Public Desk pages and the Desk Sponsor card (Section 2.5). October 31, 2026 — added ad-free browsing for signed-in members, the daily shutdown log and the calendar agenda (Section 2.5). October 29, 2026 — added Survey Says games (Section 2.6), optional accounts and Desk sync (Section 2.5), Supabase as our account and database provider, the Life Planner tools, and in-app data download and account deletion
@@ -215,6 +217,7 @@
             <li>Combine data from your visit with data from other websites you have visited to show interest-based advertising.</li>
             <li>Share aggregated, non-personal statistics about ad performance with advertisers.</li>
         </ul>
+        <p><strong>Visitors in the EEA, the UK and Switzerland</strong> see Google's consent message, a consent tool certified under the IAB Transparency &amp; Consent Framework, before Google uses cookies for ads. You can change that choice at any time with the "Privacy and cookie settings" link the message leaves on the page. Until you agree, Google shows only limited, non-personalised ads.</p>
         <p>You can opt out of personalised advertising by visiting <a href="https://www.google.com/settings/ads" target="_blank" rel="noopener noreferrer">Google Ads Settings</a>. You can also opt out via <a href="http://www.aboutads.info/choices/" target="_blank" rel="noopener noreferrer">aboutads.info</a>.</p>
         <p>For more information about how Google uses data when you visit sites using Google services, see <a href="https://policies.google.com/technologies/partner-sites" target="_blank" rel="noopener noreferrer">Google's Privacy & Terms</a>.</p>
 
@@ -297,7 +300,7 @@
             <li><strong>Objection</strong> — object to our processing of your personal data where we rely on legitimate interest as our legal basis.</li>
             <li><strong>Restriction</strong> — request that we restrict processing of your personal data in certain circumstances.</li>
             <li><strong>Opt-out of personalised advertising</strong> — opt out of personalised ads via <a href="https://www.google.com/settings/ads" target="_blank" rel="noopener noreferrer">Google Ads Settings</a>.</li>
-            <li><strong>Do Not Track</strong> — we honour Do Not Track browser signals where technically feasible.</li>
+            <li><strong>Global Privacy Control</strong> — if your browser sends the Global Privacy Control signal, we treat it as a request to opt out of the sale or sharing of your personal information and of targeted advertising: pages you visit with it on ask Google AdSense for non-personalised ads only. Browsers' older "Do Not Track" setting has no agreed meaning, so we don't rely on it.</li>
         </ul>
         <p>To exercise any of these rights, contact us at <a href="mailto:hello@webdesks.app">hello@webdesks.app</a>. We will respond within 30 days (or as required by applicable law). You may also have the right to lodge a complaint with your local data protection supervisory authority.</p>
         <p><strong>For EEA/UK users (GDPR):</strong> Our legal basis for processing the limited data we collect is legitimate interest (operating and improving WebDesks), our contractual obligation to respond to your contact requests and, if you create an account, performance of our contract with you to provide sign-in and Desk sync (see Section 2.5). For advertising-related processing, Google's and AADS's legal bases are governed by their own policies. You can withdraw consent for personalised ads at any time using the opt-out links above.</p>
@@ -325,6 +328,10 @@
             <li><strong>Right to Non-Discrimination:</strong> We will not deny you service, charge different prices, or provide different service quality if you exercise your CCPA/CPRA rights. All WebDesks tools remain free to use.</li>
         </ul>
         <p>To exercise California privacy rights, contact us at <a href="mailto:hello@webdesks.app">hello@webdesks.app</a> with the subject line "California Privacy Rights Request." We will respond within 45 days as required by CCPA. Requests can be made up to twice per 12-month period at no charge.</p>
+
+        <h3 id="us-states">Texas and Other U.S. States</h3>
+        <p>If you live in Texas, or in another state with a consumer privacy law (such as Colorado, Connecticut, Oregon, Utah or Virginia), you can ask us to confirm whether we process your personal data, to see it, to correct it, to delete it, and to get a portable copy. You can also opt out of the sale of your personal data, targeted advertising and profiling. We don't sell personal data or profile visitors. Personalised ads from Google AdSense can count as targeted advertising: you can opt out with <a href="https://www.google.com/settings/ads" target="_blank" rel="noopener noreferrer">Google Ads Settings</a>, by turning on Global Privacy Control in your browser, or by creating a free account, which turns ads off entirely.</p>
+        <p>Email <a href="mailto:hello@webdesks.app">hello@webdesks.app</a> with "Privacy Request" in the subject. We answer within 45 days. If we turn down your request, you can appeal by replying to our answer, and we will reply to the appeal within 60 days. If you are not satisfied with the appeal, Texas residents can contact the <a href="https://www.texasattorneygeneral.gov/consumer-protection/file-consumer-complaint" target="_blank" rel="noopener noreferrer">Texas Attorney General</a>.</p>
 
         <h2 id="childrens-privacy">11. Children's Privacy</h2>
         <p>WebDesks is not directed to children under the age of 13. You must be at least 13 to create an account (or older where your country requires — for example, 16 in some EU countries unless a parent or guardian consents). We do not knowingly collect personal information from children under 13. If you are a parent or guardian and believe that your child has provided us with personal information, please contact us immediately at <a href="mailto:hello@webdesks.app">hello@webdesks.app</a> and we will take steps to delete that information promptly.</p>
@@ -354,9 +361,11 @@
         </ul>
         <p>We aim to respond to all privacy requests within 30 days.</p>
 
-    </main>
+    </div>
 
     <!-- Footer -->
+    </main>
+
     <footer class="bg-slate-900 text-slate-400 py-10 px-4">
         <div class="max-w-5xl mx-auto">
             <div class="flex flex-col md:flex-row items-center justify-between gap-6 text-sm mb-6">
