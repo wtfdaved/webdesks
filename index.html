@@ -2156,7 +2156,7 @@
                 <div class="flex flex-wrap justify-between items-center gap-3">
                     <div>
                         <h2 class="text-2xl font-black">Scratchpad</h2>
-                        <p class="text-sm text-slate-400">Auto-saved locally. Never leaves your device.</p>
+                        <p class="text-sm text-slate-400">Auto-saved on this device, and synced to your account if you're signed in. It goes nowhere else unless you choose Copy, Share or Save.</p>
                     </div>
                     <div class="flex items-center gap-2 flex-wrap">
                         <!-- Mode toggle -->
@@ -4233,16 +4233,21 @@
                 const text = document.getElementById('note-area').value;
                 const pane = document.getElementById('note-preview-pane');
                 if (!pane) return;
-                if (typeof marked === 'undefined' || typeof hljs === 'undefined') this._loadNoteLibs();
-                if (typeof marked !== 'undefined') {
+                if (typeof marked === 'undefined' || typeof hljs === 'undefined' || typeof DOMPurify === 'undefined') this._loadNoteLibs();
+                // The Markdown is cleaned before it's shown, so pasted HTML can't run
+                // scripts or load anything. Without the cleaner, the note shows as plain text.
+                if (typeof marked !== 'undefined' && typeof DOMPurify !== 'undefined' && DOMPurify.isSupported) {
                     marked.setOptions({ breaks: true, gfm: true });
-                    pane.innerHTML = marked.parse(text || '*Nothing to preview yet. Switch to Write mode and start typing.*');
+                    pane.innerHTML = DOMPurify.sanitize(marked.parse(text || '*Nothing to preview yet. Switch to Write mode and start typing.*'), { FORBID_TAGS: ['style', 'form', 'input', 'button', 'textarea', 'select'], FORBID_ATTR: ['style'] });
                     // Syntax-highlight code blocks within markdown
                     if (typeof hljs !== 'undefined') {
                         pane.querySelectorAll('pre code').forEach(el => hljs.highlightElement(el));
                     }
                 } else {
-                    pane.innerHTML = `<pre style="white-space:pre-wrap;font-family:inherit">${text.replace(/</g,'&lt;')}</pre>`;
+                    const pre = document.createElement('pre');
+                    pre.style.cssText = 'white-space:pre-wrap;font-family:inherit';
+                    pre.textContent = text;
+                    pane.replaceChildren(pre);
                 }
             },
 
@@ -4264,13 +4269,15 @@
                 }
             },
 
-            // Marked + highlight.js are only needed for Preview / Code mode.
+            // Marked, highlight.js and DOMPurify are only needed for Preview / Code mode.
             _loadNoteLibs() {
                 if (this._noteLibs) return this._noteLibs;
-                this._noteLibs = Promise.all([this._loadScript(this.LAZY_LIBS.marked), this._loadScript(this.LAZY_LIBS.hljs)])
-                    .then(() => {
+                this._noteLibs = Promise.allSettled([this._loadScript(this.LAZY_LIBS.marked), this._loadScript(this.LAZY_LIBS.hljs), this._loadScript(this.LAZY_LIBS.purify)])
+                    .then(r => {
                         if (this.noteMode === 'preview') this._renderMarkdownPreview();
                         if (this.noteMode === 'code') this.updateCodeHighlight();
+                        // A library that didn't load is tried again next time, not in a loop.
+                        if (r.some(x => x.status === 'rejected')) this._noteLibs = null;
                     })
                     .catch(() => { this._noteLibs = null; });
                 return this._noteLibs;
@@ -6205,6 +6212,7 @@
                 pdflib: 'https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js',
                 marked: 'https://cdn.jsdelivr.net/npm/marked@12/marked.min.js',
                 hljs: 'https://cdn.jsdelivr.net/npm/highlight.js@11/lib/highlight.min.js',
+                purify: '/vendor/purify.min.js',
                 ffmpeg: 'https://unpkg.com/@ffmpeg/ffmpeg@0.11.6/dist/ffmpeg.min.js'
             },
 
