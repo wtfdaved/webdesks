@@ -102,6 +102,12 @@ const networkFirst = (e, fallbacks = []) => e.respondWith(
       const hit = await caches.match(key, { ignoreSearch: key !== e.request });
       if (hit) return hit;
     }
+    // The app's own scripts carry a version tag (?v=…) that changes with
+    // each release. Offline, any saved copy of the same file will do.
+    if (new URL(e.request.url).origin === self.location.origin) {
+      const same = await caches.match(e.request, { ignoreSearch: true });
+      if (same) return same;
+    }
     return Response.error();
   })
 );
