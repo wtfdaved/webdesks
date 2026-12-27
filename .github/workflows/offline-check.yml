@@ -18,3 +18,5 @@ jobs:
           node-version: '20'
       - name: Check what the app shows offline
         run: node .github/scripts/check-offline.cjs
+      - name: Check the version tags on the app's scripts
+        run: node .github/scripts/asset-versions.cjs

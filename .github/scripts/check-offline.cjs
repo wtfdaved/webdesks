@@ -13,6 +13,7 @@ const caches = {
   keys: async () => [], delete: async () => true,
 };
 let handler;
+Resp.error = () => ({ type: 'error' });
 const ctx = { URL, Request: class { constructor(u) { this.url = u; } }, Response: Resp, caches, fetch: () => Promise.reject(new Error('offline')), console, Promise, Set };
 ctx.self = { addEventListener: (t, f) => { if (t === 'fetch') handler = f; }, location: { origin: ORIGIN }, skipWaiting() {}, clients: { claim() {} } };
 vm.createContext(ctx);
@@ -53,6 +54,17 @@ const cases = [
   for (const [name, url, want] of cases) {
     const got = await load(url);
     const g = /You're offline/.test(String(got)) ? 'NOTE' : got;
+    const ok = g === want; if (!ok) fails++;
+    console.log(ok ? 'PASS' : 'FAIL', name, ok ? '' : `got ${g} want ${want}`);
+  }
+  // The app's scripts carry a version tag; offline, the saved copy answers.
+  saved('/money.js', 'MONEY-JS');
+  for (const [name, url, want] of [
+    ['versioned script from the saved copy', '/money.js?v=4b0b81da', 'MONEY-JS'],
+    ['script never saved stays an error', '/no-such-file.js?v=12345678', 'ERROR'],
+  ]) {
+    const got = await load(url, 'no-cors');
+    const g = got && got.type === 'error' ? 'ERROR' : got;
     const ok = g === want; if (!ok) fails++;
     console.log(ok ? 'PASS' : 'FAIL', name, ok ? '' : `got ${g} want ${want}`);
   }
