@@ -295,7 +295,9 @@
         // 4. REMINDERS
         // ═══════════════════════════════════════════════════════════
         _reminderPrefs() {
-            return Object.assign({ on: false, lead: 10, bills: true, chores: true }, readLocal('wd_reminder_prefs', {}));
+            // care: Self Care reminders (meds, skincare, refills). names: show item names in
+            // system notifications; off by default so a lock screen only says "WebDesks reminder".
+            return Object.assign({ on: false, lead: 10, bills: true, chores: true, care: true, names: false }, readLocal('wd_reminder_prefs', {}));
         },
 
         _reminderDue() {
@@ -352,7 +354,9 @@
         _notify(r) {
             if ('Notification' in window && Notification.permission === 'granted' && document.hidden) {
                 try {
-                    const n = new Notification(r.title, { body: r.body, tag: r.key, icon: 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text y=".9em" font-size="90">🖥️</text></svg>' });
+                    // Private reminders (Self Care) show a plain title on the lock screen unless names are turned on.
+                    const plain = r.private && !this._reminderPrefs().names;
+                    const n = new Notification(plain ? '🔔 WebDesks reminder' : r.title, { body: plain ? 'Open WebDesks to see it.' : r.body, tag: r.key, icon: 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text y=".9em" font-size="90">🖥️</text></svg>' });
                     n.onclick = () => { window.focus(); this.switchTab(r.tab); n.close(); };
                     return;
                 } catch (e) { /* fall through to the in-app alert */ }
@@ -399,7 +403,9 @@
                 </label>
                 ${this._field('Heads-up before timed tasks & events', `<select id="rm-lead" class="${this._inputCls}">${[0, 5, 10, 15, 30, 60].map(m => `<option value="${m}" ${p.lead === m ? 'selected' : ''}>${m ? m + ' minutes before' : 'At the time'}</option>`).join('')}</select>`)}
                 <label class="flex items-center gap-2 mb-2 text-sm"><input id="rm-bills" type="checkbox" ${p.bills ? 'checked' : ''} class="w-4 h-4 accent-indigo-600"> Bills due today or tomorrow (9 AM)</label>
-                <label class="flex items-center gap-2 mb-4 text-sm"><input id="rm-chores" type="checkbox" ${p.chores ? 'checked' : ''} class="w-4 h-4 accent-indigo-600"> Chore time (your chore window in Chores)</label>
+                <label class="flex items-center gap-2 mb-2 text-sm"><input id="rm-chores" type="checkbox" ${p.chores ? 'checked' : ''} class="w-4 h-4 accent-indigo-600"> Chore time (your chore window in Chores)</label>
+                <label class="flex items-center gap-2 mb-2 text-sm"><input id="rm-care" type="checkbox" ${p.care !== false ? 'checked' : ''} class="w-4 h-4 accent-indigo-600"> Self Care (meds, skincare and refill alerts)</label>
+                <label class="flex items-start gap-2 mb-4 text-sm"><input id="rm-names" type="checkbox" ${p.names ? 'checked' : ''} class="w-4 h-4 mt-0.5 accent-indigo-600"><span>Show Self Care item names in system notifications<span class="block text-xs text-slate-500">Off: the lock screen just says “WebDesks reminder”, so no one nearby sees what it's for.</span></span></label>
                 <p class="text-xs text-slate-500 mb-4">${perm === 'granted' ? '✅ System notifications are on for this browser.' : perm === 'denied' ? 'System notifications are blocked in your browser settings, so reminders appear inside WebDesks with a chime.' : supported ? 'We\'ll ask your browser for permission so reminders can pop up even when this tab is in the background.' : 'This browser can\'t show system notifications here (on iPhone, add WebDesks to your Home Screen first), so reminders appear inside WebDesks with a chime.'} Reminders work while WebDesks is open in a tab or installed as an app.</p>
                 <div class="flex justify-between gap-2">
                     <button id="rm-test" class="${this._ghostBtnCls} text-sm">Send a test</button>
@@ -407,12 +413,15 @@
                 </div>`, wrap => {
                 wrap.querySelector('#rm-test').onclick = () => this._notify({ key: 'test', title: '🔔 This is a WebDesks reminder', body: 'Looks good!', tab: 'today' });
                 wrap.querySelector('#rm-save').onclick = async () => {
-                    const next = {
+                    // Keep any other saved choices; only change what this window shows.
+                    const next = Object.assign({}, readLocal('wd_reminder_prefs', {}), {
                         on: wrap.querySelector('#rm-on').checked,
                         lead: Number(wrap.querySelector('#rm-lead').value),
                         bills: wrap.querySelector('#rm-bills').checked,
-                        chores: wrap.querySelector('#rm-chores').checked
-                    };
+                        chores: wrap.querySelector('#rm-chores').checked,
+                        care: wrap.querySelector('#rm-care').checked,
+                        names: wrap.querySelector('#rm-names').checked
+                    });
                     localStorage.setItem('wd_reminder_prefs', JSON.stringify(next));
                     if (next.on && supported && Notification.permission === 'default') {
                         try { await Notification.requestPermission(); } catch (e) {}
