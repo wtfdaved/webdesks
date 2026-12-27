@@ -57,6 +57,15 @@ eq('one amount column wins', g(['Posting Date', 'Transaction Date', 'Description
 eq('description before account name', g(['Account Name', 'Date', 'Description', 'Amount']), { date: 1, desc: 2, amount: 3, debit: -1, credit: -1 });
 eq('balance is never the amount', g(['Date', 'Memo', 'Balance']).amount, -1);
 
+// Finding the header row.
+const rowsOf = t => plain(app._parseCSV(t));
+eq('header: Dutch file with a data row that says "date"', app._importHeaderRow(rowsOf('Datum;Omschrijving;Bedrag;Saldo\n05/01/2027;"Bakker, De Hoek";-3,20;100,00\n30/02/2027;Bad date;-5,00;0\n')), 0);
+eq('header: account lines before the header', app._importHeaderRow(rowsOf('Account,Checking 1234\nExported,2027-01-10\n\nDate,Description,Amount\n2027-01-05,Update date fee,-1\n')), 2);
+eq('header: plain US file', app._importHeaderRow(rowsOf('Date,Description,Amount\n2027-01-05,Coffee,-4.50\n')), 0);
+eq('header: description column holds the word date', app._importHeaderRow(rowsOf('Posted,Details,Debit,Credit\n01/05/2027,Due date reminder fee,2.00,\n')), 0);
+eq('Spanish column names', g(['Fecha', 'Descripción', 'Importe', 'Saldo']), { date: 0, desc: 1, amount: 2, debit: -1, credit: -1 });
+eq('Dutch column names, balance not the amount', g(['Datum', 'Omschrijving', 'Bedrag', 'Saldo']), { date: 0, desc: 1, amount: 2, debit: -1, credit: -1 });
+
 // Planning an import.
 const opts = o => Object.assign({ date: 0, desc: 1, amount: 2, debit: -1, credit: -1, cat: -1, flip: false, order: 'mdy', acct: '', dedupe: true }, o);
 const amounts = p => p.ready.map(t => t.amount);

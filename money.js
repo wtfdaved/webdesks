@@ -680,23 +680,38 @@
         // whole words, so "Running Balance" is never read as a credit column
         // and "Outstanding Balance" never as a debit one.
         _importGuess(header) {
-            const norm = h => String(h || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+            const norm = h => String(h || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
             const H = header.map(norm);
             const words = h => h.split(' ');
-            const notBal = h => !/\b(balance|bal|total|running|type|status|reference|ref|id|number|no|code)\b/.test(h);
+            const notBal = h => !/\b(balance|bal|saldo|solde|total|running|type|tipo|status|reference|ref|id|number|no|code)\b/.test(h);
             const pick = test => H.findIndex(h => h && test(h));
             const DEBIT = new Set(['debit', 'debits', 'withdrawal', 'withdrawals', 'money out', 'out', 'paid out', 'debit amount', 'amount debit', 'debit amt', 'withdrawal amount', 'charges', 'charge']);
             const CREDIT = new Set(['credit', 'credits', 'deposit', 'deposits', 'money in', 'in', 'paid in', 'credit amount', 'amount credit', 'credit amt', 'deposit amount', 'payments', 'payment']);
             const g = {
-                date: (() => { const i = pick(h => /\b(transaction|trans|txn)\b/.test(h) && words(h).includes('date')); return i >= 0 ? i : pick(h => words(h).includes('date') || words(h).includes('posted')); })(),
-                desc: (() => { for (const w of ['description', 'payee', 'merchant', 'narrative', 'particulars', 'details', 'memo', 'name']) { const i = pick(h => new RegExp(`\\b${w}\\b`).test(h)); if (i >= 0) return i; } return -1; })(),
-                amount: pick(h => notBal(h) && (h === 'amount' || h === 'value' || /\bamount\b/.test(h)) && !/\b(debit|credit|withdrawal|deposit|in|out)\b/.test(h)),
+                date: (() => { const i = pick(h => /\b(transaction|trans|txn)\b/.test(h) && words(h).includes('date')); return i >= 0 ? i : pick(h => /\b(date|posted|fecha|datum|data)\b/.test(h)); })(),
+                desc: (() => { for (const w of ['description', 'descripcion', 'concepto', 'omschrijving', 'beschreibung', 'libelle', 'payee', 'merchant', 'narrative', 'particulars', 'details', 'memo', 'name']) { const i = pick(h => new RegExp(`\\b${w}\\b`).test(h)); if (i >= 0) return i; } return -1; })(),
+                amount: pick(h => notBal(h) && (h === 'value' || /\b(amount|importe|monto|bedrag|betrag|montant|valor)\b/.test(h)) && !/\b(debit|credit|withdrawal|deposit|in|out)\b/.test(h)),
                 debit: pick(h => DEBIT.has(h)),
                 credit: pick(h => CREDIT.has(h)),
                 cat: pick(h => /\bcategory\b/.test(h))
             };
             if (g.amount >= 0) { g.debit = -1; g.credit = -1; }
             return g;
+        },
+        // Which row holds the column names: among the top rows, the first with
+        // two or more cells where every cell is text (no amounts or dates),
+        // preferring one that has a date column. Bank files often start with a
+        // line or two about the account, and a data row can say "date" in its
+        // description, so neither is taken for the header.
+        _importHeaderRow(rows) {
+            const isText = c => c && this._num(c) == null && !this._parseDate(c) && !/^\d+([\/.-]\d+)+$/.test(c.trim());
+            const top = rows.slice(0, 20);
+            const allText = r => { const cells = r.filter(c => String(c || '').trim()); return cells.length >= 2 && cells.every(isText); };
+            const g = r => this._importGuess(r);
+            let hi = top.findIndex(r => allText(r) && g(r).date >= 0);
+            if (hi < 0) hi = top.findIndex(allText);
+            if (hi < 0) hi = rows.findIndex(r => r.filter(isText).length >= 2);
+            return hi < 0 ? 0 : hi;
         },
         // Guesses month/day or day/month from the whole file: any first number
         // over 12 means day/month, any second number over 12 means month/day.
@@ -758,12 +773,7 @@
         _importMapUI(el, rows, fname) {
             if (rows.incomplete) { el.innerHTML = '<p class="text-rose-500 text-sm">That file ends in the middle of a quoted field, so it may be cut off. Download it again from your bank and try once more. Nothing was imported.</p>'; return; }
             if (rows.length < 2) { el.innerHTML = '<p class="text-rose-500 text-sm">That file looks empty.</p>'; return; }
-            // Header row: the first of the top rows with a date-like column name,
-            // otherwise the first with two or more cells that aren't amounts.
-            const textCells = r => r.filter(c => c && this._num(c) == null && !this._parseDate(c)).length;
-            let hi = rows.slice(0, 20).findIndex(r => r.some(c => /\b(date|posted)\b/i.test(c)) && textCells(r) >= 2);
-            if (hi < 0) hi = rows.findIndex(r => textCells(r) >= 2);
-            if (hi < 0) hi = 0;
+            const hi = this._importHeaderRow(rows);
             const data = rows.slice(hi + 1).filter(r => r.length >= 2);
             const guess = this._importGuess(rows[hi]);
             const order = this._importDateOrder(data.map(r => r[guess.date]));
