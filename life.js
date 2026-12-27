@@ -981,24 +981,42 @@
             const stamp = new Date().toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z';
             const dt = s => s.replace(/[-:]/g, '') + (s.length > 10 ? '00' : '');
             const escI = s => String(s || '').replace(/[\\;,]/g, m => '\\' + m).replace(/\n/g, '\\n');
+            // Monthly and quarterly repeats on the 29th-31st land on the last day of
+            // shorter months in WebDesks; BYMONTHDAY + BYSETPOS=-1 tells other calendar
+            // apps the same thing instead of skipping those months.
+            const monthEnd = (rule, date) => {
+                const day = +date.slice(8, 10);
+                if (day < 29) return rule;
+                const days = []; for (let d = 28; d <= day; d++) days.push(d);
+                return `${rule};BYMONTHDAY=${days.join(',')};BYSETPOS=-1`;
+            };
             const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//WebDesks//Planner//EN'];
             this.calEvents.forEach(e => {
                 lines.push('BEGIN:VEVENT', `UID:${e.id}@webdesks.app`, `DTSTAMP:${stamp}`, `SUMMARY:${escI(e.title)}`);
                 if (e.allDay) {
                     lines.push(`DTSTART;VALUE=DATE:${dt(e.start)}`, `DTEND;VALUE=DATE:${dt(addDays(e.end || e.start, 1))}`);
                 } else {
-                    lines.push(`DTSTART:${dt(e.start)}`, `DTEND:${dt(e.end || e.start)}`);
+                    lines.push(`DTSTART:${dt(e.start)}`);
+                    // A zero-length event gets no end, rather than an end equal to its start.
+                    if (e.end && e.end > e.start) lines.push(`DTEND:${dt(e.end)}`);
                 }
                 if (e.notes) lines.push(`DESCRIPTION:${escI(e.notes)}`);
                 if (e.repeat && e.repeat.freq) {
-                    const r = { daily: 'FREQ=DAILY', weekdays: 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR', weekly: 'FREQ=WEEKLY', biweekly: 'FREQ=WEEKLY;INTERVAL=2', monthly: 'FREQ=MONTHLY', yearly: 'FREQ=YEARLY' }[e.repeat.freq];
-                    if (r) lines.push(`RRULE:${r}${e.repeat.until ? ';UNTIL=' + dt(e.repeat.until) : ''}`);
+                    let r = { daily: 'FREQ=DAILY', weekdays: 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR', weekly: 'FREQ=WEEKLY', biweekly: 'FREQ=WEEKLY;INTERVAL=2', monthly: 'FREQ=MONTHLY', yearly: 'FREQ=YEARLY' }[e.repeat.freq];
+                    if (r && e.repeat.freq === 'monthly') r = monthEnd(r, e.start);
+                    // The end of a repeat uses the same kind of value as the start: a date
+                    // for all-day events, the end of that day for timed ones.
+                    const until = e.repeat.until ? ';UNTIL=' + (e.allDay ? dt(e.repeat.until) : dt(e.repeat.until) + 'T235900') : '';
+                    if (r) lines.push(`RRULE:${r}${until}`);
                     (e.repeat.skip || []).forEach(d => lines.push(e.allDay ? `EXDATE;VALUE=DATE:${dt(d)}` : `EXDATE:${dt(d + e.start.slice(10))}`));
                 }
                 lines.push('END:VEVENT');
             });
             this.bills.forEach(b => {
-                const rule = { weekly: 'FREQ=WEEKLY', biweekly: 'FREQ=WEEKLY;INTERVAL=2', monthly: 'FREQ=MONTHLY', quarterly: 'FREQ=MONTHLY;INTERVAL=3', yearly: 'FREQ=YEARLY' }[b.freq];
+                let rule = { weekly: 'FREQ=WEEKLY', biweekly: 'FREQ=WEEKLY;INTERVAL=2', monthly: 'FREQ=MONTHLY', quarterly: 'FREQ=MONTHLY;INTERVAL=3', yearly: 'FREQ=YEARLY' }[b.freq];
+                if (rule && (b.freq === 'monthly' || b.freq === 'quarterly')) rule = monthEnd(rule, b.due);
+                // A Feb 29 yearly bill shows on Feb 28 in other years, as in WebDesks.
+                if (rule && b.freq === 'yearly' && String(b.due).slice(5) === '02-29') rule = 'FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=28,29;BYSETPOS=-1';
                 lines.push('BEGIN:VEVENT', `UID:bill-${b.id}@webdesks.app`, `DTSTAMP:${stamp}`, `SUMMARY:${escI(`💲 ${b.name} ${money(b.amount)}`)}`,
                     `DTSTART;VALUE=DATE:${dt(b.due)}`, `DTEND;VALUE=DATE:${dt(addDays(b.due, 1))}`);
                 if (rule) lines.push(`RRULE:${rule}`);
