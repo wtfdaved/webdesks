@@ -244,11 +244,11 @@
                         if (now >= t && now - t < 3 * 3600000) {
                             const meds = list.filter(d => d.item.kind !== 'skincare');
                             const skin = list.filter(d => d.item.kind === 'skincare');
-                            due.push({ key: `care-${slot}-${today}`, title: `${meds.length ? '💊' : '🧴'} ${slot.charAt(0).toUpperCase() + slot.slice(1)}: ${list.length} to do`, body: [...meds, ...skin].slice(0, 4).map(d => d.item.name + (d.item.dose ? ` ${d.item.dose}` : '')).join(', '), tab: 'selfcare' });
+                            due.push({ key: `care-${slot}-${today}`, title: `${meds.length ? '💊' : '🧴'} ${slot.charAt(0).toUpperCase() + slot.slice(1)}: ${list.length} to do`, body: [...meds, ...skin].slice(0, 4).map(d => d.item.name + (d.item.dose ? ` ${d.item.dose}` : '')).join(', '), tab: 'selfcare', private: true });
                         }
                     });
                     if (now.getHours() >= 10 && now.getHours() < 20) {
-                        this._careAlerts().filter(a => a.tone === 'bad' || /left|refill/.test(a.text)).slice(0, 3).forEach(a => due.push({ key: `care-alert-${a.text.slice(0, 40)}-${today}`, title: `${a.icon} ${a.text}`, body: 'Self Care', tab: 'selfcare' }));
+                        this._careAlerts().filter(a => a.tone === 'bad' || /left|refill/.test(a.text)).slice(0, 3).forEach(a => due.push({ key: `care-alert-${a.text.slice(0, 40)}-${today}`, title: `${a.icon} ${a.text}`, body: 'Self Care', tab: 'selfcare', private: true }));
                     }
                 }
                 if (this.money && prefs.bills !== false && now.getHours() >= 9 && now.getHours() < 21) {
