@@ -68,6 +68,31 @@ const feed = app._calFeed(new Date(2027, 0, 1), new Date(2027, 4, 1)).filter(e =
 eq('Calendar: month-end sub', feed.filter(e => /Cal/.test(e.title)).map(e => e.start), ['2027-01-31', '2027-02-28', '2027-03-31', '2027-04-30']);
 eq('Calendar: trial shows once', feed.filter(e => /Trial/.test(e.title)).map(e => e.start), ['2027-01-10']);
 
+// Paychecks (moneyplus.js) use the same anchored rule.
+app.bills = [];
+const pay = (freq, next) => { app.money.prefs.pay = { amount: 1000, freq, next }; };
+pay('monthly', '2027-01-31');
+eq('Paycheck monthly on the 31st', app._paydaysBetween('2027-01-01', '2027-05-31'), ['2027-01-31', '2027-02-28', '2027-03-31', '2027-04-30', '2027-05-31']);
+pay('monthly', '2027-01-30');
+eq('Paycheck monthly on the 30th', app._paydaysBetween('2027-01-01', '2027-03-31'), ['2027-01-30', '2027-02-28', '2027-03-30']);
+pay('monthly', '2027-01-15');
+eq('Paycheck mid-month unchanged', app._paydaysBetween('2027-01-01', '2027-03-31'), ['2027-01-15', '2027-02-15', '2027-03-15']);
+pay('weekly', '2015-01-02');
+const pw = app._paydaysBetween('2027-01-01', '2027-01-31');
+eq('Paycheck weekly from 2015: only Fridays in range', pw, ['2027-01-01', '2027-01-08', '2027-01-15', '2027-01-22', '2027-01-29']);
+pay('biweekly', '2018-03-09');
+const pb = app._paydaysBetween('2027-01-01', '2027-02-28');
+eq('Paycheck biweekly from 2018: only dates in range', pb, ['2027-01-01', '2027-01-15', '2027-01-29', '2027-02-12', '2027-02-26']);
+pay('semimonthly', '2026-12-05');
+eq('Paycheck twice a month from the 5th', app._paydaysBetween('2026-12-01', '2027-01-31'), ['2026-12-05', '2026-12-15', '2027-01-01', '2027-01-15']);
+pay('semimonthly', '2012-07-15');
+eq('Paycheck twice a month from 2012', app._paydaysBetween('2027-01-01', '2027-02-28'), ['2027-01-01', '2027-01-15', '2027-02-01', '2027-02-15']);
+eq('Paycheck nothing before the first payday', app._paydaysBetween('2011-01-01', '2012-07-14'), []);
+pay('biweekly', '2027-01-08');
+eq('Paycheck first date kept', app._paydaysBetween('2027-01-01', '2027-01-31'), ['2027-01-08', '2027-01-22']);
+delete app.money.prefs.pay;
+eq('No paycheck set', app._paydaysBetween('2027-01-01', '2027-01-31'), []);
+
 // Old saved data shape still reads (no new fields needed).
 eq('no localStorage writes during tests', Object.keys(store).filter(k => k.startsWith('wd_money')), []);
 console.log(fails ? `${fails} failed` : 'all passed');

@@ -59,13 +59,38 @@
     document.head.appendChild(st);
 
     const PAY_FREQ = { weekly: ['Weekly', 52 / 12], biweekly: ['Every 2 weeks', 26 / 12], semimonthly: ['Twice a month (1st & 15th)', 2], monthly: ['Monthly', 1] };
-    const nextPay = (d, f) => {
-        const x = parse(d);
-        if (f === 'weekly') x.setDate(x.getDate() + 7);
-        else if (f === 'biweekly') x.setDate(x.getDate() + 14);
-        else if (f === 'semimonthly') { if (x.getDate() < 15) x.setDate(15); else { x.setMonth(x.getMonth() + 1, 1); } }
-        else x.setMonth(x.getMonth() + 1);
-        return ymd(x);
+    // Paydays from the first entered date. Weekly and every-2-weeks count days
+    // from that date; monthly keeps its day of the month and uses the last day
+    // of shorter months (the same rule as Bills); twice a month is the 1st and
+    // 15th after the first payday. Only dates inside from..to come back, however
+    // long ago the first payday was.
+    const DAY = 864e5;
+    const dayNum = d => Math.round(Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)) / DAY);
+    const fromNum = n => new Date(n * DAY).toISOString().slice(0, 10);
+    const paydaysIn = (anchor, f, from, to, renewals) => {
+        const out = [];
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(String(anchor)) || !from || !to || from > to) return out;
+        if (f === 'weekly' || f === 'biweekly') {
+            const step = f === 'weekly' ? 7 : 14, a = dayNum(anchor);
+            let k = anchor < from ? Math.ceil((dayNum(from) - a) / step) : 0;
+            for (let g = 0; g < 2000; g++, k++) { const d = fromNum(a + step * k); if (d > to) break; if (d >= from) out.push(d); }
+            return out;
+        }
+        if (f === 'semimonthly') {
+            if (anchor >= from && anchor <= to) out.push(anchor);
+            const start = anchor > from ? anchor : from;
+            let y = +start.slice(0, 4), m = +start.slice(5, 7);
+            for (let g = 0; g < 2000; g++) {
+                for (const day of ['01', '15']) {
+                    const d = `${y}-${String(m).padStart(2, '0')}-${day}`;
+                    if (d > to) return out;
+                    if (d > anchor && d >= from) out.push(d);
+                }
+                if (++m > 12) { m = 1; y++; }
+            }
+            return out;
+        }
+        return renewals ? renewals(anchor, 'monthly', from, to) : out;
     };
     // Spending that isn't a fixed bill — used to estimate everyday spending.
     const FIXED = new Set(['Housing', 'Utilities', 'Phone & internet', 'Subscriptions', 'Insurance', 'Debt payments', 'Taxes']);
@@ -82,11 +107,7 @@
         _paydaysBetween(from, to) {
             const p = this.money?.prefs?.pay;
             if (!p || !(p.amount > 0) || !p.next) return [];
-            const out = [];
-            let d = p.next, guard = 0;
-            while (d < from && guard++ < 500) d = nextPay(d, p.freq);
-            while (d <= to && guard++ < 1000) { out.push(d); d = nextPay(d, p.freq); }
-            return out;
+            return paydaysIn(p.next, p.freq, from, to, this._renewalsBetween);
         },
         openPaySchedule() {
             const p = this.money.prefs.pay || { amount: '', freq: 'biweekly', next: addDays(todayStr(), 7) };
