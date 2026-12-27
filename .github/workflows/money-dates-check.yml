@@ -20,3 +20,5 @@ jobs:
         run: node .github/scripts/check-money-dates.cjs
       - name: Check bank file imports
         run: node .github/scripts/check-money-import.cjs
+      - name: Check calendar export dates
+        run: node .github/scripts/check-calendar-export.cjs
