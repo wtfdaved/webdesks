@@ -105,6 +105,39 @@ const networkFirst = (e, fallbacks = []) => e.respondWith(
   })
 );
 
+// Offline page loads. A saved copy of the exact page comes first (with or
+// without its tracking tags, and with or without the .html / ending slash).
+// Only the planner and tool pages fall back to the saved planner; any other
+// page that isn't saved yet gets a plain offline note instead of the wrong page.
+const isAppPath = p => p === '/' || p === '/index.html' || p === '/tools' || p.startsWith('/tools/');
+const offlineNote = () => new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>You're offline | WebDesks</title><style>body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#f8fafc;color:#334155;margin:0;display:flex;min-height:100vh;align-items:center;justify-content:center;padding:1.5rem;box-sizing:border-box}main{max-width:26rem;text-align:center}h1{font-size:1.5rem;color:#1e293b;margin:0 0 .5rem}p{line-height:1.5;margin:0 0 1rem}a{display:inline-block;background:#4f46e5;color:#fff;text-decoration:none;font-weight:700;padding:.6rem 1.1rem;border-radius:.75rem}@media(prefers-color-scheme:dark){body{background:#0f172a;color:#cbd5e1}h1{color:#f1f5f9}}</style></head><body><main><h1>You're offline</h1><p>This page isn't saved on this device yet. Your planner and tools still work offline, and this page will load once you're back online.</p><a href="/">Open your planner</a></main></body></html>`, { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } });
+// A saved response that came through a redirect can't answer a page load as is.
+const clean = r => r && r.redirected ? r.blob().then(b => new Response(b, { status: r.status, statusText: r.statusText, headers: r.headers })) : r;
+const navigate = e => {
+  const url = new URL(e.request.url), p = url.pathname;
+  e.respondWith(fetch(e.request).then(res => {
+    if (res && res.ok) {
+      const clone = res.clone();
+      caches.open(CACHE_VERSION).then(c => c.put(e.request, clone));
+    }
+    return res;
+  }).catch(async () => {
+    const exact = await caches.match(e.request);
+    if (exact) return clean(exact);
+    const bare = p.replace(/\/+$/, '') || '/';
+    const alts = [...new Set([p, bare, bare + '/', bare + '.html', bare + '/index.html', bare.replace(/\.html$/, ''), bare.replace(/\/index\.html$/, '/')])];
+    for (const alt of alts) {
+      const hit = await caches.match(new Request(url.origin + alt), { ignoreSearch: true });
+      if (hit) return clean(hit);
+    }
+    if (isAppPath(p)) {
+      const app = await caches.match('/index.html') || await caches.match('/');
+      if (app) return clean(app);
+    }
+    return offlineNote();
+  }));
+};
+
 const CDN = ['cdn.tailwindcss.com', 'unpkg.com', 'cdn.jsdelivr.net', 'fonts.googleapis.com', 'fonts.gstatic.com'];
 
 self.addEventListener('fetch', (e) => {
@@ -120,9 +153,7 @@ self.addEventListener('fetch', (e) => {
     // The private trading terminal is never cached on the device.
     if (url.pathname === '/trade' || url.pathname.startsWith('/trade/')) return;
     if (req.mode !== 'navigate') return networkFirst(e);
-    // Offline pages: the pretty URL, its .html / index.html file, then the app.
-    const p = url.pathname;
-    return networkFirst(e, [p.endsWith('/') ? p + 'index.html' : p + '.html', '/index.html']);
+    return navigate(e);
   }
   // CDN libraries (jsdelivr serves the lazily-loaded bundles) are cached so
   // the tools keep working offline after the first visit.
