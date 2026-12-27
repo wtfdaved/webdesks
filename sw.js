@@ -29,6 +29,7 @@ const STATIC_ASSETS = [
   '/profile-editor.js',
   '/u-page.js',
   '/vendor/qrcode.js',
+  '/vendor/purify.min.js',
   '/polish.js',
   '/essentials.js',
   '/adhd.js',
