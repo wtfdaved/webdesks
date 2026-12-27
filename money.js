@@ -604,28 +604,144 @@
         removeRule(i) { this.money.rules.splice(i, 1); this._saveMoney('rules'); this.renderMoneyTab(); },
 
         // ── CSV import / export ─────────────────────────────────────
+        // Splits a bank file into rows. The separator (comma, semicolon or tab)
+        // comes from the first line's unquoted characters, so a semicolon file
+        // with "Shop, Inc" or 12,50 in it still reads right. Quoted fields can
+        // hold separators, quotes ("") and line breaks. A file that ends inside
+        // an open quote is marked incomplete rather than read half way.
         _parseCSV(text) {
+            text = String(text || '').replace(/^\uFEFF/, '');
+            const first = (() => { let q = false; const n = { ',': 0, ';': 0, '\t': 0 }; for (let i = 0; i < text.length; i++) { const c = text[i]; if (c === '"') q = !q; else if (!q && (c === '\n' || c === '\r')) { if (n[','] + n[';'] + n['\t']) break; } else if (!q && c in n) n[c]++; } return n; })();
+            const sep = first[';'] > first[','] && first[';'] >= first['\t'] ? ';' : first['\t'] > first[','] ? '\t' : ',';
             const rows = []; let row = [], cell = '', q = false;
             for (let i = 0; i < text.length; i++) {
                 const c = text[i];
                 if (q) { if (c === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += c; }
-                else if (c === '"') q = true;
-                else if (c === ',' || c === ';' && !text.includes(',')) { row.push(cell); cell = ''; }
+                else if (c === '"' && !cell.trim()) { cell = ''; q = true; }
+                else if (c === sep) { row.push(cell); cell = ''; }
                 else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(cell); if (row.some(x => x.trim())) rows.push(row); row = []; cell = ''; }
                 else cell += c;
             }
             row.push(cell); if (row.some(x => x.trim())) rows.push(row);
-            return rows.map(r => r.map(x => x.trim()));
+            const out = rows.map(r => r.map(x => x.trim()));
+            out.sep = sep;
+            out.incomplete = q;
+            return out;
         },
-        _parseDate(s) {
-            s = String(s).trim();
-            let m = s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/);
-            if (m) return `${m[1]}-${pad(m[2])}-${pad(m[3])}`;
-            m = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})/);
-            if (m) { const y = m[3].length === 2 ? '20' + m[3] : m[3]; const a = +m[1], b = +m[2]; return a > 12 ? `${y}-${pad(b)}-${pad(a)}` : `${y}-${pad(a)}-${pad(b)}`; }
-            const d = new Date(s); return isNaN(d) ? null : ymd(d);
+        // A calendar date from a bank file, or null. Accepts 2027-01-31 (with an
+        // optional time), 1/31/2027 or 31/1/2027 and "Jan 31, 2027". order picks
+        // month/day ('mdy') or day/month ('dmy') for dates like 03/04/2027; a
+        // first number over 12 is always the day. Feb 30, month 13 and Feb 29 in
+        // a non-leap year are rejected, as is extra text after the date.
+        _parseDate(s, order) {
+            s = String(s == null ? '' : s).trim();
+            const ok = (y, m, d) => { y = +y; m = +m; d = +d; if (!(y >= 1900 && y <= 2200) || !(m >= 1 && m <= 12) || !(d >= 1)) return null; if (d > new Date(y, m, 0).getDate()) return null; return `${y}-${pad(m)}-${pad(d)}`; };
+            const time = '(?:[T ]\\d{1,2}:\\d{2}(?::\\d{2}(?:\\.\\d+)?)?(?:\\s*[AaPp][Mm])?(?:Z|[+-]\\d{2}:?\\d{2})?)?';
+            let m = s.match(new RegExp(`^(\\d{4})[-/.](\\d{1,2})[-/.](\\d{1,2})${time}$`));
+            if (m) return ok(m[1], m[2], m[3]);
+            m = s.match(new RegExp(`^(\\d{1,2})[-/.](\\d{1,2})[-/.](\\d{2}|\\d{4})${time}$`));
+            if (m) {
+                const y = m[3].length === 2 ? '20' + m[3] : m[3], a = +m[1], b = +m[2];
+                if (a > 12) return ok(y, b, a);
+                if (b > 12) return ok(y, a, b);
+                return order === 'dmy' ? ok(y, b, a) : ok(y, a, b);
+            }
+            const MON = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, sept: 9, oct: 10, nov: 11, dec: 12 };
+            m = s.match(/^([A-Za-z]{3,9})\.?\s+(\d{1,2}),?\s+(\d{4})$/);
+            if (m) { const mo = MON[m[1].toLowerCase()] || MON[m[1].toLowerCase().slice(0, 3)]; return mo ? ok(m[3], mo, m[2]) : null; }
+            m = s.match(/^(\d{1,2})[\s-]+([A-Za-z]{3,9})\.?[\s-]+(\d{4})$/);
+            if (m) { const mo = MON[m[2].toLowerCase()] || MON[m[2].toLowerCase().slice(0, 3)]; return mo ? ok(m[3], mo, m[1]) : null; }
+            return null;
         },
-        _num(s) { if (s == null || s === '') return null; let t = String(s).replace(/[$£€\s]/g, ''); const neg = /^\(.*\)$/.test(t) || /-$/.test(t); t = t.replace(/[()]/g, '').replace(/-$/, ''); if (/,\d{2}$/.test(t) && !/\.\d/.test(t)) t = t.replace(/\./g, '').replace(',', '.'); else t = t.replace(/,/g, ''); const n = parseFloat(t); return isNaN(n) ? null : neg ? -Math.abs(n) : n; },
+        // A money amount from a bank file, or null when it isn't one. Reads
+        // $1,234.56, -12.50, (12.50), 12.50-, 12,50 and 1.234,56; turns away
+        // partial or mixed text like 12abc or 1.2.3 instead of guessing.
+        _num(s) {
+            if (s == null) return null;
+            let t = String(s).replace(/[$£€¥₹\s\u00a0]/g, '').replace(/^(USD|EUR|GBP|CAD|MXN)|(USD|EUR|GBP|CAD|MXN)$/i, '');
+            if (!t) return null;
+            let neg = false;
+            if (/^\(.*\)$/.test(t)) { neg = true; t = t.slice(1, -1); }
+            if (/^[-+]/.test(t)) { neg = neg || t[0] === '-'; t = t.slice(1); }
+            else if (/[-+]$/.test(t)) { neg = neg || t.endsWith('-'); t = t.slice(0, -1); }
+            t = t.replace(/^[$£€¥₹]|[$£€¥₹]$/g, '');
+            let v;
+            if (/^\d+$/.test(t) || /^\d*\.\d+$/.test(t)) v = t;                        // 12, 12.50, .5
+            else if (/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(t)) v = t.replace(/,/g, '');     // 1,234.56
+            else if (/^\d+,\d{1,2}$/.test(t)) v = t.replace(',', '.');                   // 12,50
+            else if (/^\d{1,3}(\.\d{3})+,\d+$/.test(t)) v = t.replace(/\./g, '').replace(',', '.'); // 1.234,56
+            else if (/^\d{1,3}(\.\d{3}){2,}$/.test(t)) v = t.replace(/\./g, '');        // 1.234.567
+            else if (/^\d{1,3}('\d{3})+(\.\d+)?$/.test(t)) v = t.replace(/'/g, '');     // 1'234.56
+            else return null;
+            const n = parseFloat(v);
+            return isFinite(n) ? (neg ? -n : n) : null;
+        },
+        // Which column holds what, from the header names. Names are matched as
+        // whole words, so "Running Balance" is never read as a credit column
+        // and "Outstanding Balance" never as a debit one.
+        _importGuess(header) {
+            const norm = h => String(h || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+            const H = header.map(norm);
+            const words = h => h.split(' ');
+            const notBal = h => !/\b(balance|bal|total|running|type|status|reference|ref|id|number|no|code)\b/.test(h);
+            const pick = test => H.findIndex(h => h && test(h));
+            const DEBIT = new Set(['debit', 'debits', 'withdrawal', 'withdrawals', 'money out', 'out', 'paid out', 'debit amount', 'amount debit', 'debit amt', 'withdrawal amount', 'charges', 'charge']);
+            const CREDIT = new Set(['credit', 'credits', 'deposit', 'deposits', 'money in', 'in', 'paid in', 'credit amount', 'amount credit', 'credit amt', 'deposit amount', 'payments', 'payment']);
+            const g = {
+                date: (() => { const i = pick(h => /\b(transaction|trans|txn)\b/.test(h) && words(h).includes('date')); return i >= 0 ? i : pick(h => words(h).includes('date') || words(h).includes('posted')); })(),
+                desc: (() => { for (const w of ['description', 'payee', 'merchant', 'narrative', 'particulars', 'details', 'memo', 'name']) { const i = pick(h => new RegExp(`\\b${w}\\b`).test(h)); if (i >= 0) return i; } return -1; })(),
+                amount: pick(h => notBal(h) && (h === 'amount' || h === 'value' || /\bamount\b/.test(h)) && !/\b(debit|credit|withdrawal|deposit|in|out)\b/.test(h)),
+                debit: pick(h => DEBIT.has(h)),
+                credit: pick(h => CREDIT.has(h)),
+                cat: pick(h => /\bcategory\b/.test(h))
+            };
+            if (g.amount >= 0) { g.debit = -1; g.credit = -1; }
+            return g;
+        },
+        // Guesses month/day or day/month from the whole file: any first number
+        // over 12 means day/month, any second number over 12 means month/day.
+        _importDateOrder(vals) {
+            let dmy = 0, mdy = 0;
+            vals.forEach(v => { const m = String(v || '').trim().match(/^(\d{1,2})[-/.](\d{1,2})[-/.]\d{2,4}/); if (m) { if (+m[1] > 12) dmy++; if (+m[2] > 12) mdy++; } });
+            return dmy > mdy ? 'dmy' : 'mdy';
+        },
+        // Turns the data rows into planned transactions with the chosen columns.
+        // Each row either comes back ready to import or skipped with a reason,
+        // and rows that match transactions already in Money (same account, date,
+        // amount and full description) are counted once each.
+        _importPlan(data, o) {
+            const plan = { ready: [], skipped: { date: 0, amount: 0, both: 0, zero: 0 }, dupes: 0, examples: [] };
+            const skip = (why, r) => { plan.skipped[why]++; if (plan.examples.length < 3) plan.examples.push({ why, row: r }); };
+            const fullDesc = s => String(s || '').toLowerCase().replace(/\s+/g, ' ').trim();
+            const key = (acct, date, amount, payee) => `${acct || ''}|${date}|${round2(amount).toFixed(2)}|${fullDesc(payee)}`;
+            const have = new Map();
+            if (o.dedupe) (this.money.txns || []).forEach(t => { const k = key(t.acct, t.date, t.amount, t.payee); have.set(k, (have.get(k) || 0) + 1); });
+            const blank = v => v == null || String(v).trim() === '';
+            data.forEach(r => {
+                const date = this._parseDate(r[o.date], o.order);
+                if (!date) return skip('date', r);
+                let amt;
+                if (o.amount >= 0) {
+                    amt = this._num(r[o.amount]);
+                    if (amt == null) return skip('amount', r);
+                    if (o.flip) amt = -amt;
+                } else {
+                    const dv = o.debit >= 0 ? r[o.debit] : '', cv = o.credit >= 0 ? r[o.credit] : '';
+                    const dn = blank(dv) ? 0 : this._num(dv), cn = blank(cv) ? 0 : this._num(cv);
+                    if (dn == null || cn == null || (blank(dv) && blank(cv))) return skip('amount', r);
+                    if (dn && cn) return skip('both', r);
+                    amt = cn ? Math.abs(cn) : -Math.abs(dn);
+                }
+                if (!amt) return skip('zero', r);
+                const payee = String(r[o.desc] || '').replace(/\s+/g, ' ').trim();
+                const k = key(o.acct, date, amt, payee);
+                if (have.get(k) > 0) { have.set(k, have.get(k) - 1); plan.dupes++; return; }
+                const bankCat = o.cat >= 0 ? (r[o.cat] || '') : '';
+                const mapped = CAT_NAMES.find(c => bankCat && c.toLowerCase().split(/[ &]+/)[0] === bankCat.toLowerCase().split(/[ &/]+/)[0]);
+                plan.ready.push({ date, amount: round2(amt), payee, cat: mapped || this._guessCat(payee + ' ' + bankCat, amt) });
+            });
+            return plan;
+        },
         openImportCSV() {
             this.lifeModal('📥 Import transactions', `
                 <p class="text-sm text-slate-500 mb-3">In your bank or card's website, look for <b>Download</b> or <b>Export</b> on the transactions page and pick <b>CSV</b>. The file is read here and never uploaded.</p>
@@ -640,15 +756,17 @@
             });
         },
         _importMapUI(el, rows, fname) {
+            if (rows.incomplete) { el.innerHTML = '<p class="text-rose-500 text-sm">That file ends in the middle of a quoted field, so it may be cut off. Download it again from your bank and try once more. Nothing was imported.</p>'; return; }
             if (rows.length < 2) { el.innerHTML = '<p class="text-rose-500 text-sm">That file looks empty.</p>'; return; }
-            // Find the header row (first with 3+ non-numeric cells).
-            let hi = rows.findIndex(r => r.filter(c => c && isNaN(this._num(c))).length >= 2);
+            // Header row: the first of the top rows with a date-like column name,
+            // otherwise the first with two or more cells that aren't amounts.
+            const textCells = r => r.filter(c => c && this._num(c) == null && !this._parseDate(c)).length;
+            let hi = rows.slice(0, 20).findIndex(r => r.some(c => /\b(date|posted)\b/i.test(c)) && textCells(r) >= 2);
+            if (hi < 0) hi = rows.findIndex(r => textCells(r) >= 2);
             if (hi < 0) hi = 0;
-            const head = rows[hi].map(h => h.toLowerCase());
             const data = rows.slice(hi + 1).filter(r => r.length >= 2);
-            const find = (...keys) => head.findIndex(h => keys.some(k => h.includes(k)));
-            const guess = { date: find('date', 'posted'), desc: find('description', 'payee', 'merchant', 'name', 'memo', 'details'), amount: find('amount', 'value'), debit: find('debit', 'withdrawal', 'out'), credit: find('credit', 'deposit', 'in'), cat: find('category') };
-            if (guess.amount >= 0) { guess.debit = -1; guess.credit = -1; }
+            const guess = this._importGuess(rows[hi]);
+            const order = this._importDateOrder(data.map(r => r[guess.date]));
             const opt = (sel, allowNone) => (allowNone ? '<option value="-1">—</option>' : '') + rows[hi].map((h, i) => `<option value="${i}" ${sel === i ? 'selected' : ''}>${esc(h || 'Column ' + (i + 1))}</option>`).join('');
             const s = this._inputCls;
             el.innerHTML = `
@@ -657,48 +775,46 @@
                     ${this._field('Date', `<select id="im-date" class="${s}">${opt(guess.date)}</select>`)}
                     ${this._field('Description', `<select id="im-desc" class="${s}">${opt(guess.desc)}</select>`)}
                     ${this._field('Amount (one column)', `<select id="im-amt" class="${s}">${opt(guess.amount, true)}</select>`)}
-                    ${this._field('…or Debit / Credit', `<div class="flex gap-1"><select id="im-deb" class="${s}">${opt(guess.debit, true)}</select><select id="im-cred" class="${s}">${opt(guess.credit, true)}</select></div>`)}
+                    ${this._field('…or Debit / Credit', `<div class="flex gap-1"><select id="im-deb" class="${s}" aria-label="Debit column">${opt(guess.debit, true)}</select><select id="im-cred" class="${s}" aria-label="Credit column">${opt(guess.credit, true)}</select></div>`)}
                     ${this._field('Account', `<select id="im-acct" class="${s}"><option value="">—</option>${this.money.accounts.map(a => `<option value="${a.id}">${esc(a.name)}</option>`).join('')}</select>`)}
                     ${this._field('Spending shows as', `<select id="im-sign" class="${s}"><option value="neg">Negative numbers</option><option value="pos">Positive numbers</option></select>`)}
+                    ${this._field('Dates like 03/04', `<select id="im-order" class="${s}"><option value="mdy" ${order === 'mdy' ? 'selected' : ''}>Month / day (Mar 4)</option><option value="dmy" ${order === 'dmy' ? 'selected' : ''}>Day / month (3 Apr)</option></select>`)}
                 </div>
-                <label class="flex items-center gap-2 mb-2 text-sm"><input id="im-dedupe" type="checkbox" checked class="w-4 h-4 accent-indigo-500"> Skip transactions I already have (same date, amount and description)</label>
+                <label class="flex items-center gap-2 mb-2 text-sm"><input id="im-dedupe" type="checkbox" checked class="w-4 h-4 accent-indigo-500"> Skip transactions I already have (same account, date, amount and description)</label>
+                <div id="im-sum" class="text-sm mb-2" role="status" aria-live="polite"></div>
                 <div id="im-prev" class="text-xs bg-slate-50 dark:bg-slate-800/60 rounded-xl p-3 mb-3 max-h-40 overflow-y-auto"></div>
                 <div class="flex justify-end gap-2"><button onclick="app.closeLifeModal()" class="${this._ghostBtnCls}">Cancel</button><button id="im-go" class="${this._btnCls}">Import</button></div>`;
             const q = x => el.querySelector(x);
             // Guess the sign convention: card exports often list purchases as positive.
             const sample = data.slice(0, 30).map(r => this._num(r[guess.amount])).filter(n => n != null);
             if (guess.amount >= 0 && sample.length && sample.filter(n => n > 0).length > sample.length * 0.8 && /card|credit|amex|visa/i.test(fname)) q('#im-sign').value = 'pos';
-            const build = () => {
-                const di = +q('#im-date').value, de = +q('#im-desc').value, ai = +q('#im-amt').value, db = +q('#im-deb').value, cr = +q('#im-cred').value, flip = q('#im-sign').value === 'pos';
-                return data.map(r => {
-                    const date = this._parseDate(r[di]);
-                    let amt = ai >= 0 ? this._num(r[ai]) : ((this._num(r[cr]) || 0) - Math.abs(this._num(r[db]) || 0));
-                    if (ai >= 0 && flip && amt != null) amt = -amt;
-                    if (!date || amt == null || !amt) return null;
-                    const payee = (r[de] || '').replace(/\s+/g, ' ').trim();
-                    const bankCat = guess.cat >= 0 ? r[guess.cat] : '';
-                    const mapped = CAT_NAMES.find(c => bankCat && c.toLowerCase().split(/[ &]+/)[0] === bankCat.toLowerCase().split(/[ &/]+/)[0]);
-                    return { date, amount: round2(amt), payee, cat: mapped || this._guessCat(payee + ' ' + bankCat, amt) };
-                }).filter(Boolean);
+            let plan = null;
+            const opts = () => ({ date: +q('#im-date').value, desc: +q('#im-desc').value, amount: +q('#im-amt').value, debit: +q('#im-deb').value, credit: +q('#im-cred').value, cat: guess.cat, flip: q('#im-sign').value === 'pos', order: q('#im-order').value, acct: q('#im-acct').value, dedupe: q('#im-dedupe').checked });
+            const prev = () => {
+                const o = opts();
+                if (o.amount < 0 && o.debit >= 0 && o.debit === o.credit) { plan = null; q('#im-sum').innerHTML = '<span class="text-rose-500">Debit and Credit can\'t be the same column.</span>'; q('#im-prev').innerHTML = ''; q('#im-go').disabled = true; q('#im-go').textContent = 'Import'; return; }
+                if (o.amount < 0 && o.debit < 0 && o.credit < 0) { plan = null; q('#im-sum').innerHTML = '<span class="text-rose-500">Pick an Amount column, or Debit and Credit columns.</span>'; q('#im-prev').innerHTML = ''; q('#im-go').disabled = true; q('#im-go').textContent = 'Import'; return; }
+                plan = this._importPlan(data, o);
+                const b = plan.ready, sk = plan.skipped, nSk = sk.date + sk.amount + sk.both + sk.zero;
+                const why = [sk.date && `${sk.date} with a date that can't be read`, sk.amount && `${sk.amount} with an amount that can't be read`, sk.both && `${sk.both} with both a debit and a credit`, sk.zero && `${sk.zero} with a zero amount`].filter(Boolean).join(', ');
+                q('#im-sum').innerHTML = `<b>${b.length}</b> ready to import` + (plan.dupes ? ` · ${plan.dupes} already in Money` : '') + (nSk ? ` · <span class="text-amber-600 dark:text-amber-400">${nSk} skipped (${why})</span>` : '') + (o.dedupe && !o.acct ? '<div class="text-xs text-slate-400">No account picked, so only transactions with no account count as already in Money.</div>' : '');
+                q('#im-prev').innerHTML = b.slice(0, 8).map(t => `<div class="flex gap-2 py-0.5"><span class="w-20 shrink-0">${t.date}</span><span class="flex-1 truncate">${esc(t.payee)}</span><span class="text-slate-400">${CATS[t.cat]?.e} ${t.cat}</span><b class="${t.amount > 0 ? 'text-emerald-600' : ''}">${$m(t.amount)}</b></div>`).join('') + (b.length > 8 ? `<div class="text-slate-400 pt-1">…and ${b.length - 8} more</div>` : '') || '<span class="text-rose-500">No rows could be read with these columns.</span>';
+                q('#im-go').disabled = !b.length;
+                q('#im-go').textContent = b.length ? `Import ${b.length}` : 'Import';
             };
-            const prev = () => { const b = build(); q('#im-prev').innerHTML = b.slice(0, 8).map(t => `<div class="flex gap-2 py-0.5"><span class="w-20 shrink-0">${t.date}</span><span class="flex-1 truncate">${esc(t.payee)}</span><span class="text-slate-400">${CATS[t.cat]?.e} ${t.cat}</span><b class="${t.amount > 0 ? 'text-emerald-600' : ''}">${$m(t.amount)}</b></div>`).join('') + (b.length > 8 ? `<div class="text-slate-400 pt-1">…and ${b.length - 8} more</div>` : '') || '<span class="text-rose-500">No rows could be read with these columns.</span>'; };
             el.querySelectorAll('select').forEach(x => x.onchange = prev);
+            q('#im-dedupe').onchange = prev;
             prev();
             q('#im-go').onclick = () => {
+                if (!plan || !plan.ready.length) return;
                 const acct = q('#im-acct').value;
-                const have = new Set(this.money.txns.map(t => `${t.date}|${t.amount}|${normPayee(t.payee)}`));
-                let n = 0, skipped = 0;
-                build().forEach(t => {
-                    const k = `${t.date}|${t.amount}|${normPayee(t.payee)}`;
-                    if (q('#im-dedupe').checked && have.has(k)) { skipped++; return; }
-                    have.add(k);
-                    this.money.txns.push(Object.assign(t, { id: uid(), created: Date.now(), acct, tags: [], note: '', imported: true }));
-                    n++;
-                });
+                // Import exactly the rows the preview showed.
+                plan.ready.forEach(t => this.money.txns.push(Object.assign({}, t, { id: uid(), created: Date.now(), acct, tags: [], note: '', imported: true })));
+                const n = plan.ready.length, d = plan.dupes, sk = plan.skipped.date + plan.skipped.amount + plan.skipped.both + plan.skipped.zero;
                 this._saveMoney('txns');
                 this.closeLifeModal();
                 this._moneyChanged();
-                this.showToast(`Imported ${n} transaction${n === 1 ? '' : 's'}${skipped ? ` · skipped ${skipped} duplicate${skipped > 1 ? 's' : ''}` : ''}`);
+                this.showToast(`Imported ${n} transaction${n === 1 ? '' : 's'}${d ? ` · skipped ${d} already in Money` : ''}${sk ? ` · ${sk} row${sk > 1 ? 's' : ''} couldn't be read` : ''}`);
                 const rec = this._detectRecurring().length;
                 if (rec) setTimeout(() => this.showToast(`🔍 Spotted ${rec} repeating charge${rec > 1 ? 's' : ''} — see Recurring`), 2200);
             };
