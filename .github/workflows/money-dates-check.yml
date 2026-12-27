@@ -18,3 +18,5 @@ jobs:
           node-version: '20'
       - name: Check bill and subscription dates at month end
         run: node .github/scripts/check-money-dates.cjs
+      - name: Check bank file imports
+        run: node .github/scripts/check-money-import.cjs
