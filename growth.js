@@ -39,17 +39,24 @@
             const cfg = this._sponsorCfg || {};
             const t = today();
             const desk = this.deskPreset || 'all';
+            // A record needs a real https address (with a host and no user name or
+            // password in it), a name that isn't blank and, if a weight is given,
+            // one above zero. A record that fails is skipped, not shown broken.
+            const goodUrl = u => { try { const x = new URL(String(u || '')); return x.protocol === 'https:' && !!x.hostname && x.hostname.includes('.') && !x.username && !x.password; } catch (e) { return false; } };
+            const weightOf = s => s.weight == null || s.weight === '' ? 1 : (isFinite(+s.weight) && +s.weight > 0 ? +s.weight : 0);
             const live = (Array.isArray(cfg.sponsors) ? cfg.sponsors : []).filter(s =>
-                s && /^[a-z0-9-]{2,40}$/.test(s.id || '') && /^https:\/\//.test(s.url || '') && s.name &&
+                s && /^[a-z0-9-]{2,40}$/.test(s.id || '') && goodUrl(s.url) && String(s.name || '').trim() && weightOf(s) > 0 &&
                 (!s.start || s.start <= t) && (!s.end || s.end >= t) &&
                 (!Array.isArray(s.desks) || !s.desks.length || s.desks.includes('all') || s.desks.includes(desk)));
             if (!live.length) return null;
-            const total = live.reduce((a, s) => a + Math.max(0, +s.weight || 1), 0);
-            // Same pick all day for this browser (no flicker between tabs).
-            let seed = parseInt(localStorage.getItem('wdl_sponsor_seed') || '0', 10);
-            if (!seed) { seed = 1 + Math.floor(Math.random() * 1e6); try { localStorage.setItem('wdl_sponsor_seed', String(seed)); } catch (e) {} }
+            const total = live.reduce((a, s) => a + weightOf(s), 0);
+            // Same pick all day for this browser (no flicker between tabs). A browser
+            // that blocks storage still gets a card, from a seed kept for this page.
+            let seed = 0;
+            try { seed = parseInt(localStorage.getItem('wdl_sponsor_seed') || '0', 10) || 0; } catch (e) {}
+            if (!seed) { seed = this._sponsorSeed || (this._sponsorSeed = 1 + Math.floor(Math.random() * 1e6)); try { localStorage.setItem('wdl_sponsor_seed', String(seed)); } catch (e) {} }
             let roll = ((seed + parseInt(t.replace(/-/g, ''), 10)) % 1000) / 1000 * total;
-            for (const s of live) { roll -= Math.max(0, +s.weight || 1); if (roll < 0) return s; }
+            for (const s of live) { roll -= weightOf(s); if (roll < 0) return s; }
             return live[0];
         },
         renderSponsor() {
@@ -77,7 +84,9 @@
                 : `<span class="sponsor-logo" aria-hidden="true">${esc(s.logo || '⭐')}</span>`;
             // Amazon Associates links go out exactly as built (tag only, no UTM tags).
             const isAmazon = /^https:\/\/(www\.)?amazon\.com\//.test(s.url);
-            const href = (isAmazon || s.url.includes('utm_')) ? s.url : s.url + (s.url.includes('?') ? '&' : '?') + 'utm_source=webdesks&utm_medium=desk_sponsor&utm_campaign=' + encodeURIComponent(s.id);
+            // Other links get the tracking tags in the query, before any #anchor, so
+            // they are counted; a link that already has utm_ tags is left as it is.
+            const href = (isAmazon || s.url.includes('utm_')) ? s.url : (() => { const i = s.url.indexOf('#'), base = i < 0 ? s.url : s.url.slice(0, i), hash = i < 0 ? '' : s.url.slice(i); return base + (base.includes('?') ? (/[?&]$/.test(base) ? '' : '&') : '?') + 'utm_source=webdesks&utm_medium=desk_sponsor&utm_campaign=' + encodeURIComponent(s.id) + hash; })();
             el.innerHTML = `
                 <a class="sponsor-card" href="${esc(href)}" target="_blank" rel="sponsored noopener" data-sponsor="${esc(s.id)}">
                     ${logo}
@@ -91,8 +100,9 @@
                 <p class="sponsor-foot">${s.disclosure ? esc(s.disclosure) + ' ' : (s.label === 'Affiliate' ? 'We may earn a commission at no cost to you. ' : '')}Curated by WebDesks · <a href="${esc(contact)}">Sponsor the Desk</a> · <a href="/login?mode=signup">Go ad-free</a></p>`;
             el.querySelector('[data-sponsor]').addEventListener('click', () => this._sponsorEvent(s.id, 'click'));
             // One view per sponsor per browser session.
+            // A browser that blocks storage can't remember a view, so none is counted there.
             const seenKey = 'wd_sponsor_seen_' + s.id;
-            if (!sessionStorage.getItem(seenKey)) { sessionStorage.setItem(seenKey, '1'); this._sponsorEvent(s.id, 'view'); }
+            try { if (!sessionStorage.getItem(seenKey)) { sessionStorage.setItem(seenKey, '1'); this._sponsorEvent(s.id, 'view'); } } catch (e) {}
         },
         _sponsorEvent(id, kind) {
             const cfg = window.WEBDESKS_SUPABASE || {};
