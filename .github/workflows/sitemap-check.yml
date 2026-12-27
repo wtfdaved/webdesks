@@ -18,3 +18,5 @@ jobs:
           node-version: '20'
       - name: Check sitemap.xml
         run: node .github/scripts/check-sitemap.cjs
+      - name: Check blog dates agree
+        run: node .github/scripts/check-blog-dates.cjs
