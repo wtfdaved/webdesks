@@ -112,10 +112,17 @@
             if (dt) { const r = ROUTES.find(x => x.tab === tab && x.dt === dt); if (r) return '/tools/' + r.slug; }
             return byTab[tab] ? '/tools/' + byTab[tab].slug : '/';
         },
+        // The tool slug in a /tools/ path, the same way in the browser and on the server:
+        // any letter case, an optional .html or .htm, an optional trailing slash or
+        // /index.html. Anything else (deeper paths, odd characters) gives null.
+        slugFromPath(path) {
+            const m = String(path || '').match(/^\/tools\/([A-Za-z0-9-]+?)(?:\.html?)?(?:\/|\/index\.html)?$/i);
+            return m ? m[1].toLowerCase() : null;
+        },
         // { tab, dt } for a path like /tools/json-formatter, or null.
         fromPath(path) {
-            const m = String(path || '').match(/^\/tools\/([a-z0-9-]+)\/?(?:index\.html)?$/);
-            return m && bySlug[m[1]] ? { tab: bySlug[m[1]].tab, dt: bySlug[m[1]].dt || null, slug: m[1] } : null;
+            const slug = api.slugFromPath(path);
+            return slug && bySlug[slug] ? { tab: bySlug[slug].tab, dt: bySlug[slug].dt || null, slug } : null;
         }
     };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;

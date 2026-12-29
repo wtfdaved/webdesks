@@ -39,9 +39,19 @@
     // ask AdSense for non-personalised ads only. Visitors in the EEA, UK and
     // Switzerland get Google's own certified consent message instead, which
     // AdSense shows by itself once it is turned on in Privacy & messaging.
-    try { if (navigator.globalPrivacyControl === true) window.adsbygoogle.requestNonPersonalizedAds = 1; } catch (e) {}
+    var gpc = false;
+    try { gpc = navigator.globalPrivacyControl === true; } catch (e) {}
+    if (gpc) window.adsbygoogle.requestNonPersonalizedAds = 1;
+    // A-ADS documents no opt-out we can pass on, so with Global Privacy Control
+    // its frames never start and their empty space is hidden.
+    if (gpc) {
+        var gcss = document.createElement('style');
+        gcss.textContent = 'div:has(> iframe[data-aa]){display:none!important}';
+        (document.head || root).appendChild(gcss);
+    }
 
     function startAAds() {
+        if (gpc) return;
         var frames = document.querySelectorAll('iframe[data-aa][data-src]');
         for (var i = 0; i < frames.length; i++) {
             frames[i].src = frames[i].getAttribute('data-src');

@@ -980,7 +980,10 @@
         exportICS() {
             const stamp = new Date().toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z';
             const dt = s => s.replace(/[-:]/g, '') + (s.length > 10 ? '00' : '');
-            const escI = s => String(s || '').replace(/[\\;,]/g, m => '\\' + m).replace(/\n/g, '\\n');
+            // Line breaks of any kind become \n, and stray carriage returns are dropped.
+            const escI = s => String(s || '').replace(/[\\;,]/g, m => '\\' + m).replace(/\r\n?|\n/g, '\\n').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '');
+            // Long lines are folded at 75 bytes (RFC 5545), counting UTF-8 bytes and never splitting a character.
+            const fold = line => { const enc = new TextEncoder(), out = []; let cur = '', n = 0; for (const ch of line) { const b = enc.encode(ch).length; if (n + b > (out.length ? 74 : 75)) { out.push(cur); cur = ''; n = 0; } cur += ch; n += b; } out.push(cur); return out.join('\r\n '); };
             // Monthly and quarterly repeats on the 29th-31st land on the last day of
             // shorter months in WebDesks; BYMONTHDAY + BYSETPOS=-1 tells other calendar
             // apps the same thing instead of skipping those months.
@@ -1004,6 +1007,8 @@
                 if (e.repeat && e.repeat.freq) {
                     let r = { daily: 'FREQ=DAILY', weekdays: 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR', weekly: 'FREQ=WEEKLY', biweekly: 'FREQ=WEEKLY;INTERVAL=2', monthly: 'FREQ=MONTHLY', yearly: 'FREQ=YEARLY' }[e.repeat.freq];
                     if (r && e.repeat.freq === 'monthly') r = monthEnd(r, e.start);
+                    // A Feb 29 yearly event shows on Feb 28 in other years in WebDesks; say the same here.
+                    if (r && e.repeat.freq === 'yearly' && e.start.slice(5, 10) === '02-29') r = 'FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=28,29;BYSETPOS=-1';
                     // The end of a repeat uses the same kind of value as the start: a date
                     // for all-day events, the end of that day for timed ones.
                     const until = e.repeat.until ? ';UNTIL=' + (e.allDay ? dt(e.repeat.until) : dt(e.repeat.until) + 'T235900') : '';
@@ -1023,7 +1028,7 @@
                 lines.push('END:VEVENT');
             });
             lines.push('END:VCALENDAR');
-            const blob = new Blob([lines.join('\r\n')], { type: 'text/calendar' });
+            const blob = new Blob([lines.map(fold).join('\r\n')], { type: 'text/calendar' });
             const a = document.createElement('a');
             a.href = URL.createObjectURL(blob);
             a.download = 'webdesks-calendar.ics';

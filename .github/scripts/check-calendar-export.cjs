@@ -6,7 +6,7 @@ const store = {};
 const el = () => new Proxy(function () {}, { get: (t, k) => k === Symbol.toPrimitive ? () => '' : el(), apply: () => el(), set: () => true });
 let ics = '';
 const ctx = {
-  console, Math, Date, JSON, Promise, setTimeout: () => 0, clearTimeout: () => 0, setInterval: () => 0,
+  console, Math, Date, JSON, Promise, TextEncoder, setTimeout: () => 0, clearTimeout: () => 0, setInterval: () => 0,
   localStorage: { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: k => delete store[k] },
   document: el(), navigator: {}, location: { search: '', pathname: '/', hash: '' }, matchMedia: () => ({ matches: false, addEventListener() {} }),
   addEventListener() {}, requestAnimationFrame: () => 0,
@@ -55,6 +55,18 @@ eq('Feb 29 yearly bill', field(block(L, 'bill-y29'), 'RRULE'), 'RRULE:FREQ=YEARL
 eq('ordinary yearly bill unchanged', field(block(L, 'bill-y10'), 'RRULE'), 'RRULE:FREQ=YEARLY');
 eq('mid-month bill unchanged', field(block(L, 'bill-b15'), 'RRULE'), 'RRULE:FREQ=MONTHLY');
 eq('bill start date unchanged', field(block(L, 'bill-b31'), 'DTSTART'), 'DTSTART;VALUE=DATE:20270131');
+// Long text with accents and emoji, stray line breaks, and a Feb 29 yearly event.
+const long = 'Cumpleaños de Begoña en el café de la esquina 🎂🎉 — traer regalos y pastel '.repeat(3);
+const raw = (() => { app.calEvents = [
+  { id: 'long', title: long, start: '2027-01-05T10:00', end: '2027-01-05T11:00', notes: 'Line one\r\nLine two\rLine three\u0007' },
+  { id: 'e29', title: 'Leap day party', allDay: true, start: '2028-02-29', end: '2028-02-29', repeat: { freq: 'yearly' } },
+]; app.bills = []; ics = ''; app.exportICS(); return ics; })();
+const enc = new TextEncoder();
+eq('every exported line is at most 75 bytes', raw.split('\r\n').every(l => enc.encode(l).length <= 75), true);
+const unfolded = raw.replace(/\r\n /g, '').split('\r\n');
+eq('folding keeps the title whole', field(block(unfolded, 'long'), 'SUMMARY'), 'SUMMARY:' + long.replace(/[\\;,]/g, m => '\\' + m));
+eq('stray line breaks in notes become \\n', field(block(unfolded, 'long'), 'DESCRIPTION'), 'DESCRIPTION:Line one\\nLine two\\nLine three');
+eq('Feb 29 yearly event falls on Feb 28 in other years', field(block(unfolded, 'e29'), 'RRULE'), 'RRULE:FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=28,29;BYSETPOS=-1');
 eq('nothing saved', Object.keys(store).length, 0);
 console.log(fails ? `${fails} failed` : 'all passed');
 process.exit(fails ? 1 : 0);
