@@ -611,8 +611,21 @@
         // an open quote is marked incomplete rather than read half way.
         _parseCSV(text) {
             text = String(text || '').replace(/^\uFEFF/, '');
-            const first = (() => { let q = false; const n = { ',': 0, ';': 0, '\t': 0 }; for (let i = 0; i < text.length; i++) { const c = text[i]; if (c === '"') q = !q; else if (!q && (c === '\n' || c === '\r')) { if (n[','] + n[';'] + n['\t']) break; } else if (!q && c in n) n[c]++; } return n; })();
-            const sep = first[';'] > first[','] && first[';'] >= first['\t'] ? ';' : first['\t'] > first[','] ? '\t' : ',';
+            // The separator is the one found on the most of the first 12 lines (then the
+            // most often), so a comma line above a semicolon header doesn't decide it.
+            const sep = (() => {
+                const C = [';', '\t', ','], lines = { ';': 0, '\t': 0, ',': 0 }, total = { ';': 0, '\t': 0, ',': 0 };
+                let q = false, seen = 0, cur = { ';': 0, '\t': 0, ',': 0 }, any = false;
+                const end = () => { if (any) { seen++; C.forEach(c => { if (cur[c]) { lines[c]++; total[c] += cur[c]; } }); } cur = { ';': 0, '\t': 0, ',': 0 }; any = false; };
+                for (let i = 0; i < text.length && seen < 12; i++) {
+                    const c = text[i];
+                    if (c === '"') { q = !q; any = true; }
+                    else if (!q && (c === '\n' || c === '\r')) end();
+                    else { if (!q && c in cur) cur[c]++; if (c.trim()) any = true; }
+                }
+                end();
+                return C.reduce((best, c) => (lines[c] > lines[best] || (lines[c] === lines[best] && total[c] > total[best]) ? c : best), ',');
+            })();
             const rows = []; let row = [], cell = '', q = false;
             for (let i = 0; i < text.length; i++) {
                 const c = text[i];
@@ -637,6 +650,13 @@
             s = String(s == null ? '' : s).trim();
             const ok = (y, m, d) => { y = +y; m = +m; d = +d; if (!(y >= 1900 && y <= 2200) || !(m >= 1 && m <= 12) || !(d >= 1)) return null; if (d > new Date(y, m, 0).getDate()) return null; return `${y}-${pad(m)}-${pad(d)}`; };
             const time = '(?:[T ]\\d{1,2}:\\d{2}(?::\\d{2}(?:\\.\\d+)?)?(?:\\s*[AaPp][Mm])?(?:Z|[+-]\\d{2}:?\\d{2})?)?';
+            // A time after the date must be a real one: 99:99:99 makes the whole value unreadable.
+            const tm = s.match(/[T ](\d{1,2}):(\d{2})(?::(\d{2}))?(?:\.\d+)?(\s*[AaPp][Mm])?(?:Z|([+-])(\d{2}):?(\d{2}))?$/);
+            if (tm) {
+                const h = +tm[1], mi = +tm[2], se = tm[3] == null ? 0 : +tm[3];
+                if ((tm[4] ? h < 1 || h > 12 : h > 23) || mi > 59 || se > 59) return null;
+                if (tm[5] && (+tm[6] > 14 || +tm[7] > 59)) return null;
+            }
             let m = s.match(new RegExp(`^(\\d{4})[-/.](\\d{1,2})[-/.](\\d{1,2})${time}$`));
             if (m) return ok(m[1], m[2], m[3]);
             m = s.match(new RegExp(`^(\\d{1,2})[-/.](\\d{1,2})[-/.](\\d{2}|\\d{4})${time}$`));
@@ -658,13 +678,21 @@
         // partial or mixed text like 12abc or 1.2.3 instead of guessing.
         _num(s) {
             if (s == null) return null;
-            let t = String(s).replace(/[$£€¥₹\s\u00a0]/g, '').replace(/^(USD|EUR|GBP|CAD|MXN)|(USD|EUR|GBP|CAD|MXN)$/i, '');
+            // Spaces and currency marks are allowed only around the number (or as
+            // thousands groups like 1 234.56), never inside it: 1$2 and 1 2 are not 12.
+            let t = String(s).replace(/[\u00a0\u202f]/g, ' ').trim()
+                .replace(/^(USD|EUR|GBP|CAD|MXN)\s*/i, '').replace(/\s*(USD|EUR|GBP|CAD|MXN)$/i, '').trim();
             if (!t) return null;
-            let neg = false;
-            if (/^\(.*\)$/.test(t)) { neg = true; t = t.slice(1, -1); }
-            if (/^[-+]/.test(t)) { neg = neg || t[0] === '-'; t = t.slice(1); }
-            else if (/[-+]$/.test(t)) { neg = neg || t.endsWith('-'); t = t.slice(0, -1); }
-            t = t.replace(/^[$£€¥₹]|[$£€¥₹]$/g, '');
+            let neg = false, signed = false;
+            const SYM = /^[$£€¥₹]\s*|\s*[$£€¥₹]$/g;
+            for (let pass = 0; pass < 2; pass++) {
+                if (/^\(.*\)$/.test(t)) { neg = true; t = t.slice(1, -1).trim(); }
+                if (!signed && /^[-+]/.test(t)) { signed = true; neg = neg || t[0] === '-'; t = t.slice(1).trim(); }
+                else if (!signed && /[-+]$/.test(t)) { signed = true; neg = neg || t.endsWith('-'); t = t.slice(0, -1).trim(); }
+                t = t.replace(SYM, '');
+            }
+            if (/^\d{1,3}( \d{3})+(?:[.,]\d+)?$/.test(t)) t = t.replace(/ /g, '');
+            if (/[\s$£€¥₹]/.test(t)) return null;
             let v;
             if (/^\d+$/.test(t) || /^\d*\.\d+$/.test(t)) v = t;                        // 12, 12.50, .5
             else if (/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(t)) v = t.replace(/,/g, '');     // 1,234.56

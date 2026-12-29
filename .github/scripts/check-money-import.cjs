@@ -29,6 +29,8 @@ app.money = { subs: [], txns: [], accounts: [], goals: [], budgets: {}, prefs: {
 eq('comma file', plain(app._parseCSV('Date,Description,Amount\n2027-01-05,Coffee,-4.50\n')), [['Date', 'Description', 'Amount'], ['2027-01-05', 'Coffee', '-4.50']]);
 eq('semicolon file with a quoted comma', plain(app._parseCSV('Date;Description;Amount\n05/01/2027;"Shop, Inc";-12,50\n')), [['Date', 'Description', 'Amount'], ['05/01/2027', 'Shop, Inc', '-12,50']]);
 eq('semicolon file with comma decimals', plain(app._parseCSV('Datum;Omschrijving;Bedrag\n05-01-2027;Bakker;-3,20\n06-01-2027;Salaris;1.234,56\n')), [['Datum', 'Omschrijving', 'Bedrag'], ['05-01-2027', 'Bakker', '-3,20'], ['06-01-2027', 'Salaris', '1.234,56']]);
+eq('comma line above a semicolon header', plain(app._parseCSV('Account Number,1234\nDatum;Omschrijving;Bedrag\n05-01-2027;Bakker;-3,20\n06-01-2027;Salaris;1.234,56\n')).slice(1), [['Datum', 'Omschrijving', 'Bedrag'], ['05-01-2027', 'Bakker', '-3,20'], ['06-01-2027', 'Salaris', '1.234,56']]);
+eq('comma file with a semicolon in one description', plain(app._parseCSV('Date,Description,Amount\n2027-01-05,Shop; Inc,-4.50\n2027-01-06,Gas,-30\n'))[1], ['2027-01-05', 'Shop; Inc', '-4.50']);
 eq('tab file', plain(app._parseCSV('Date\tPayee\tAmount\n2027-01-05\tGas\t-30\n')), [['Date', 'Payee', 'Amount'], ['2027-01-05', 'Gas', '-30']]);
 eq('quoted comma, quote and line break', plain(app._parseCSV('Date,Description,Amount\r\n2027-01-05,"Joe\'s ""Best"", Diner\nRef 9",-20.00\r\n')), [['Date', 'Description', 'Amount'], ['2027-01-05', 'Joe\'s "Best", Diner\nRef 9', '-20.00']]);
 eq('file cut off inside a quote is marked incomplete', app._parseCSV('Date,Description,Amount\n2027-01-05,"Coffee,-4.50\n').incomplete, true);
@@ -38,6 +40,10 @@ eq('byte order mark removed', app._parseCSV('\uFEFFDate,Amount\n2027-01-05,1')[0
 // Amounts.
 const nums = ['12', '-4.50', '$1,234.56', '(12.50)', '12.50-', '12,50', '-3,20', '1.234,56', '1.234.567', '.5', '+7', '€ 9,99', '1,234', 'USD 15.00'];
 eq('amounts that are read', nums.map(n => app._num(n)), [12, -4.5, 1234.56, -12.5, -12.5, 12.5, -3.2, 1234.56, 1234567, 0.5, 7, 9.99, 1234, 15]);
+eq('symbols or spaces inside an amount are turned away', ['1$2', '1 2', '12 3', '1 2345', '$1$2', '1€2,50'].map(n => app._num(n)), [null, null, null, null, null, null]);
+eq('grouped and spaced amounts still read', ['1 234.56', '-1 234,56', '$ 12.50', '12.50 $', '- 4.50', '(1 234.00)', 'USD 1 000'].map(n => app._num(n)), [1234.56, -1234.56, 12.5, 12.5, -4.5, -1234, 1000]);
+eq('impossible times make a date unreadable', ['2027-01-31T99:99:99Z', '2027-01-31 24:00', '2027-01-31 13:00 PM', '2027-01-31T08:60', '2027-01-31T08:15:00+25:00'].map(d => app._parseDate(d)), [null, null, null, null, null]);
+eq('real times still read', ['2027-01-31T23:59:59Z', '2027-01-31 12:30 PM', '01/31/2027 08:15', '2027-01-31T08:15:00-07:00'].map(d => app._parseDate(d)), ['2027-01-31', '2027-01-31', '2027-01-31', '2027-01-31']);
 eq('partial or mixed amounts are turned away', ['12abc', '1.2.3', 'abc', '', '12,3456', '--5', '1,23,4', 'N/A'].map(n => app._num(n)), [null, null, null, null, null, null, null, null]);
 
 // Dates.

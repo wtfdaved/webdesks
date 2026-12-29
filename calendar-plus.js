@@ -243,7 +243,9 @@
             else if (r.freq === 'weekly') dt.setDate(dt.getDate() + 7);
             else if (r.freq === 'biweekly') dt.setDate(dt.getDate() + 14);
             else if (r.freq === 'monthly') { const day = parse(base).getDate(); dt.setDate(1); dt.setMonth(dt.getMonth() + 1); dt.setDate(Math.min(day, new Date(dt.getFullYear(), dt.getMonth() + 1, 0).getDate())); }
-            else if (r.freq === 'yearly') dt.setFullYear(dt.getFullYear() + 1);
+            // Yearly keeps the start's month and day; Feb 29 falls on Feb 28 in other years,
+            // as Bills does and as the .ics export tells other calendar apps.
+            else if (r.freq === 'yearly') { const b = parse(base), y = dt.getFullYear() + 1; return ymd(new Date(y, b.getMonth(), Math.min(b.getDate(), new Date(y, b.getMonth() + 1, 0).getDate()))); }
             return ymd(dt);
         };
         // Jump close to the window for daily-ish rules so long series stay fast.

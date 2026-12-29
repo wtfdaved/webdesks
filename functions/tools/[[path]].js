@@ -15,9 +15,10 @@ export async function onRequestGet(context) {
     const app = () => env.ASSETS.fetch(new URL('/', request.url));
     try {
         if (!parts.length) return new Response(pages.renderToolsIndex(), { headers: HTML });
-        const slug = parts[0].toLowerCase().replace(/\.html?$/, '').replace(/\/+$/, '');
-        const route = pages.bySlug[slug];
-        if (!route || parts.length > 2 || (parts[1] && parts[1] !== 'index.html')) {
+        // The same parser the app uses in the browser (tool-routes.js), so both agree on every address.
+        const slug = pages.slugFromPath('/tools/' + parts.join('/'));
+        const route = slug && pages.bySlug[slug];
+        if (!route) {
             const nf = await env.ASSETS.fetch(new URL('/404', request.url));
             return new Response(nf.body, { status: 404, headers: HTML });
         }
