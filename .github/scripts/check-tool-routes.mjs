@@ -63,6 +63,21 @@ for (const key of ['constructor', 'toString', '__proto__', 'hasOwnProperty']) {
   ok(`gearHtml(${key}) is empty`, html === '', html);
 }
 ok('gearHtml(pomodoro-timer) still lists its gear', R.gearHtml('pomodoro-timer').includes('Gear for this tool'));
+// The four planner tools link their paper versions; other tools don't. Prices,
+// paid links and disclosures stay as they are.
+const PAPER = 'href="/printables">Prefer paper? See free printable planners and worksheets</a>';
+for (const slug of ['daily-planner', 'calendar', 'chore-chart', 'budget-planner']) {
+  const res = await get(`/tools/${slug}`);
+  const about = (res.body.match(/<div class="tool-about-links">[\s\S]*?<\/div>/) || [''])[0];
+  ok(`/tools/${slug} links the printables in its related links`, res.status === 200 && about.includes(PAPER), about.slice(0, 200));
+  ok(`/tools/${slug} links the printables once`, res.body.split(PAPER).length === 2);
+}
+for (const slug of ['notes', 'pomodoro-timer', 'json-formatter']) {
+  const res = await get(`/tools/${slug}`);
+  ok(`/tools/${slug} has no printables line`, !res.body.includes(PAPER));
+}
+ok('printHtml(constructor) is empty', R.printHtml('constructor') === '');
+ok('the gear box keeps its affiliate disclosure', R.gearHtml('pomodoro-timer').includes('As an Amazon Associate I earn from qualifying purchases'));
 ok('pathFor(devtools, json) is the JSON formatter', R.pathFor('devtools', 'json') === '/tools/json-formatter', R.pathFor('devtools', 'json'));
 
 console.log(fails ? `${fails} of ${checks} route checks failed` : `all ${checks} route checks passed`);
