@@ -18,3 +18,5 @@ jobs:
           node-version: '20'
       - name: QR code and image-to-text keep only the newest run
         run: node .github/scripts/check-tool-runs.cjs
+      - name: Tool addresses open the right page, and others get a 404
+        run: node .github/scripts/check-tool-routes.mjs

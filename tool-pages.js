@@ -110,7 +110,7 @@
         return indexHtml;
     }
 
-    const api = { renderToolPage, renderToolsIndex, ROUTES, bySlug, slugFromPath: R.slugFromPath };
+    const api = { renderToolPage, renderToolsIndex, ROUTES, bySlug, slugFromPath: R.slugFromPath, isIndexPath: R.isIndexPath };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     else root.WD_TOOL_PAGES = api;
 })(typeof window !== 'undefined' ? window : this);

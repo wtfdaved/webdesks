@@ -89,8 +89,10 @@
     };
     const gearEsc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     // The box's HTML for a tool slug, or '' when the tool has no gear.
+    const own = (obj, key) => Object.prototype.hasOwnProperty.call(obj, key);
     function gearHtml(slug) {
-        const items = (GEAR_FOR[slug] || []).map(id => GEAR[id]).filter(Boolean);
+        // Own keys only: a slug like "constructor" must not reach Object's built-ins.
+        const items = (own(GEAR_FOR, slug) ? GEAR_FOR[slug] : []).filter(id => own(GEAR, id)).map(id => GEAR[id]);
         if (!items.length) return '';
         return `<aside class="tool-gear" aria-label="Gear for this tool"><div class="tool-gear-head"><span class="tool-gear-label">Affiliate</span><b>Gear for this tool</b></div>`
             + `<p class="tool-gear-note">As an Amazon Associate I earn from qualifying purchases. Links go to Amazon, where you'll see the current price. The tool stays free either way.</p>`
@@ -98,7 +100,9 @@
             + `<a class="tool-gear-more" href="/gear">More desk gear →</a></aside>`;
     }
 
-    const bySlug = {}, byTab = {};
+    // No prototype, so "constructor", "toString" or "__proto__" in an address
+    // is just an unknown slug, never one of Object's built-ins.
+    const bySlug = Object.create(null), byTab = Object.create(null);
     ROUTES.forEach(r => {
         bySlug[r.slug] = r;
         // The first route for a tab (without a Dev Toolkit pick) is its canonical URL.
@@ -115,6 +119,10 @@
         // The tool slug in a /tools/ path, the same way in the browser and on the server:
         // any letter case, an optional .html or .htm, an optional trailing slash or
         // /index.html. Anything else (deeper paths, odd characters) gives null.
+        // /tools/, /tools/index.html and /tools/index.htm (any case) are the tools index.
+        isIndexPath(path) {
+            return /^\/tools\/(?:index\.html?)?$/i.test(String(path || ''));
+        },
         slugFromPath(path) {
             const m = String(path || '').match(/^\/tools\/([A-Za-z0-9-]+?)(?:\.html?)?(?:\/|\/index\.html)?$/i);
             return m ? m[1].toLowerCase() : null;
