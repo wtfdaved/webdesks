@@ -20,3 +20,5 @@ jobs:
         run: node .github/scripts/check-sitemap.cjs
       - name: Check blog dates agree
         run: node .github/scripts/check-blog-dates.cjs
+      - name: Check what counts as a page's text change
+        run: node .github/scripts/check-page-lastmod.cjs

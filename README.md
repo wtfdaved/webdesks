@@ -150,7 +150,9 @@ Every entry carries a `<lastmod>`: the day its words last changed, not the
 day of a deploy. `node .github/scripts/page-lastmod.cjs` reads git history and
 dates a page by the newest commit that changed its title, meta description or
 the text outside its header, nav and footer, so markup-only sweeps (a logo, a
-landmark, an asset version, a byline date) don't make old pages look new.
+landmark, an asset version, or the post byline's own date and reading time)
+don't make old pages look new. Any other date in the text, like an effective date,
+counts as a change (`check-page-lastmod.cjs` tests this).
 `--stale` lists entries whose date is older than their last text change
 (`--stale --fill` moves them forward; it never moves a date back). Add a page to the
 sitemap without a date and run it with `--fill` to date it; when you change a

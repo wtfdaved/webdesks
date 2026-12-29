@@ -28,23 +28,32 @@ const decode = (s) =>
   s.replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
     .replace(/&quot;/g, '"').replace(/&#39;|&rsquo;|&lsquo;/g, "'").replace(/&[a-z]+;|&#\d+;/g, ' ');
 
-// Dates and reading times printed in a byline ("March 17, 2026 · 9 min read")
-// (and the · between them) are left out, so adding or changing a byline date doesn't date the page.
-const MONTHS = 'January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec';
-const DATES = new RegExp(`\\b(?:(?:${MONTHS})\\.? \\d{1,2}, \\d{4}|\\d{4}-\\d{2}-\\d{2}|\\d+ min read)\\b`, 'g');
+// The byline under a post's title ("By WebDesks Team · March 17, 2026 · 9 min
+// read · Wellbeing") carries its own publish date and reading time. Those two,
+// and the · between parts, are left out, so adding or changing a byline date
+// doesn't date the page. Every other date stays in: an effective date, an
+// example date or a date in the title or description is a real change.
+const BYLINE = /<span>By [^<]*<\/span>[\s\S]*?<\/div>/gi;
+function dropBylineDate(html) {
+  return html.replace(BYLINE, (byline) =>
+    byline
+      .replace(/<time\b[^>]*>[\s\S]*?<\/time>/gi, ' ')
+      .replace(/<span>\s*\d+\s+min read\s*<\/span>/gi, ' ')
+      .replace(/<span>\s*·\s*<\/span>/g, ' '));
+}
 
 /** What a reader sees: title, description and the words outside the chrome. */
 function readerText(html) {
   const title = (html.match(/<title>([\s\S]*?)<\/title>/i) || [])[1] || '';
   const desc = (html.match(/<meta\s+name="description"\s+content="([^"]*)"/i) || [])[1] || '';
   let body = (html.match(/<body[\s\S]*<\/body>/i) || [html])[0];
-  body = body
+  body = dropBylineDate(body)
     .replace(/<!--[\s\S]*?-->/g, ' ')
     .replace(/<(script|style|noscript|svg|template)\b[\s\S]*?<\/\1>/gi, ' ')
     .replace(/<(header|nav|footer)\b[\s\S]*?<\/\1>/gi, ' ')
     .replace(/<[^>]+>/g, ' ');
   return [title, desc, decode(body)]
-    .map((s) => decode(s).replace(DATES, ' ').replace(/·/g, ' ').replace(/\s+/g, ' ').trim())
+    .map((s) => decode(s).replace(/\s+/g, ' ').trim())
     .join('\n');
 }
 
@@ -76,6 +85,9 @@ function fileFor(url) {
   const tries = p === '' ? ['index.html'] : p.endsWith('/') ? [`${p}index.html`] : [`${p}.html`, `${p}/index.html`];
   return tries.find((t) => fs.existsSync(path.join(ROOT, t))) || null;
 }
+
+module.exports = { readerText };
+if (require.main !== module) return;
 
 const args = process.argv.slice(2);
 if (args.length && !args[0].startsWith('--')) {
