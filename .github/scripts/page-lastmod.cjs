@@ -10,6 +10,9 @@
 //   node .github/scripts/page-lastmod.cjs            list the date for every
 //                                                    sitemap entry with no <lastmod>
 //   node .github/scripts/page-lastmod.cjs --fill     write those dates into sitemap.xml
+//   node .github/scripts/page-lastmod.cjs --stale    list entries whose <lastmod> is older
+//                                                    than the page's last text change
+//   node .github/scripts/page-lastmod.cjs --stale --fill   move those dates forward
 //   node .github/scripts/page-lastmod.cjs FILE...    print the date for each file
 //
 // Needs full git history (git fetch --unshallow on a shallow clone).
@@ -19,11 +22,16 @@ const { execFileSync } = require('child_process');
 
 const ROOT = process.cwd();
 const ORIGIN = 'https://webdesks.app';
-const git = (...args) => execFileSync('git', args, { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 << 20 });
+const git = (...args) => execFileSync('git', args, { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 << 20, stdio: ['ignore', 'pipe', 'ignore'] });
 
 const decode = (s) =>
   s.replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
     .replace(/&quot;/g, '"').replace(/&#39;|&rsquo;|&lsquo;/g, "'").replace(/&[a-z]+;|&#\d+;/g, ' ');
+
+// Dates and reading times printed in a byline ("March 17, 2026 · 9 min read")
+// (and the · between them) are left out, so adding or changing a byline date doesn't date the page.
+const MONTHS = 'January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec';
+const DATES = new RegExp(`\\b(?:(?:${MONTHS})\\.? \\d{1,2}, \\d{4}|\\d{4}-\\d{2}-\\d{2}|\\d+ min read)\\b`, 'g');
 
 /** What a reader sees: title, description and the words outside the chrome. */
 function readerText(html) {
@@ -35,7 +43,9 @@ function readerText(html) {
     .replace(/<(script|style|noscript|svg|template)\b[\s\S]*?<\/\1>/gi, ' ')
     .replace(/<(header|nav|footer)\b[\s\S]*?<\/\1>/gi, ' ')
     .replace(/<[^>]+>/g, ' ');
-  return [title, desc, decode(body)].map((s) => decode(s).replace(/\s+/g, ' ').trim()).join('\n');
+  return [title, desc, decode(body)]
+    .map((s) => decode(s).replace(DATES, ' ').replace(/·/g, ' ').replace(/\s+/g, ' ').trim())
+    .join('\n');
 }
 
 function denverDay(iso) {
@@ -68,24 +78,37 @@ function fileFor(url) {
 }
 
 const args = process.argv.slice(2);
-if (args.length && args[0] !== '--fill') {
+if (args.length && !args[0].startsWith('--')) {
   for (const f of args) console.log(`${lastChanged(f) || 'no history'}  ${f}`);
   process.exit(0);
 }
-const fill = args[0] === '--fill';
+const fill = args.includes('--fill');
+const stale = args.includes('--stale');
 const sitemapPath = path.join(ROOT, 'sitemap.xml');
 let xml = fs.readFileSync(sitemapPath, 'utf8');
 let missing = 0, filled = 0;
 xml = xml.replace(/<url>([\s\S]*?)<\/url>/g, (block, inner) => {
-  if (/<lastmod>/.test(inner)) return block;
-  missing++;
   const loc = (inner.match(/<loc>\s*([^<\s]+)\s*<\/loc>/) || [])[1];
+  const current = (inner.match(/<lastmod>\s*([^<\s]+)\s*<\/lastmod>/) || [])[1];
+  if (current && !stale) return block;
   const file = loc && fileFor(loc);
   const day = file && lastChanged(file);
+  // Only ever move a date forward: an older git date may just mean the words
+  // were set by hand on a day git can't see.
+  if (current) {
+    if (!day || day <= current.slice(0, 10)) return block;
+    missing++;
+    console.log(`${current} -> ${day}  ${loc}  (${file})`);
+    if (!fill) return block;
+    filled++;
+    return block.replace(/<lastmod>[^<]*<\/lastmod>/, `<lastmod>${day}</lastmod>`);
+  }
+  missing++;
   console.log(`${day || '??????????'}  ${loc}${file ? `  (${file})` : '  (no file found)'}`);
   if (!fill || !day) return block;
   filled++;
   return block.replace(/(<loc>[^<]*<\/loc>)(\s*)/, `$1$2<lastmod>${day}</lastmod>$2`);
 });
 if (fill) fs.writeFileSync(sitemapPath, xml);
-console.log(fill ? `filled ${filled} of ${missing} missing dates` : `${missing} entries have no <lastmod>`);
+const what = stale ? 'out-of-date' : 'missing';
+console.log(fill ? `filled ${filled} of ${missing} ${what} dates` : `${missing} entries have ${stale ? 'an out-of-date' : 'no'} <lastmod>`);
