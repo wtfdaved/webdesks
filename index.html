@@ -6734,9 +6734,14 @@
                 const values = this.dtOptValues[this.dtCurrent];
                 values[key] = el.type === 'checkbox' ? el.checked : el.value;
                 const tool = this.dtTools.find(t => t.id === this.dtCurrent);
-                // New settings mean a new QR code: take the old one (and Save PNG) down first.
+                // New settings make the old result wrong: stop any run still going with
+                // the old settings, and take its result (and a QR code's Save PNG) down.
+                this._dtRunId = (this._dtRunId || 0) + 1;
                 if (tool && tool.visual) document.getElementById('dt-visual').innerHTML = '';
-                if (tool && (tool.live || tool.noInput)) this.dtRun(true);
+                if (tool && (tool.live || tool.noInput)) { this.dtRun(true); return; }
+                document.getElementById('dt-output').textContent = '';
+                document.getElementById('dt-status').textContent = '';
+                this.dtLastOutput = '';
             },
 
             async dtRun(quiet) {
@@ -6802,7 +6807,11 @@
             // ═══════════════════════════════════════════════════════
 
             _ocrFile: null,
-            _ocrBusy: false,
+            // The run that owns the Extract button and the output. Only the newest
+            // run may touch them, so an older run finishing late can't flip the
+            // button back or write the last image's text.
+            _ocrRunId: 0,
+            _ocrActiveRun: 0,
 
             initOCR() {
                 const drop = document.getElementById('ocr-drop');
@@ -6828,6 +6837,8 @@
                     const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
                     if (file) this.ocrAccept(file);
                 });
+                const lang = document.getElementById('ocr-lang');
+                if (lang) lang.addEventListener('change', () => this.ocrSettingsChanged());
                 document.addEventListener('paste', e => {
                     if (this.currentTab !== 'ocr' || !e.clipboardData) return;
                     const item = Array.from(e.clipboardData.items).find(i => i.type.startsWith('image/'));
@@ -6842,9 +6853,7 @@
                 }
                 this._ocrFile = file;
                 // A new image starts fresh: drop the last image's text and any run still going.
-                this._ocrRunId = (this._ocrRunId || 0) + 1;
-                document.getElementById('ocr-output').value = '';
-                document.getElementById('ocr-progress-wrap').classList.add('hidden');
+                this._ocrCancel();
                 const img = document.getElementById('ocr-preview');
                 if (img.src && img.src.startsWith('blob:')) URL.revokeObjectURL(img.src);
                 img.src = URL.createObjectURL(file);
@@ -6853,8 +6862,23 @@
                 this.showToast('Image ready — press “Extract text”');
             },
 
+            /** Stop listening to any run still going and clear its result. */
+            _ocrCancel() {
+                this._ocrRunId = (this._ocrRunId || 0) + 1;
+                this._ocrActiveRun = 0;
+                document.getElementById('ocr-output').value = '';
+                document.getElementById('ocr-progress-wrap').classList.add('hidden');
+                document.getElementById('ocr-run-btn').disabled = !this._ocrFile;
+            },
+
+            /** A new language means the old text no longer answers the question. */
+            ocrSettingsChanged() {
+                this._ocrCancel();
+            },
+
             async ocrRun() {
-                if (!this._ocrFile || this._ocrBusy) return;
+                // Busy only while the newest run is still going.
+                if (!this._ocrFile || (this._ocrActiveRun && this._ocrActiveRun === this._ocrRunId)) return;
                 const btn = document.getElementById('ocr-run-btn');
                 const wrap = document.getElementById('ocr-progress-wrap');
                 const bar = document.getElementById('ocr-bar');
@@ -6865,7 +6889,7 @@
                 const file = this._ocrFile;
                 const current = () => runId === this._ocrRunId;
                 document.getElementById('ocr-output').value = '';
-                this._ocrBusy = true;
+                this._ocrActiveRun = runId;
                 btn.disabled = true;
                 wrap.classList.remove('hidden');
                 phase.textContent = 'Loading the recognition engine…';
@@ -6897,8 +6921,11 @@
                     phase.textContent = 'Recognition failed';
                     this.showToast('OCR failed — check your connection, the language pack loads once from a CDN');
                 } finally {
-                    this._ocrBusy = false;
-                    btn.disabled = !this._ocrFile;
+                    // An older run leaves the button and the busy flag to the newest one.
+                    if (current()) {
+                        this._ocrActiveRun = 0;
+                        btn.disabled = !this._ocrFile;
+                    }
                 }
             },
 
@@ -6907,12 +6934,9 @@
                 if (img.src && img.src.startsWith('blob:')) URL.revokeObjectURL(img.src);
                 img.removeAttribute('src');
                 this._ocrFile = null;
-                this._ocrRunId = (this._ocrRunId || 0) + 1;
+                this._ocrCancel();
                 document.getElementById('ocr-file').value = '';
                 document.getElementById('ocr-preview-wrap').classList.add('hidden');
-                document.getElementById('ocr-progress-wrap').classList.add('hidden');
-                document.getElementById('ocr-output').value = '';
-                document.getElementById('ocr-run-btn').disabled = true;
             },
 
             ocrCopy() {
