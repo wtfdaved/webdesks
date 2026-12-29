@@ -100,6 +100,13 @@
             + `<a class="tool-gear-more" href="/gear">More desk gear →</a></aside>`;
     }
 
+    // Tools with a paper version on /printables get one plain line in their
+    // related links. Not an affiliate or paid link.
+    const PRINT_FOR = ['daily-planner', 'calendar', 'chore-chart', 'budget-planner'];
+    function printHtml(slug) {
+        return PRINT_FOR.includes(slug) ? '<a href="/printables">Prefer paper? See free printable planners and worksheets</a>' : '';
+    }
+
     // No prototype, so "constructor", "toString" or "__proto__" in an address
     // is just an unknown slug, never one of Object's built-ins.
     const bySlug = Object.create(null), byTab = Object.create(null);
@@ -109,7 +116,7 @@
         if (!r.dt && !byTab[r.tab]) byTab[r.tab] = r;
     });
     const api = {
-        ROUTES, bySlug, byTab, GEAR, GEAR_FOR, gearHtml,
+        ROUTES, bySlug, byTab, GEAR, GEAR_FOR, gearHtml, PRINT_FOR, printHtml,
         // Path for an app tab (and optional Dev Toolkit tool).
         pathFor(tab, dt) {
             if (!tab || tab === 'dashboard') return '/';

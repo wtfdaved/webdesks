@@ -61,7 +61,7 @@
     <meta name="google-adsense-account" content="ca-pub-8626644983261966">
     <!-- AdSense -->
     <script src="/ads.js?v=4e6a4955" data-programmatic="off"></script>
-    <script src="/tool-routes.js?v=f0ba421c"></script>
+    <script src="/tool-routes.js?v=28e04203"></script>
 
     <!-- Libraries -->
     <script src="https://cdn.tailwindcss.com"></script>
@@ -3730,6 +3730,7 @@
                     <div class="tool-about-links">
                         ${route.blog ? `<a href="/blog/${route.blog}">Read the guide →</a>` : ''}
                         ${route.related.map(slug => R.bySlug[slug]).filter(Boolean).map(r => `<a href="/tools/${r.slug}" onclick="return app.toolLink(event, '${r.slug}')">${esc(r.name)}</a>`).join('')}
+                        ${R.printHtml ? R.printHtml(route.slug) : ''}
                     </div>${R.gearHtml ? R.gearHtml(route.slug) : ''}`;
                 panel.appendChild(el);
                 panel.classList.add('has-about');
