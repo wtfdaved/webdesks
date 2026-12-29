@@ -3,7 +3,10 @@
 // Fails (exit 1) when sitemap.xml:
 //   - has a <url> block with no <loc> or more than one <loc>,
 //   - lists the same address twice,
-//   - leaves out a blog post (blog/*.html) or a tool page (tool-routes.js).
+//   - leaves out a blog post (blog/*.html) or a tool page (tool-routes.js),
+//   - has an entry with no <lastmod>, or one that isn't a real YYYY-MM-DD day
+//     on or before today (fill a missing one with
+//     node .github/scripts/page-lastmod.cjs --fill, which dates it from git).
 // Run it from the repo root: node .github/scripts/check-sitemap.cjs
 const fs = require('fs');
 const path = require('path');
@@ -46,9 +49,20 @@ ROUTES.forEach((r) => {
   if (!listed.has(url)) problems.push(`tool page missing from the sitemap: ${url}`);
 });
 
+// 4. Every entry has a real last-updated day, never in the future.
+const tomorrow = new Date(Date.now() + 36 * 3600 * 1000).toISOString().slice(0, 10);
+blocks.forEach((b) => {
+  const loc = (b.match(/<loc>\s*([^<\s]+)/) || [])[1] || '(no loc)';
+  const mods = [...b.matchAll(/<lastmod>\s*([^<\s]*)\s*<\/lastmod>/g)].map((m) => m[1]);
+  if (mods.length !== 1) return problems.push(`${loc} has ${mods.length} <lastmod> tags (run node .github/scripts/page-lastmod.cjs --fill)`);
+  const d = mods[0];
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || Number.isNaN(Date.parse(d + 'T00:00:00Z')) || new Date(d + 'T00:00:00Z').toISOString().slice(0, 10) !== d) problems.push(`${loc} has a <lastmod> that isn't a YYYY-MM-DD day: ${d}`);
+  else if (d > tomorrow) problems.push(`${loc} has a <lastmod> in the future: ${d}`);
+});
+
 if (problems.length) {
   console.error(`✖ sitemap.xml check failed (${problems.length}):`);
   problems.forEach((p) => console.error('  - ' + p));
   process.exit(1);
 }
-console.log(`✔ sitemap.xml: ${blocks.length} entries, one address each, no repeats, every blog post and all ${ROUTES.length} tool pages listed`);
+console.log(`✔ sitemap.xml: ${blocks.length} entries, one address each, no repeats, every blog post and all ${ROUTES.length} tool pages listed, every entry dated`);

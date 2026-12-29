@@ -144,6 +144,18 @@ Survey Says is described as "Family Feud–style" with a non-affiliation note.
     anything that isn't `BEGIN:VCALENDAR`, and stores nothing. The parsed feed
     is cached on the device only (`wdl_ics_cache`, outside Desk sync).
 
+## Sitemap dates (`sitemap.xml`)
+
+Every entry carries a `<lastmod>`: the day its words last changed, not the
+day of a deploy. `node .github/scripts/page-lastmod.cjs` reads git history and
+dates a page by the newest commit that changed its title, meta description or
+the text outside its header, nav and footer, so markup-only sweeps (a logo, a
+landmark, an asset version) don't make old pages look new. Add a page to the
+sitemap without a date and run it with `--fill` to date it; when you change a
+page's words, set its `<lastmod>` to that day. `check-sitemap.cjs` (the
+Sitemap check workflow) fails on an entry with no date, a bad date or one in
+the future.
+
 ## Hosting — Cloudflare Pages
 
 WebDesks is hosted on **Cloudflare Pages**, straight from this repository:
