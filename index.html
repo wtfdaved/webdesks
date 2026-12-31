@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" class="wd-app">
+<html lang="en" class="wd-app" data-home-title="WebDesks | Free Pomodoro Timer, Alarm Clock, PDF Merger &amp; OCR" data-home-desc="Free online productivity tools in one place: planner, calendar, budget tracker, Pomodoro timer, PDF merger, OCR and developer tools. No download.">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
@@ -3647,7 +3647,8 @@
                     ocr: 'Image to Text — Free Online OCR | WebDesks'
                 };
                 const route = window.WD_ROUTES && this._routeFor(tabId);
-                if (!this._homeTitle) this._homeTitle = window.WD_ROUTES && WD_ROUTES.fromPath(location.pathname) ? 'WebDesks — Free Online Planner, Focus & Developer Tools' : document.title;
+                // The home title lives on <html>, because a /tools/<slug> page arrives with that tool's own <title>.
+                if (!this._homeTitle) this._homeTitle = document.documentElement.dataset.homeTitle || 'WebDesks';
                 document.title = route ? `${route.title} | WebDesks` : tabId === 'dashboard' ? this._homeTitle : (tabTitles[tabId] || 'WebDesks');
                 this._syncToolMeta(route);
                 this.renderToolAbout(tabId);
@@ -3692,7 +3693,7 @@
 
             // Title is set by switchTab; keep description + canonical in step too.
             _syncToolMeta(route) {
-                const desc = route ? route.desc : (this._homeDesc || (this._homeDesc = document.querySelector('meta[name="description"]')?.content || ''));
+                const desc = route ? route.desc : (this._homeDesc || (this._homeDesc = document.documentElement.dataset.homeDesc || ''));
                 const url = 'https://webdesks.app' + (route ? '/tools/' + route.slug : '/');
                 const set = (sel, attr, val) => { const el = document.querySelector(sel); if (el && val) el.setAttribute(attr, val); };
                 set('meta[name="description"]', 'content', desc);

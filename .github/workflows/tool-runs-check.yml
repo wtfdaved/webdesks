@@ -20,3 +20,5 @@ jobs:
         run: node .github/scripts/check-tool-runs.cjs
       - name: Tool addresses open the right page, and others get a 404
         run: node .github/scripts/check-tool-routes.mjs
+      - name: Coming back from a tool keeps the home page's own title
+        run: node .github/scripts/check-home-title.cjs
