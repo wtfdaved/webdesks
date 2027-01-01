@@ -4008,7 +4008,9 @@
                     if (this.alarmTime && !this.alarmTriggered) {
                         const currentH = now.getHours().toString().padStart(2, '0');
                         const currentM = now.getMinutes().toString().padStart(2, '0');
-                        if (`${currentH}:${currentM}` === this.alarmTime && now.getSeconds() === 0) {
+                        // Ring at any second of the set minute: a slow or background
+                        // tab can skip the exact :00 tick.
+                        if (`${currentH}:${currentM}` === this.alarmTime) {
                             this.triggerAlarm();
                         }
                     }
@@ -4149,7 +4151,13 @@
             },
 
             triggerAlarm() {
+                if (this.alarmTriggered) return;
                 this.alarmTriggered = true;
+                // The page promises the alarm rings for 1 minute.
+                clearTimeout(this._alarmStopTimer);
+                this._alarmStopTimer = setTimeout(() => {
+                    if (this.alarmTriggered) this.stopAlarm();
+                }, 60 * 1000);
                 this.vibrate([500, 200, 500, 200, 500]);
                 document.getElementById('alarm-overlay').classList.remove('hidden');
                 document.getElementById('alarm-time-display').textContent = this.alarmTime;
@@ -4164,6 +4172,8 @@
             },
 
             stopAlarm() {
+                clearTimeout(this._alarmStopTimer);
+                this._alarmStopTimer = null;
                 document.getElementById('alarm-overlay').classList.add('hidden');
                 if (window.alarmAudio) {
                     window.alarmAudio.pause();
