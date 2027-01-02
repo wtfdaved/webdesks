@@ -37,7 +37,7 @@
         ['Meat & seafood', '🥩', 'chicken beef pork turkey bacon sausage ham steak ground mince salmon tuna fish shrimp lamb meatball hot dog deli salami pepperoni'],
         ['Dairy & eggs', '🥛', 'milk egg cheese yogurt yoghurt butter cream sour cream cottage half and half creamer oat milk almond milk mozzarella cheddar parmesan'],
         ['Frozen', '🧊', 'frozen ice cream pizza waffle fries nugget popsicle peas ice'],
-        ['Pantry', '🥫', 'rice pasta noodle flour sugar oil olive vinegar sauce salsa soup can canned bean beans lentil cereal oat oats oatmeal peanut butter jam jelly honey syrup spice salt pepper broth stock ketchup mustard mayo mayonnaise baking tea coffee'],
+        ['Pantry', '🥫', 'rice pasta noodle flour sugar oil olive vinegar sauce salsa soup can canned bean beans lentil cereal oat oats oatmeal peanut butter jam jelly honey syrup spice salt pepper broth stock ketchup mustard mayo mayonnaise baking tea coffee chickpea garbanzo'],
         ['Snacks', '🍿', 'chip chips cracker pretzel popcorn nut nuts almond cashew granola bar candy chocolate snack trail mix'],
         ['Drinks', '🥤', 'water soda juice sparkling seltzer beer wine kombucha lemonade gatorade energy drink'],
         ['Household', '🧻', 'paper towel toilet paper tissue trash bag foil wrap ziploc detergent laundry dish soap sponge bleach cleaner battery light bulb'],
@@ -73,6 +73,8 @@
             const k = ' ' + key(name) + ' ';
             const remembered = this.groc.history[key(name)]?.aisle;
             if (remembered) return remembered;
+            // "Frozen stir-fry vegetables" lives in the freezer, not with the vegetables.
+            if (/^frozen\b/i.test(String(name).trim())) return 'Frozen';
             let best = 'Other', len = 0;
             AISLES.forEach(([a, , kw]) => kw.split(' ').forEach(w => { if (w.length > 2 && k.includes(w) && w.length > len) { best = a; len = w.length; } }));
             // Two-word keywords ("ice cream", "paper towel").
@@ -91,8 +93,10 @@
             else if (m2) { qty = m2[2] || m2[3] || m2[4]; s = m2[1]; }
             s = s.replace(/\s+/g, ' ').trim();
             const name = s.charAt(0).toUpperCase() + s.slice(1);
+            // A price typed with the item counts as new; a remembered one is only a fill-in.
+            const explicitPrice = price != null;
             if (price == null) price = this.groc.prices[key(name)] ?? null;
-            return { name, qty, price };
+            return { name, qty, price, explicitPrice };
         },
         groceryAdd(text, listId) {
             const list = this.groc.lists.find(l => l.id === (listId || this.groc.active)) || this._gList();
@@ -102,7 +106,13 @@
                 const it = this._parseItem(p);
                 if (!it.name) return;
                 const existing = list.items.find(x => key(x.name) === key(it.name) && !x.done);
-                if (existing) { if (it.qty) existing.qty = it.qty; added.push(existing.name); return; }
+                if (existing) {
+                    if (it.qty) existing.qty = it.qty;
+                    // A newly typed price replaces the old one; an unpriced repeat keeps it.
+                    if (it.explicitPrice) existing.price = it.price;
+                    added.push(existing.name);
+                    return;
+                }
                 list.items.push({ id: uid(), name: it.name, qty: it.qty, price: it.price, aisle: this._aisleFor(it.name), done: false, at: Date.now() });
                 added.push(it.name);
             });
