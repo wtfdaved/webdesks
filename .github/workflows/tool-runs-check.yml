@@ -22,3 +22,5 @@ jobs:
         run: node .github/scripts/check-tool-routes.mjs
       - name: Coming back from a tool keeps the home page's own title
         run: node .github/scripts/check-home-title.cjs
+      - name: Groceries smart add keeps new prices and the right aisles
+        run: node .github/scripts/check-groceries-add.cjs
